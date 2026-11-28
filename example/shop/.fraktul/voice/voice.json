@@ -1,15 +1,15 @@
 {
  "tours": {
   "the-shop-in-two-minutes": {
-   "voice": "am_michael",
+   "voice": "bf_emma",
    "model": "mlx-community/Kokoro-82M-bf16",
    "steps": {
     "the-shop-in-two-minutes-1": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-1.mp3",
-     "duration": 28.08,
+     "duration": 25.53,
      "cues": [
       {
-       "t": 13.77,
+       "t": 12.39,
        "focus": [
         "shopper",
         "storefront"
@@ -19,44 +19,44 @@
      "captions": [
       {
        "t": 0,
-       "end": 5.28,
-       "text": "This is the Astronomy Shop, an online shop that sells telescopes."
+       "end": 4.6,
+       "text": "This is the Example Shop, an online shop that sells telescopes."
       },
       {
-       "t": 5.6,
-       "end": 13.27,
+       "t": 4.92,
+       "end": 11.89,
        "text": "It is the demo application of the OpenTelemetry project, and it is made of about twenty small services."
       },
       {
-       "t": 13.77,
-       "end": 17.57,
+       "t": 12.39,
+       "end": 15.99,
        "text": "Everything starts with a shopper opening the website."
       },
       {
-       "t": 17.89,
-       "end": 22.41,
+       "t": 16.31,
+       "end": 20.29,
        "text": "The storefront is the only part of the system they ever see."
       },
       {
-       "t": 22.73,
-       "end": 27.76,
+       "t": 20.61,
+       "end": 25.21,
        "text": "Everything else on this map exists to answer the storefront's questions."
       }
      ],
-     "hash": "56b98edf58c2479444b7b703"
+     "hash": "6a6cbdd17905974fc518a4cb"
     },
     "the-shop-in-two-minutes-2": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-2.mp3",
-     "duration": 19.19,
+     "duration": 17.64,
      "cues": [
       {
-       "t": 4.02,
+       "t": 3.83,
        "focus": [
         "browsing"
        ]
       },
       {
-       "t": 12.55,
+       "t": 11.35,
        "focus": [
         "basket"
        ]
@@ -65,30 +65,30 @@
      "captions": [
       {
        "t": 0,
-       "end": 3.52,
+       "end": 3.33,
        "text": "The storefront does not know the products itself."
       },
       {
-       "t": 4.02,
-       "end": 12.05,
+       "t": 3.83,
+       "end": 10.85,
        "text": "It asks one group of services what is for sale: the catalog, the recommendations, the adverts and the photos."
       },
       {
-       "t": 12.55,
-       "end": 16.7,
+       "t": 11.35,
+       "end": 15.03,
        "text": "And it asks another to remember what the shopper has picked."
       },
       {
-       "t": 17.02,
-       "end": 18.87,
+       "t": 15.35,
+       "end": 17.32,
        "text": "That is the cart."
       }
      ],
-     "hash": "dff8d5fcc109c586fe8fe5df"
+     "hash": "484ab26c3568ed69c6fa405a"
     },
     "the-shop-in-two-minutes-3": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-3.mp3",
-     "duration": 18.23,
+     "duration": 16.55,
      "cues": [
       {
        "t": 0,
@@ -100,30 +100,30 @@
      "captions": [
       {
        "t": 0,
-       "end": 3.73,
+       "end": 3.4,
        "text": "When the shopper presses pay, checkout takes over."
       },
       {
-       "t": 4.04,
-       "end": 6.62,
+       "t": 3.72,
+       "end": 6.2,
        "text": "Think of it as the conductor."
       },
       {
-       "t": 6.94,
-       "end": 10.14,
+       "t": 6.52,
+       "end": 9.39,
        "text": "It does very little of the work itself."
       },
       {
-       "t": 10.46,
-       "end": 17.91,
+       "t": 9.71,
+       "end": 16.23,
        "text": "Every other step of the order happens because checkout asked another service to do it, in the right order."
       }
      ],
-     "hash": "544079546cc1db2fc50932a5"
+     "hash": "370f56e4311981b0646e7fd2"
     },
     "the-shop-in-two-minutes-4": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-4.mp3",
-     "duration": 16.71,
+     "duration": 15.51,
      "cues": [
       {
        "t": 0,
@@ -132,7 +132,7 @@
        ]
       },
       {
-       "t": 8.39,
+       "t": 7.79,
        "focus": [
         "delivery"
        ]
@@ -141,30 +141,30 @@
      "captions": [
       {
        "t": 0,
-       "end": 1.82,
+       "end": 1.77,
        "text": "First the money."
       },
       {
-       "t": 2.15,
-       "end": 7.89,
+       "t": 2.09,
+       "end": 7.29,
        "text": "Checkout has the price worked out in the shopper's currency, and has the card charged."
       },
       {
-       "t": 8.39,
-       "end": 10.24,
+       "t": 7.79,
+       "end": 9.62,
        "text": "Then the parcel."
       },
       {
-       "t": 10.56,
-       "end": 16.39,
+       "t": 9.94,
+       "end": 15.19,
        "text": "Checkout has the delivery booked, and a confirmation sent to the shopper by email."
       }
      ],
-     "hash": "3ddc495e9c8841b193f23167"
+     "hash": "35472281c8d103c4cc3a9241"
     },
     "the-shop-in-two-minutes-5": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-5.mp3",
-     "duration": 15.94,
+     "duration": 14.41,
      "cues": [
       {
        "t": 0,
@@ -176,20 +176,20 @@
      "captions": [
       {
        "t": 0,
-       "end": 5.45,
+       "end": 4.92,
        "text": "At this point the shopper is done, and they are not kept waiting for the paperwork."
       },
       {
-       "t": 5.77,
-       "end": 15.62,
+       "t": 5.25,
+       "end": 14.09,
        "text": "Checkout announces the order, and two other services pick it up in their own time: accounting, which records it, and fraud detection, which checks it."
       }
      ],
-     "hash": "995e343307cef4faeafcd82a"
+     "hash": "ccc6850e8a1c4c7bc7140fa7"
     },
     "the-shop-in-two-minutes-6": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-6.mp3",
-     "duration": 20.61,
+     "duration": 19.08,
      "cues": [
       {
        "t": 0,
@@ -201,45 +201,45 @@
      "captions": [
       {
        "t": 0,
-       "end": 3.48,
+       "end": 3.42,
        "text": "One last group is not part of shopping at all."
       },
       {
-       "t": 3.79,
-       "end": 12.39,
+       "t": 3.74,
+       "end": 11.24,
        "text": "It holds the switches that change how services behave while they are running, and the pretend shoppers that keep this demo busy."
       },
       {
-       "t": 12.71,
-       "end": 14.81,
+       "t": 11.56,
+       "end": 13.71,
        "text": "That is the whole shop."
       },
       {
-       "t": 15.13,
-       "end": 20.29,
+       "t": 14.04,
+       "end": 18.76,
        "text": "Every box you have seen opens, so click any of them to go inside."
       }
      ],
-     "hash": "de44ce90e856bea5bbd32e0a"
+     "hash": "ff1b9512e62ecdd8023560a4"
     }
    }
   },
   "follow-one-order": {
-   "voice": "am_michael",
+   "voice": "bf_emma",
    "model": "mlx-community/Kokoro-82M-bf16",
    "steps": {
     "follow-one-order-1": {
      "file": "voice/follow-one-order/follow-one-order-1.mp3",
-     "duration": 21.36,
+     "duration": 19.91,
      "cues": [
       {
-       "t": 3.45,
+       "t": 3.35,
        "focus": [
         "storefront"
        ]
       },
       {
-       "t": 6.58,
+       "t": 6.45,
        "focus": [
         "checkout"
        ]
@@ -248,35 +248,35 @@
      "captions": [
       {
        "t": 0,
-       "end": 2.95,
+       "end": 2.85,
        "text": "Let's follow one order through the shop."
       },
       {
-       "t": 3.45,
-       "end": 6.08,
+       "t": 3.35,
+       "end": 5.95,
        "text": "The shopper presses Place order."
       },
       {
-       "t": 6.58,
-       "end": 14.28,
+       "t": 6.45,
+       "end": 12.98,
        "text": "The storefront sends checkout three things: who the shopper is, where the parcel should go, and the card to charge."
       },
       {
-       "t": 14.6,
-       "end": 17.7,
+       "t": 13.3,
+       "end": 16.25,
        "text": "It makes that call over gRPC."
       },
       {
-       "t": 18.02,
-       "end": 21.04,
+       "t": 16.57,
+       "end": 19.59,
        "text": "From here on, checkout is in charge."
       }
      ],
-     "hash": "41204255caa73f9c52a6e768"
+     "hash": "47300f5ce39a1021ca64fe45"
     },
     "follow-one-order-2": {
      "file": "voice/follow-one-order/follow-one-order-2.mp3",
-     "duration": 22.95,
+     "duration": 20.7,
      "cues": [
       {
        "t": 0,
@@ -285,7 +285,7 @@
        ]
       },
       {
-       "t": 5.33,
+       "t": 4.72,
        "focus": [
         "product_catalog"
        ]
@@ -294,35 +294,35 @@
      "captions": [
       {
        "t": 0,
-       "end": 4.83,
+       "end": 4.22,
        "text": "First, checkout asks the cart service what the shopper is buying."
       },
       {
-       "t": 5.33,
-       "end": 9.65,
+       "t": 4.72,
+       "end": 8.7,
        "text": "Then it asks the product catalog for the price of each item."
       },
       {
-       "t": 9.97,
-       "end": 12.52,
+       "t": 9.02,
+       "end": 11.47,
        "text": "Notice what it does not do."
       },
       {
-       "t": 12.84,
-       "end": 16.11,
+       "t": 11.79,
+       "end": 14.76,
        "text": "It does not take the prices from the browser."
       },
       {
-       "t": 16.43,
-       "end": 22.63,
+       "t": 15.08,
+       "end": 20.38,
        "text": "A browser can be made to say anything, so the catalog's price is the one that counts."
       }
      ],
-     "hash": "2c6659e76875d1db5ddabf78"
+     "hash": "a44775816257ab5249e00890"
     },
     "follow-one-order-3": {
      "file": "voice/follow-one-order/follow-one-order-3.mp3",
-     "duration": 16.5,
+     "duration": 15.66,
      "cues": [
       {
        "t": 0,
@@ -334,30 +334,30 @@
      "captions": [
       {
        "t": 0,
-       "end": 3.65,
+       "end": 3.55,
        "text": "The catalog keeps its prices in one currency."
       },
       {
-       "t": 3.97,
-       "end": 6.64,
+       "t": 3.87,
+       "end": 6.39,
        "text": "The shopper may have chosen another."
       },
       {
-       "t": 6.96,
-       "end": 12.04,
+       "t": 6.71,
+       "end": 11.34,
        "text": "So checkout hands each price to the currency service, which converts it."
       },
       {
-       "t": 12.36,
-       "end": 16.18,
+       "t": 11.66,
+       "end": 15.34,
        "text": "The currency service is written in C++."
       }
      ],
-     "hash": "23650fbc5509b25d4b9200f1"
+     "hash": "308fe1605ac43cf42d0a5941"
     },
     "follow-one-order-4": {
      "file": "voice/follow-one-order/follow-one-order-4.mp3",
-     "duration": 19.51,
+     "duration": 17.88,
      "cues": [
       {
        "t": 0,
@@ -369,30 +369,30 @@
      "captions": [
       {
        "t": 0,
-       "end": 1.73,
+       "end": 1.7,
        "text": "Now the money."
       },
       {
-       "t": 2.04,
-       "end": 9.14,
+       "t": 2.02,
+       "end": 8.45,
        "text": "Checkout adds up the items and the shipping, and asks the payment service to charge the card for the total."
       },
       {
-       "t": 9.46,
-       "end": 15.12,
+       "t": 8.77,
+       "end": 13.74,
        "text": "If the charge fails, the order stops here, and nothing after this step happens."
       },
       {
-       "t": 15.44,
-       "end": 19.19,
+       "t": 14.06,
+       "end": 17.56,
        "text": "In this demo no real card is ever charged."
       }
      ],
-     "hash": "d84c780c2923aee3216c0046"
+     "hash": "cc354ea2a1002a8ccb238fce"
     },
     "follow-one-order-5": {
      "file": "voice/follow-one-order/follow-one-order-5.mp3",
-     "duration": 13.36,
+     "duration": 12.56,
      "cues": [
       {
        "t": 0,
@@ -404,34 +404,34 @@
      "captions": [
       {
        "t": 0,
-       "end": 4.4,
+       "end": 4.08,
        "text": "With the money taken, checkout goes back to the shipping service."
       },
       {
-       "t": 4.72,
-       "end": 7.52,
+       "t": 4.4,
+       "end": 7.27,
        "text": "Earlier it asked shipping for a price."
       },
       {
-       "t": 7.84,
-       "end": 13.04,
+       "t": 7.59,
+       "end": 12.24,
        "text": "Now it asks shipping to book the delivery, and gets a tracking number back."
       }
      ],
-     "hash": "aed0cddd6c8968b1153e9003"
+     "hash": "6fe2ec5dd3bfb5ed692fa620"
     },
     "follow-one-order-6": {
      "file": "voice/follow-one-order/follow-one-order-6.mp3",
-     "duration": 17.71,
+     "duration": 16.14,
      "cues": [
       {
-       "t": 2.52,
+       "t": 2.5,
        "focus": [
         "email"
        ]
       },
       {
-       "t": 8.1,
+       "t": 7.42,
        "focus": [
         "order_events"
        ]
@@ -440,30 +440,30 @@
      "captions": [
       {
        "t": 0,
-       "end": 2.02,
+       "end": 2,
        "text": "Two things are left."
       },
       {
-       "t": 2.52,
-       "end": 7.6,
+       "t": 2.5,
+       "end": 6.92,
        "text": "Checkout asks the email service to send the shopper a confirmation."
       },
       {
-       "t": 8.1,
-       "end": 13.07,
+       "t": 7.42,
+       "end": 11.82,
        "text": "And it puts one message on a queue, saying that this order was placed."
       },
       {
-       "t": 13.39,
-       "end": 17.39,
+       "t": 12.14,
+       "end": 15.82,
        "text": "Checkout does not know or care who reads that message."
       }
      ],
-     "hash": "bc99f6bd836601f597c737ae"
+     "hash": "40156b52f4393e05ea5ec4d2"
     },
     "follow-one-order-7": {
      "file": "voice/follow-one-order/follow-one-order-7.mp3",
-     "duration": 24.36,
+     "duration": 22.19,
      "cues": [
       {
        "t": 0,
@@ -472,13 +472,13 @@
        ]
       },
       {
-       "t": 4.2,
+       "t": 3.85,
        "focus": [
         "accounting"
        ]
       },
       {
-       "t": 9.7,
+       "t": 8.95,
        "focus": [
         "fraud_detection"
        ]
@@ -487,50 +487,50 @@
      "captions": [
       {
        "t": 0,
-       "end": 3.7,
+       "end": 3.35,
        "text": "The queue is where the order leaves checkout's hands."
       },
       {
-       "t": 4.2,
-       "end": 9.2,
+       "t": 3.85,
+       "end": 8.45,
        "text": "Accounting reads the message and records the order in its database."
       },
       {
-       "t": 9.7,
-       "end": 14.75,
+       "t": 8.95,
+       "end": 13.47,
        "text": "Fraud detection reads the very same message and checks the order."
       },
       {
-       "t": 15.07,
-       "end": 20.34,
+       "t": 13.79,
+       "end": 18.5,
        "text": "Neither of them made the shopper wait, and checkout never called either one."
       },
       {
-       "t": 20.66,
-       "end": 24.04,
+       "t": 18.82,
+       "end": 21.87,
        "text": "That is one order, from the click to the books."
       }
      ],
-     "hash": "1eec699864682bc32fcddf6f"
+     "hash": "cc4f42a679a9d5407905240b"
     }
    }
   },
   "how-a-page-is-built": {
-   "voice": "am_michael",
+   "voice": "bf_emma",
    "model": "mlx-community/Kokoro-82M-bf16",
    "steps": {
     "how-a-page-is-built-1": {
      "file": "voice/how-a-page-is-built/how-a-page-is-built-1.mp3",
-     "duration": 18.07,
+     "duration": 16.87,
      "cues": [
       {
-       "t": 4.17,
+       "t": 3.92,
        "focus": [
         "browser"
        ]
       },
       {
-       "t": 7.28,
+       "t": 6.97,
        "focus": [
         "proxy"
        ]
@@ -539,30 +539,30 @@
      "captions": [
       {
        "t": 0,
-       "end": 3.67,
+       "end": 3.42,
        "text": "What happens when a shopper opens a product page?"
       },
       {
-       "t": 4.17,
-       "end": 6.78,
+       "t": 3.92,
+       "end": 6.47,
        "text": "The browser asks for the page."
       },
       {
-       "t": 7.28,
-       "end": 10.35,
+       "t": 6.97,
+       "end": 9.97,
        "text": "But it never talks to a service directly."
       },
       {
-       "t": 10.67,
-       "end": 17.75,
+       "t": 10.29,
+       "end": 16.55,
        "text": "Every request goes through one door first: a proxy, which decides where each request should go."
       }
      ],
-     "hash": "1cdd45a39180ab10b4e6caa2"
+     "hash": "6cafa87d338a94126518c074"
     },
     "how-a-page-is-built-2": {
      "file": "voice/how-a-page-is-built/how-a-page-is-built-2.mp3",
-     "duration": 23.63,
+     "duration": 21.31,
      "cues": [
       {
        "t": 0,
@@ -571,7 +571,7 @@
        ]
       },
       {
-       "t": 9.89,
+       "t": 8.87,
        "focus": [
         "api"
        ]
@@ -580,35 +580,35 @@
      "captions": [
       {
        "t": 0,
-       "end": 4.75,
+       "end": 4.17,
        "text": "The proxy hands the request to the web app, which draws the page."
       },
       {
-       "t": 5.07,
-       "end": 9.39,
+       "t": 4.5,
+       "end": 8.37,
        "text": "The page needs data, and the web app does not own any."
       },
       {
-       "t": 9.89,
-       "end": 12.59,
+       "t": 8.87,
+       "end": 11.6,
        "text": "So it calls its own API routes."
       },
       {
-       "t": 12.91,
-       "end": 18.86,
+       "t": 11.92,
+       "end": 17.12,
        "text": "There is one for products, one for the cart, one for recommendations, and so on."
       },
       {
-       "t": 19.18,
-       "end": 23.31,
+       "t": 17.44,
+       "end": 20.99,
        "text": "Click any of them on this map and you can read its code."
       }
      ],
-     "hash": "b88242cad3647084f667a257"
+     "hash": "047062a602f0bdb54e4f3884"
     },
     "how-a-page-is-built-3": {
      "file": "voice/how-a-page-is-built/how-a-page-is-built-3.mp3",
-     "duration": 21.01,
+     "duration": 19.26,
      "cues": [
       {
        "t": 0,
@@ -621,30 +621,30 @@
      "captions": [
       {
        "t": 0,
-       "end": 4.5,
+       "end": 4.17,
        "text": "The first question is the obvious one: what is this product?"
       },
       {
-       "t": 4.82,
-       "end": 12.14,
+       "t": 4.5,
+       "end": 11,
        "text": "The storefront asks the product catalog, which is the one place in the system that knows what the shop sells."
       },
       {
-       "t": 12.46,
-       "end": 16.09,
+       "t": 11.32,
+       "end": 14.84,
        "text": "The storefront asks no other service as often."
       },
       {
-       "t": 16.41,
-       "end": 20.69,
+       "t": 15.16,
+       "end": 18.94,
        "text": "Select the catalog and its panel shows you how often."
       }
      ],
-     "hash": "e9657164f6e4ac170ec01ccc"
+     "hash": "0c49b6e4824bfc0c46f6dfb9"
     },
     "how-a-page-is-built-4": {
      "file": "voice/how-a-page-is-built/how-a-page-is-built-4.mp3",
-     "duration": 21.33,
+     "duration": 19.88,
      "cues": [
       {
        "t": 0,
@@ -653,7 +653,7 @@
        ]
       },
       {
-       "t": 7.34,
+       "t": 7.09,
        "focus": [
         "product_catalog"
        ]
@@ -662,35 +662,35 @@
      "captions": [
       {
        "t": 0,
-       "end": 2.9,
+       "end": 2.77,
        "text": "Next, what else might this shopper like?"
       },
       {
-       "t": 3.22,
-       "end": 6.84,
+       "t": 3.09,
+       "end": 6.59,
        "text": "The storefront asks the recommendation service."
       },
       {
-       "t": 7.34,
-       "end": 11.14,
+       "t": 7.09,
+       "end": 10.42,
        "text": "And recommendations has a question of its own."
       },
       {
-       "t": 11.46,
-       "end": 16.24,
+       "t": 10.74,
+       "end": 15.02,
        "text": "It asks the catalog which products exist, before it picks some."
       },
       {
-       "t": 16.56,
-       "end": 21.01,
+       "t": 15.34,
+       "end": 19.56,
        "text": "So one page view has already caused two calls to the catalog."
       }
      ],
-     "hash": "8fbd278d739f52592f5e96f2"
+     "hash": "493aa27540c546de04cb2590"
     },
     "how-a-page-is-built-5": {
      "file": "voice/how-a-page-is-built/how-a-page-is-built-5.mp3",
-     "duration": 20.81,
+     "duration": 18.39,
      "cues": [
       {
        "t": 0,
@@ -699,7 +699,7 @@
        ]
       },
       {
-       "t": 7.39,
+       "t": 6.47,
        "focus": [
         "image_provider"
        ]
@@ -708,45 +708,45 @@
      "captions": [
       {
        "t": 0,
-       "end": 1.52,
+       "end": 1.4,
        "text": "Two more."
       },
       {
-       "t": 1.84,
-       "end": 6.89,
+       "t": 1.72,
+       "end": 5.97,
        "text": "The advert service picks an advert that matches what is on the page."
       },
       {
-       "t": 7.39,
-       "end": 12.42,
+       "t": 6.47,
+       "end": 10.92,
        "text": "And the photos come from a plain web server with a folder of images."
       },
       {
-       "t": 12.74,
-       "end": 20.49,
+       "t": 11.24,
+       "end": 18.07,
        "text": "That is one product page: one request from the browser, and four services answering behind the storefront."
       }
      ],
-     "hash": "fb1ed196c7aff4281161aa62"
+     "hash": "7eed248db85a40a79b41f830"
     }
    }
   },
   "keeping-the-shop-running": {
-   "voice": "am_michael",
+   "voice": "bf_emma",
    "model": "mlx-community/Kokoro-82M-bf16",
    "steps": {
     "keeping-the-shop-running-1": {
      "file": "voice/keeping-the-shop-running/keeping-the-shop-running-1.mp3",
-     "duration": 23.81,
+     "duration": 21.88,
      "cues": [
       {
-       "t": 6.88,
+       "t": 6.15,
        "focus": [
         "cart"
        ]
       },
       {
-       "t": 10.93,
+       "t": 10,
        "focus": [
         "cart_store"
        ]
@@ -755,35 +755,35 @@
      "captions": [
       {
        "t": 0,
-       "end": 6.38,
+       "end": 5.65,
        "text": "Let's look at the parts of the shop a shopper never thinks about, starting with where things are kept."
       },
       {
-       "t": 6.88,
-       "end": 10.43,
+       "t": 6.15,
+       "end": 9.5,
        "text": "The cart service does not store carts itself."
       },
       {
-       "t": 10.93,
-       "end": 15.78,
+       "t": 10,
+       "end": 14.32,
        "text": "It keeps them in a fast store that lives in memory, called Valkey."
       },
       {
-       "t": 16.09,
-       "end": 17.67,
+       "t": 14.64,
+       "end": 16.14,
        "text": "That fits."
       },
       {
-       "t": 17.99,
-       "end": 23.49,
+       "t": 16.46,
+       "end": 21.56,
        "text": "A cart is read and written constantly, and losing one costs the shop little."
       }
      ],
-     "hash": "1d47d8fc6064b58152dcb2b3"
+     "hash": "763a9693a723cff65d812a0c"
     },
     "keeping-the-shop-running-2": {
      "file": "voice/keeping-the-shop-running/keeping-the-shop-running-2.mp3",
-     "duration": 12.96,
+     "duration": 11.89,
      "cues": [
       {
        "t": 0,
@@ -792,7 +792,7 @@
        ]
       },
       {
-       "t": 5.39,
+       "t": 5.07,
        "focus": [
         "ledger_db"
        ]
@@ -801,25 +801,25 @@
      "captions": [
       {
        "t": 0,
-       "end": 2.35,
+       "end": 2.17,
        "text": "An order is different."
       },
       {
-       "t": 2.67,
-       "end": 4.89,
+       "t": 2.49,
+       "end": 4.57,
        "text": "An order is money."
       },
       {
-       "t": 5.39,
-       "end": 12.64,
+       "t": 5.07,
+       "end": 11.57,
        "text": "So accounting writes every order to a real database, PostgreSQL, where it will still be after a restart."
       }
      ],
-     "hash": "dbefb7652998db8576cb217e"
+     "hash": "35f76d323ac4644e15e43c4d"
     },
     "keeping-the-shop-running-3": {
      "file": "voice/keeping-the-shop-running/keeping-the-shop-running-3.mp3",
-     "duration": 19.96,
+     "duration": 18.38,
      "cues": [
       {
        "t": 0,
@@ -832,30 +832,30 @@
      "captions": [
       {
        "t": 0,
-       "end": 4.35,
+       "end": 4.15,
        "text": "And notice what sits between checkout and accounting: a queue."
       },
       {
-       "t": 4.67,
-       "end": 7.77,
+       "t": 4.47,
+       "end": 7.3,
        "text": "They never talk to each other directly."
       },
       {
-       "t": 8.09,
-       "end": 14.24,
+       "t": 7.62,
+       "end": 13.07,
        "text": "If accounting is down for an hour, checkout keeps taking orders, and the messages wait."
       },
       {
-       "t": 14.56,
-       "end": 19.64,
+       "t": 13.39,
+       "end": 18.06,
        "text": "This is why the traces show the queue calling accounting, and not checkout."
       }
      ],
-     "hash": "a0f2209d3f415d710fbfc2ff"
+     "hash": "22d531d44a4d17fc9f60ba3f"
     },
     "keeping-the-shop-running-4": {
      "file": "voice/keeping-the-shop-running/keeping-the-shop-running-4.mp3",
-     "duration": 22.68,
+     "duration": 20.8,
      "cues": [
       {
        "t": 0,
@@ -864,7 +864,7 @@
        ]
       },
       {
-       "t": 7.42,
+       "t": 7,
        "focus": [
         "cart",
         "payment"
@@ -874,35 +874,35 @@
      "captions": [
       {
        "t": 0,
-       "end": 2,
+       "end": 2.02,
        "text": "Next, the switches."
       },
       {
-       "t": 2.32,
-       "end": 6.92,
+       "t": 2.34,
+       "end": 6.5,
        "text": "Several services ask a flag service how they should behave."
       },
       {
-       "t": 7.42,
-       "end": 10.2,
+       "t": 7,
+       "end": 9.67,
        "text": "The cart and payment are two of them."
       },
       {
-       "t": 10.52,
-       "end": 15.64,
+       "t": 9.99,
+       "end": 14.41,
        "text": "A real shop uses this to turn a new feature on for a few customers."
       },
       {
-       "t": 15.96,
-       "end": 22.36,
+       "t": 14.73,
+       "end": 20.48,
        "text": "This demo uses it to break things on purpose, so people can practise finding the fault."
       }
      ],
-     "hash": "deb83a4a444af38c5ed99de2"
+     "hash": "2f92fc861b27833cd0cc3112"
     },
     "keeping-the-shop-running-5": {
      "file": "voice/keeping-the-shop-running/keeping-the-shop-running-5.mp3",
-     "duration": 17.76,
+     "duration": 16.18,
      "cues": [
       {
        "t": 0,
@@ -911,7 +911,7 @@
        ]
       },
       {
-       "t": 6.42,
+       "t": 6.14,
        "focus": [
         "storefront"
        ]
@@ -920,26 +920,26 @@
      "captions": [
       {
        "t": 0,
-       "end": 2,
+       "end": 2.02,
        "text": "Last, the traffic."
       },
       {
-       "t": 2.32,
-       "end": 5.92,
+       "t": 2.34,
+       "end": 5.64,
        "text": "A script pretends to be many shoppers at once."
       },
       {
-       "t": 6.42,
-       "end": 11.84,
+       "t": 6.14,
+       "end": 10.99,
        "text": "It browses, fills carts and places orders through the storefront, all day."
       },
       {
-       "t": 12.16,
-       "end": 17.44,
+       "t": 11.31,
+       "end": 15.86,
        "text": "Every number in the panels of this map came from those pretend shoppers."
       }
      ],
-     "hash": "4357c5658ae5b17164dd43c0"
+     "hash": "3de9c5769a178872e21b8b54"
     }
    }
   }

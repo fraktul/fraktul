@@ -1,16 +1,16 @@
-# The OpenTelemetry Demo ("Astronomy Shop"), mapped with fraktul: a familiar open-source system of about twenty
+# The OpenTelemetry Demo, an online shop, mapped with fraktul: a familiar open-source system of about twenty
 # services in a dozen languages (https://github.com/open-telemetry/opentelemetry-demo, Apache-2.0).
 #
 # It shows what fraktul's own map cannot: several services, and what their traces say. traces.json beside this file
 # was read from the demo's Jaeger while its load generator shopped (`fraktul traces`). The code levels need a
 # checkout of the demo at .demo/opentelemetry-demo (CI clones the pinned tag; see DEPLOYMENT.md).
 version: 1
-title: Astronomy Shop, mapped with fraktul
-brand: Astronomy Shop
+title: Example Shop, mapped with fraktul
+brand: Example Shop
 home: /fraktuls
 root: shop
 default_repo: demo
-voice: { voice: am_michael, speed: 1, say_as: { gRPC: "G R P C", Valkey: "val key", PostgreSQL: "postgres", flagd: "flag D", nginx: "engine X", API: "A P I", "C++": "C plus plus", ".NET": "dot net", "Node.js": "node J S", "Next.js": "next J S", PHP: "P H P" } }
+voice: { voice: bf_emma, speed: 1, say_as: { gRPC: "G R P C", Valkey: "val key", PostgreSQL: "postgres", flagd: "flag D", nginx: "engine X", API: "A P I", "C++": "C plus plus", ".NET": "dot net", "Node.js": "node J S", "Next.js": "next J S", PHP: "P H P" } }
 repos:
   demo: { path: ".demo/opentelemetry-demo", github: open-telemetry/opentelemetry-demo, title: opentelemetry-demo }
 
@@ -18,7 +18,7 @@ expect: { tours: 4 }
 
 nodes:
   shop:
-    title: Astronomy Shop
+    title: Example Shop
     kind: system
     status: built
     summary: >-
@@ -315,7 +315,7 @@ tours:
         title: A shopper and a website
         text: Everything starts with a shopper opening the website. The storefront is the only part they ever see.
         say: >-
-          This is the Astronomy Shop, an online shop that sells telescopes. It is the demo application of the
+          This is the Example Shop, an online shop that sells telescopes. It is the demo application of the
           OpenTelemetry project, and it is made of about twenty small services. [[shopper, storefront]] Everything
           starts with a shopper opening the website. The storefront is the only part of the system they ever see.
           Everything else on this map exists to answer the storefront's questions.
