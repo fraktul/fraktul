@@ -77,7 +77,7 @@ export type RepoConf = {
   include?: string[];
   private?: boolean;
 };
-export type Voice = { engine?: "kokoro"; model?: string; voice?: string; speed?: number };
+export type Voice = { engine?: "kokoro"; model?: string; voice?: string; speed?: number; say_as?: Record<string, string> };
 export type Model = {
   version: number;
   root: string;
@@ -115,9 +115,11 @@ export function loadModel(path = MODEL_PATH): Model {
   m.project = m.project_root ? resolve(m.dir, m.project_root) : gitTop(m.dir) ?? m.dir;
   m.default_repo ??= Object.entries(m.repos ?? {}).find(([, r]) => r.path === ".")?.[0] ?? "main";
   m.tours ??= [];
-  for (const t of m.tours) t.steps.forEach((s, i) => (s.id ??= `${t.id}-${i + 1}`));
+  for (const t of m.tours) t.steps.forEach((s, i) => { if (!s.id) { s.id = `${t.id}-${i + 1}`; positional.add(s); } });
   return m;
 }
+/** Steps whose id the model left out, so it was made from the step's position. */
+export const positional = new WeakSet<TourStep>();
 
 function gitTop(dir: string): string | null {
   try { return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; }

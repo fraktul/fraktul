@@ -25,6 +25,11 @@ if (process.argv.includes("--json")) {
     for (const f of r.unmentioned.files) console.log(`  file  ${f}`);
     for (const a of r.unmentioned.adrs) console.log(`  ADR   ${a}`);
   }
+  if (r.unnamedNarration.length) {
+    console.log(`\nNarrated steps without an id (${r.unnamedNarration.length}): the audio file is named by the step's position, so adding a step`);
+    console.log(`before one renames its file. Give each an id; the name below keeps its current file:`);
+    for (const s of r.unnamedNarration) console.log(`  step  ${s}`);
+  }
   if (r.traces) {
     const t = r.traces, title = (id: string) => model.nodes[id]?.title ?? id;
     console.log(`\nAgainst the traces: ${t.undrawn.length} call${t.undrawn.length === 1 ? "" : "s"} not drawn, ${t.unmapped.length} service${t.unmapped.length === 1 ? "" : "s"} not in the fraktul`);

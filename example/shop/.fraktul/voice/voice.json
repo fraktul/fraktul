@@ -3,7 +3,6 @@
   "the-shop-in-two-minutes": {
    "voice": "am_michael",
    "model": "mlx-community/Kokoro-82M-bf16",
-   "rendered": "2026-11-27T18:25:29.493Z",
    "steps": {
     "the-shop-in-two-minutes-1": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-1.mp3",
@@ -43,7 +42,8 @@
        "end": 27.76,
        "text": "Everything else on this map exists to answer the storefront's questions."
       }
-     ]
+     ],
+     "hash": "56b98edf58c2479444b7b703"
     },
     "the-shop-in-two-minutes-2": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-2.mp3",
@@ -83,7 +83,8 @@
        "end": 18.87,
        "text": "That is the cart."
       }
-     ]
+     ],
+     "hash": "dff8d5fcc109c586fe8fe5df"
     },
     "the-shop-in-two-minutes-3": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-3.mp3",
@@ -117,7 +118,8 @@
        "end": 17.91,
        "text": "Every other step of the order happens because checkout asked another service to do it, in the right order."
       }
-     ]
+     ],
+     "hash": "544079546cc1db2fc50932a5"
     },
     "the-shop-in-two-minutes-4": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-4.mp3",
@@ -157,7 +159,8 @@
        "end": 16.39,
        "text": "Checkout has the delivery booked, and a confirmation sent to the shopper by email."
       }
-     ]
+     ],
+     "hash": "3ddc495e9c8841b193f23167"
     },
     "the-shop-in-two-minutes-5": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-5.mp3",
@@ -181,7 +184,8 @@
        "end": 15.62,
        "text": "Checkout announces the order, and two other services pick it up in their own time: accounting, which records it, and fraud detection, which checks it."
       }
-     ]
+     ],
+     "hash": "995e343307cef4faeafcd82a"
     },
     "the-shop-in-two-minutes-6": {
      "file": "voice/the-shop-in-two-minutes/the-shop-in-two-minutes-6.mp3",
@@ -215,14 +219,14 @@
        "end": 20.29,
        "text": "Every box you have seen opens, so click any of them to go inside."
       }
-     ]
+     ],
+     "hash": "de44ce90e856bea5bbd32e0a"
     }
    }
   },
   "follow-one-order": {
    "voice": "am_michael",
    "model": "mlx-community/Kokoro-82M-bf16",
-   "rendered": "2026-11-27T18:25:36.510Z",
    "steps": {
     "follow-one-order-1": {
      "file": "voice/follow-one-order/follow-one-order-1.mp3",
@@ -267,7 +271,8 @@
        "end": 21.04,
        "text": "From here on, checkout is in charge."
       }
-     ]
+     ],
+     "hash": "41204255caa73f9c52a6e768"
     },
     "follow-one-order-2": {
      "file": "voice/follow-one-order/follow-one-order-2.mp3",
@@ -312,7 +317,8 @@
        "end": 22.63,
        "text": "A browser can be made to say anything, so the catalog's price is the one that counts."
       }
-     ]
+     ],
+     "hash": "2c6659e76875d1db5ddabf78"
     },
     "follow-one-order-3": {
      "file": "voice/follow-one-order/follow-one-order-3.mp3",
@@ -346,7 +352,8 @@
        "end": 16.18,
        "text": "The currency service is written in C++."
       }
-     ]
+     ],
+     "hash": "23650fbc5509b25d4b9200f1"
     },
     "follow-one-order-4": {
      "file": "voice/follow-one-order/follow-one-order-4.mp3",
@@ -380,7 +387,8 @@
        "end": 19.19,
        "text": "In this demo no real card is ever charged."
       }
-     ]
+     ],
+     "hash": "d84c780c2923aee3216c0046"
     },
     "follow-one-order-5": {
      "file": "voice/follow-one-order/follow-one-order-5.mp3",
@@ -409,7 +417,8 @@
        "end": 13.04,
        "text": "Now it asks shipping to book the delivery, and gets a tracking number back."
       }
-     ]
+     ],
+     "hash": "aed0cddd6c8968b1153e9003"
     },
     "follow-one-order-6": {
      "file": "voice/follow-one-order/follow-one-order-6.mp3",
@@ -449,7 +458,8 @@
        "end": 17.39,
        "text": "Checkout does not know or care who reads that message."
       }
-     ]
+     ],
+     "hash": "bc99f6bd836601f597c737ae"
     },
     "follow-one-order-7": {
      "file": "voice/follow-one-order/follow-one-order-7.mp3",
@@ -500,14 +510,14 @@
        "end": 24.04,
        "text": "That is one order, from the click to the books."
       }
-     ]
+     ],
+     "hash": "1eec699864682bc32fcddf6f"
     }
    }
   },
   "how-a-page-is-built": {
    "voice": "am_michael",
    "model": "mlx-community/Kokoro-82M-bf16",
-   "rendered": "2026-11-27T18:25:42.823Z",
    "steps": {
     "how-a-page-is-built-1": {
      "file": "voice/how-a-page-is-built/how-a-page-is-built-1.mp3",
@@ -547,7 +557,8 @@
        "end": 17.75,
        "text": "Every request goes through one door first: a proxy, which decides where each request should go."
       }
-     ]
+     ],
+     "hash": "1cdd45a39180ab10b4e6caa2"
     },
     "how-a-page-is-built-2": {
      "file": "voice/how-a-page-is-built/how-a-page-is-built-2.mp3",
@@ -592,7 +603,8 @@
        "end": 23.31,
        "text": "Click any of them on this map and you can read its code."
       }
-     ]
+     ],
+     "hash": "b88242cad3647084f667a257"
     },
     "how-a-page-is-built-3": {
      "file": "voice/how-a-page-is-built/how-a-page-is-built-3.mp3",
@@ -627,7 +639,8 @@
        "end": 20.69,
        "text": "Select the catalog and its panel shows you how often."
       }
-     ]
+     ],
+     "hash": "e9657164f6e4ac170ec01ccc"
     },
     "how-a-page-is-built-4": {
      "file": "voice/how-a-page-is-built/how-a-page-is-built-4.mp3",
@@ -672,7 +685,8 @@
        "end": 21.01,
        "text": "So one page view has already caused two calls to the catalog."
       }
-     ]
+     ],
+     "hash": "8fbd278d739f52592f5e96f2"
     },
     "how-a-page-is-built-5": {
      "file": "voice/how-a-page-is-built/how-a-page-is-built-5.mp3",
@@ -712,14 +726,14 @@
        "end": 20.49,
        "text": "That is one product page: one request from the browser, and four services answering behind the storefront."
       }
-     ]
+     ],
+     "hash": "fb1ed196c7aff4281161aa62"
     }
    }
   },
   "keeping-the-shop-running": {
    "voice": "am_michael",
    "model": "mlx-community/Kokoro-82M-bf16",
-   "rendered": "2026-11-27T18:25:48.739Z",
    "steps": {
     "keeping-the-shop-running-1": {
      "file": "voice/keeping-the-shop-running/keeping-the-shop-running-1.mp3",
@@ -764,7 +778,8 @@
        "end": 23.49,
        "text": "A cart is read and written constantly, and losing one costs the shop little."
       }
-     ]
+     ],
+     "hash": "1d47d8fc6064b58152dcb2b3"
     },
     "keeping-the-shop-running-2": {
      "file": "voice/keeping-the-shop-running/keeping-the-shop-running-2.mp3",
@@ -799,7 +814,8 @@
        "end": 12.64,
        "text": "So accounting writes every order to a real database, PostgreSQL, where it will still be after a restart."
       }
-     ]
+     ],
+     "hash": "dbefb7652998db8576cb217e"
     },
     "keeping-the-shop-running-3": {
      "file": "voice/keeping-the-shop-running/keeping-the-shop-running-3.mp3",
@@ -834,7 +850,8 @@
        "end": 19.64,
        "text": "This is why the traces show the queue calling accounting, and not checkout."
       }
-     ]
+     ],
+     "hash": "a0f2209d3f415d710fbfc2ff"
     },
     "keeping-the-shop-running-4": {
      "file": "voice/keeping-the-shop-running/keeping-the-shop-running-4.mp3",
@@ -880,7 +897,8 @@
        "end": 22.36,
        "text": "This demo uses it to break things on purpose, so people can practise finding the fault."
       }
-     ]
+     ],
+     "hash": "deb83a4a444af38c5ed99de2"
     },
     "keeping-the-shop-running-5": {
      "file": "voice/keeping-the-shop-running/keeping-the-shop-running-5.mp3",
@@ -920,7 +938,8 @@
        "end": 17.44,
        "text": "Every number in the panels of this map came from those pretend shoppers."
       }
-     ]
+     ],
+     "hash": "4357c5658ae5b17164dd43c0"
     }
    }
   }

@@ -169,7 +169,7 @@ tours:
     summary: One line for the tour list.
     voice: { voice: am_michael }      # optional, per tour
     steps:
-      - id: o-pay                     # optional; needed when something jumps here
+      - id: o-pay                     # needed when something jumps here, or the step has say:
         view: checkout                # whose diagram is shown
         expand: [payments]            # optional
         focus: [cart, pay]            # highlighted boxes
@@ -184,9 +184,11 @@ tours:
 
 - `[[box, other]]` in `say:` moves the highlight at that point of the narration. The check validates every cue.
 - `fraktul voice` speaks each step with Kokoro (82M) on Apple silicon through mlx-audio, one sentence at a time, so
-  captions and cues are timed exactly. Audio goes to `<model dir>/.fraktul/voice/` (keep it out of git: it is rebuilt
-  from the text). Numbers like 77427 are read digit by digit; `say_as` fixes other words. Voices: `af_heart`,
-  `am_michael`, `bf_emma`, `am_fenrir` and the rest of Kokoro's list.
+  captions and cues are timed exactly. Audio goes to `<model dir>/.fraktul/voice/`, one MP3 per step, and only steps
+  whose narration changed are spoken again. Commit that folder, except its sentence cache (`.fraktul/voice/cache/` in
+  `.gitignore`), and give narrated steps an `id`, so adding a step doesn't rename the files after it. Numbers like
+  77427 are read digit by digit; `say_as` fixes other words. Voices: `af_heart`, `am_michael`, `bf_emma`, `am_fenrir`
+  and the rest of Kokoro's list.
 - In the fraktul, **Listen** plays a tour: captions follow, the highlight moves with the cues, and the tour moves on by
   itself (pausing at branches).
 - **Record a walkthrough** (Tours → Record) captures your microphone and every view you open, box you hover and box

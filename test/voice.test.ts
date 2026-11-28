@@ -1,0 +1,133 @@
+// The voice folder a project commits: a step is spoken again only when what it says changed, and audio of steps that
+// are gone is removed. The renderer here is a stand-in for voice/render.py (which needs Kokoro on Apple silicon): it
+// writes what it was asked to say, so a changed file means a step was spoken again.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { parse, stringify } from "yaml";
+import { checkModel } from "../src/lib/check.ts";
+import { loadModel } from "../src/lib/model.ts";
+import { linesOf, spoken, updateVoice, voiceDir, type RenderJob, type StepAudio } from "../src/lib/voice.ts";
+
+const EXAMPLE = join(import.meta.dirname, "..", "example", "model.yaml");
+
+function project(tours: unknown[], voice: unknown = { voice: "bf_emma" }) {
+  const dir = mkdtempSync(join(tmpdir(), "fraktul-voice-"));
+  writeFileSync(join(dir, "model.yaml"), stringify({ version: 1, root: "sys", repos: { main: { path: "." } }, voice, nodes: { sys: { title: "Sys" } }, tours }));
+  return dir;
+}
+const write = (dir: string, tours: unknown[], voice?: unknown) => {
+  const raw = parse(readFileSync(join(dir, "model.yaml"), "utf8"));
+  writeFileSync(join(dir, "model.yaml"), stringify({ ...raw, tours, ...(voice ? { voice } : {}) }));
+};
+
+/** Runs fraktul voice with the stand-in renderer; returns the steps it was asked to speak. */
+function run(dir: string, opts: { tour?: string } = {}) {
+  const asked: string[] = [];
+  const render = (job: RenderJob) => {
+    const made: Record<string, StepAudio> = {};
+    for (const s of job.steps) {
+      asked.push(`${s.tour}/${s.step}`);
+      mkdirSync(join(job.out, s.tour), { recursive: true });
+      writeFileSync(join(job.out, s.tour, `${s.step}.mp3`), JSON.stringify([job.voice, s.lines]));
+      made[s.step] = { file: `voice/${s.tour}/${s.step}.mp3`, duration: 1, cues: [], captions: [] };
+    }
+    return made;
+  };
+  const r = updateVoice(loadModel(join(dir, "model.yaml")), { ...opts, render });
+  return { asked, removed: r.removed };
+}
+
+/** Every file in the voice folder and its bytes. */
+function snapshot(dir: string): Record<string, string> {
+  const root = voiceDir(loadModel(join(dir, "model.yaml")));
+  const out: Record<string, string> = {};
+  const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else out[relative(root, p)] = readFileSync(p, "utf8"); } };
+  walk(root);
+  return out;
+}
+const manifest = (dir: string) => JSON.parse(readFileSync(join(voiceDir(loadModel(join(dir, "model.yaml"))), "voice.json"), "utf8"));
+
+const step = (id: string, say?: string) => ({ id, view: "sys", title: id, text: id, ...(say ? { say } : {}) });
+const TOURS = [
+  { id: "a", title: "A", summary: "A", steps: [step("a-one", "First. [[sys]] Second."), step("a-two", "The SKU is here."), step("a-quiet")] },
+  { id: "b", title: "B", summary: "B", steps: [step("b-one", "Only one.")] },
+];
+
+test("voice: a second run with nothing changed speaks nothing and leaves the folder byte for byte the same", () => {
+  const dir = project(TOURS);
+  assert.deepEqual(run(dir).asked, ["a/a-one", "a/a-two", "b/b-one"]);
+  const before = snapshot(dir);
+  assert.deepEqual(Object.keys(before).sort(), ["a/a-one.mp3", "a/a-two.mp3", "b/b-one.mp3", "voice.json"]);
+  assert.ok(!("rendered" in manifest(dir).tours.a), "no time stamp that changes on every run");
+  assert.deepEqual(run(dir).asked, []);
+  assert.deepEqual(snapshot(dir), before);
+});
+
+test("voice: changing one step speaks that step only; so does a say_as word only that step uses", () => {
+  const dir = project(TOURS);
+  run(dir);
+  const before = snapshot(dir);
+  const tours = structuredClone(TOURS);
+  tours[0].steps[0].say = "First. [[sys]] Second, changed.";
+  write(dir, tours);
+  assert.deepEqual(run(dir).asked, ["a/a-one"]);
+  const after = snapshot(dir);
+  for (const f of ["a/a-two.mp3", "b/b-one.mp3"]) assert.equal(after[f], before[f], f);
+  assert.notEqual(after["a/a-one.mp3"], before["a/a-one.mp3"]);
+
+  write(dir, tours, { voice: "bf_emma", say_as: { SKU: "S K U" } });
+  assert.deepEqual(run(dir).asked, ["a/a-two"]);
+  write(dir, tours, { voice: "am_michael", say_as: { SKU: "S K U" } });
+  assert.deepEqual(run(dir).asked, ["a/a-one", "a/a-two", "b/b-one"], "a new voice speaks every step");
+});
+
+test("voice: a step whose file is missing is spoken again", () => {
+  const dir = project(TOURS);
+  run(dir);
+  const root = voiceDir(loadModel(join(dir, "model.yaml")));
+  rmSync(join(root, "a", "a-two.mp3"));
+  assert.deepEqual(run(dir).asked, ["a/a-two"]);
+});
+
+test("voice: audio of removed steps and tours is deleted and voice.json stops listing it", () => {
+  const dir = project(TOURS);
+  run(dir);
+  const tours = structuredClone(TOURS);
+  tours[0].steps.splice(1, 1); // a-two
+  write(dir, tours);
+  // --tour looks at that tour only: b stays even though it is about to go.
+  assert.deepEqual(run(dir, { tour: "a" }).removed, ["a/a-two"]);
+  assert.deepEqual(Object.keys(manifest(dir).tours.a.steps), ["a-one"]);
+  write(dir, [tours[0]]);
+  const r = run(dir);
+  assert.deepEqual([r.asked, r.removed], [[], ["b/b-one"]]);
+  assert.ok(!existsSync(join(voiceDir(loadModel(join(dir, "model.yaml"))), "b")), "the tour's folder is gone");
+  assert.deepEqual(Object.keys(manifest(dir).tours), ["a"]);
+  assert.deepEqual(Object.keys(snapshot(dir)).sort(), ["a/a-one.mp3", "voice.json"]);
+});
+
+test("voice: narration is split into cues and sentences as it is spoken", () => {
+  assert.deepEqual(linesOf("Hello there. [[a, b]] Order 77427 shipped in 2024.", { Hello: "Hi" }), [
+    { caption: "Hello there.", speak: "Hi there." },
+    { cue: ["a", "b"] },
+    { caption: "Order 77427 shipped in 2024.", speak: "Order 7 7 4 2 7 shipped in 2024." },
+  ]);
+  assert.equal(spoken("G2212 → done", {}), "G 2 2 1 2  to  done");
+  assert.equal(spoken("SKUs and SKU", { SKU: "S K U" }), "SKUs and S K U", "say_as replaces whole words only");
+  assert.equal(spoken("3D view", { "3D": "three D" }), "three D view");
+});
+
+test("check: a narrated step without an id is named, since its audio file is named by its position", () => {
+  const raw = parse(readFileSync(EXAMPLE, "utf8"));
+  raw.project_root = join(import.meta.dirname, "..");
+  delete raw.tours[0].steps[0].id; // narrated
+  raw.tours[0].steps.push({ view: raw.tours[0].steps[0].view, title: "Quiet", text: "No narration." }); // no id, no say
+  const dir = mkdtempSync(join(tmpdir(), "fraktul-"));
+  writeFileSync(join(dir, "model.yaml"), stringify(raw));
+  const r = checkModel(loadModel(join(dir, "model.yaml")));
+  assert.deepEqual(r.unnamedNarration, [`${raw.tours[0].id}-1`]);
+  assert.deepEqual(checkModel(loadModel(EXAMPLE)).unnamedNarration, [], "fraktul's own narrated steps all have ids");
+});

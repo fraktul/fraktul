@@ -82,6 +82,8 @@ voice: { voice: af_heart, say_as: { SKU: "S K U", kubectl: "cube control" } }
 Recording needs the microphone, which browsers allow only on `localhost` or `https://` pages, and a browser with
 `MediaRecorder`. Open the fraktul with `fraktul dev` or from an https host.
 
-## Narration plays the old text
+## A step has no narration
 
-Audio is rendered from `say:` when you run `fraktul voice`. After changing the text, run it again and rebuild.
+Audio is rendered from `say:` when you run `fraktul voice`. A step whose text changed since then has its audio left out
+of the build, so it never plays the old text. Run `fraktul voice`, commit the MP3 it changed and `voice.json`, and
+rebuild.

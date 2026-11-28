@@ -191,14 +191,15 @@ nodes:
         split["Split into sentences, keep the cues"]:::code
         kokoro["Kokoro speaks each sentence"]:::model
         cache[("Sentence cache")]:::data
-        mp3[("One MP3 per step, captions, cue times")]:::data
+        mp3[("One MP3 per step, captions, cue times, committed")]:::data
         player["Player: captions and moving highlight"]:::code
         say --> split --> kokoro --> mp3 --> player
         split -- "unchanged sentence" --> cache --> mp3
-        %% @link split scripts/voice.ts
+        split -- "unchanged step: its MP3 stays" --> mp3
+        %% @link split src/lib/voice.ts
         %% @link kokoro voice/render.py
     anchors:
-      files: [scripts/voice.ts, voice/render.py]
+      files: [scripts/voice.ts, src/lib/voice.ts, voice/render.py]
 
   publish:
     title: Publish
@@ -228,7 +229,8 @@ tours:
     title: How fraktul works
     summary: The whole idea in six stops, from one model file to a map anyone can dive into.
     steps:
-      - view: fraktul
+      - id: how-it-works-1
+        view: fraktul
         focus: [author, model_file]
         title: It starts with one file
         text: You describe the system as blocks in model.yaml, next to the code.
@@ -237,7 +239,8 @@ tours:
           [[author, model_file]] Everything starts with one file. You describe your system as blocks: each one has a
           title, a status, a short summary, and the files and functions it lives in. The file sits in the same repository
           as the code, so it changes in the same pull requests.
-      - view: fraktul
+      - id: how-it-works-2
+        view: fraktul
         focus: [check]
         title: The check keeps it honest
         text: Before anything is drawn, every reference is checked against the code.
@@ -245,7 +248,8 @@ tours:
           [[check]] Before anything is drawn, the check reads the model and tries every reference in it. If a file was
           moved, or a function was renamed, the check fails and names the block to fix. It also lists the files the model
           does not mention yet, so new code cannot hide. Run it in CI, and the map can never quietly drift from the code.
-      - view: fraktul
+      - id: how-it-works-3
+        view: fraktul
         focus: [build]
         title: The deep levels come from the code
         text: File and function levels are generated, never typed.
@@ -254,7 +258,8 @@ tours:
           imports, and who calls whom. From that it generates the levels under your blocks: a diagram of the files, then
           a diagram of the functions in each file, then the source itself. None of it is written by hand, so none of it
           goes stale.
-      - view: fraktul
+      - id: how-it-works-4
+        view: fraktul
         focus: [page, reader]
         title: One page to explore
         text: Click to open a block, hover to peek, climb back up.
@@ -262,7 +267,8 @@ tours:
           [[page]] All of that lands in one page. [[reader]] Someone new can start at the top and click their way down,
           one level at a time, from the big picture to a single line of code. Hovering a block shows what is inside before
           you open it, and the Up button always takes you back.
-      - view: fraktul
+      - id: how-it-works-5
+        view: fraktul
         focus: [voice]
         title: Tours that talk
         text: Tours walk through the map; narration is spoken by a local voice.
@@ -271,7 +277,8 @@ tours:
           with a neural voice that runs on your own machine. The highlight moves as the voice talks. And when a person
           explains it better, anyone can record a walkthrough of their own, with their voice and every click saved
           together.
-      - view: fraktul
+      - id: how-it-works-6
+        view: fraktul
         focus: [publish]
         title: Ship it anywhere
         text: A dev server, a static site, or one HTML file.
@@ -287,7 +294,8 @@ tours:
     title: Write a model
     summary: What goes in model.yaml, block by block, and how each part shows up on the map.
     steps:
-      - view: model_file
+      - id: write-a-model-1
+        view: model_file
         focus: [nodes]
         title: Blocks are nodes
         text: Every block is a node with an id, a title, a kind and a status.
@@ -295,7 +303,8 @@ tours:
           Let's open the model file. [[nodes]] Every block in your system is a node. Its id is short, lowercase, with
           underscores, because that same id is what you write in the diagrams. Give it a title people understand, and a
           one or two sentence summary: that summary is what the side panel shows, and what search finds.
-      - view: model_file
+      - id: write-a-model-2
+        view: model_file
         focus: [status]
         title: Status and kind
         text: Built, prototype, planned, proposed or external; and what sort of thing it is.
@@ -304,7 +313,8 @@ tours:
           finished. Planned and proposed are drawn dashed, so nobody mistakes a plan for a system. External marks things
           you rely on but do not own. The kind, a component, a data store, a person, a service, changes the shape it gets
           in the 3D view.
-      - view: model_file
+      - id: write-a-model-3
+        view: model_file
         focus: [diagram]
         title: A block can hold a diagram
         text: Plain Mermaid. Boxes named like blocks become doors.
@@ -314,7 +324,8 @@ tours:
           into a door you can open. [[chaining]] How diagrams chain together has its own tour.
         branches:
           - { label: "How diagrams chain", to: "tour:diagrams-that-chain" }
-      - view: model_file
+      - id: write-a-model-4
+        view: model_file
         focus: [anchors, repos]
         title: Anchors tie blocks to code
         text: Files, functions, data, docs and decision records, in one or more repos.
@@ -323,7 +334,8 @@ tours:
           it reads, the docs that explain it, and the decisions behind it. Functions are written as a path, a hash, and the
           name. [[repos]] A map can span several repositories: each one gets a key and a path, and anchors name the repo
           they live in. The check tries every anchor on every run.
-      - view: model_file
+      - id: write-a-model-5
+        view: model_file
         focus: [live]
         title: Live facts
         text: Numbers and lists are read at build time, never typed.
@@ -332,7 +344,8 @@ tours:
           adrs_dir at your decision records and they are listed, searchable, and linked from the blocks that name them.
           For anything else, a small live module next to the model returns tables, lists and bars, read straight from the
           project.
-      - view: model_file
+      - id: write-a-model-6
+        view: model_file
         focus: [tours, say]
         title: Tours live in the model too
         text: Steps name a view and the boxes to light up; say adds narration.
@@ -345,7 +358,8 @@ tours:
     title: Diagrams that chain
     summary: Small diagrams that open into each other, and bigger pictures built from them, without copying.
     steps:
-      - view: chaining
+      - id: diagrams-that-chain-1
+        view: chaining
         focus: [parse]
         title: fraktul reads your Mermaid
         text: It parses the ids, edges and comments you already write.
@@ -353,7 +367,8 @@ tours:
           [[parse]] fraktul reads each diagram the way Mermaid does, statement by statement. It keeps track of every box,
           every edge, and a few special comments. Because it only reads ids, you can write Mermaid the way you always
           have.
-      - view: chaining
+      - id: diagrams-that-chain-2
+        view: chaining
         focus: [door]
         title: A box named like a block is a door
         text: It gets a badge, a hover preview, and opens on click.
@@ -361,7 +376,8 @@ tours:
           [[door]] When a box has the same id as a block, it becomes a door. It gets a small badge, hovering shows a
           preview of the diagram inside, and clicking opens it. You can even leave the label out, and fraktul fills in the
           block's title for you. That is the whole trick that lets you build high level diagrams out of smaller ones.
-      - view: chaining
+      - id: diagrams-that-chain-3
+        view: chaining
         focus: [inner]
         title: Reach inside with block/inner
         text: An edge can land on a box inside another block.
@@ -369,7 +385,8 @@ tours:
           [[inner]] Sometimes an arrow should land on one particular piece inside a block. Write the block id, a slash,
           and the inner box. When that block is drawn open, the edge lands exactly there. When it is closed, the edge
           lands on the block. The check makes sure the inner box really exists.
-      - view: chaining
+      - id: diagrams-that-chain-4
+        view: chaining
         focus: [link]
         title: "@link opens code"
         text: A plain box can open a file, a function or a decision record.
@@ -377,14 +394,16 @@ tours:
           [[link]] Not every box is a block. A comment that starts with at link ties a plain box to a file, a function,
           or a decision record. Click it, and you go straight to that code. This map is full of them: open the Build the
           map block, and each step links to the function that does it.
-      - view: chaining
+      - id: diagrams-that-chain-5
+        view: chaining
         focus: [expand]
         title: "@expand builds bigger pictures"
         text: Draw a block's diagram inside this one, without copying it.
         say: >-
           [[expand]] And at expand draws another block's whole diagram inside this one, as a group. So a big overview can
           be made of the same small diagrams the teams keep up to date, with nothing copied and nothing to keep in sync.
-      - view: chaining
+      - id: diagrams-that-chain-6
+        view: chaining
         focus: [generated]
         title: Below the model, it's generated
         text: Files and functions get their own diagrams, from the code.
@@ -397,7 +416,8 @@ tours:
     title: Explore the map
     summary: Every way to move around the map, from clicking and peeking to search, 3D and the details panel.
     steps:
-      - view: page
+      - id: explore-the-map-1
+        view: page
         focus: [reader, board]
         title: Click to go down
         text: Boxes with the badge open. Drag to pan, scroll to zoom.
@@ -405,14 +425,16 @@ tours:
           [[reader, board]] This is the page you are using right now. The diagram in the middle is the level you are
           looking at. Any box with the little badge opens into a level of its own: click it, and you go down. Drag to pan
           around, scroll to zoom, and press zero to fit the diagram to the screen again.
-      - view: page
+      - id: explore-the-map-2
+        view: page
         focus: [peek]
         title: Hover to peek
         text: See what's inside a block before you open it.
         say: >-
           [[peek]] Not sure if a block is the one you want? Rest the mouse on it. After a moment a preview appears with a
           small drawing of what is inside, and its summary. Move away, and it goes.
-      - view: page
+      - id: explore-the-map-3
+        view: page
         focus: [crumbs]
         title: Always a way back up
         text: Up, the breadcrumbs, Escape or Backspace.
@@ -420,7 +442,8 @@ tours:
           [[crumbs]] However deep you go, you can always climb back. The Up button at the top left takes you up one level.
           The breadcrumbs next to it jump straight to any level above. On the keyboard, Escape or Backspace do the same.
           And the address bar follows you, so you can share a link to exactly where you are.
-      - view: page
+      - id: explore-the-map-4
+        view: page
         focus: [panel]
         title: The details panel
         text: What you're looking at, its code, docs and decisions. Hide it to make room.
@@ -428,14 +451,16 @@ tours:
           [[panel]] On the right, the details panel tells you about what you are looking at: its summary, its files and
           functions, its docs, and the decisions behind it. Click a plain box to see its details instead. When you want
           the whole screen for the diagram, hide the panel with the button at the top right, or press backslash.
-      - view: page
+      - id: explore-the-map-5
+        view: page
         focus: [search]
         title: Search everything
         text: Press slash, type a few letters, jump straight there.
         say: >-
           [[search]] Looking for something by name? Press slash, and type. Search covers every block, every file, every
           function, and every decision record, and takes you straight to it, opening every level on the way.
-      - view: page
+      - id: explore-the-map-6
+        view: page
         focus: [space]
         title: Fly through in 3D
         text: Press 3. Drag to look, W A S D to move, click a block to fly in.
@@ -444,7 +469,8 @@ tours:
           become buildings, data becomes stores, and the arrows become streams of light. Drag to look around, use W A S D
           to move, and click a building to fly into it. If you would rather look around without holding the button down,
           press L to lock the mouse, and Escape to let it go.
-      - view: page
+      - id: explore-the-map-7
+        view: page
         focus: [tours_ui]
         title: Tours and Listen
         text: Follow a guided path; drag the card anywhere, fold it to its title bar.
@@ -459,7 +485,8 @@ tours:
     title: Make a tour talk
     summary: How narration is written, spoken by a local neural voice, and kept in sync with the highlights.
     steps:
-      - view: voice
+      - id: voice-tours-1
+        view: voice
         focus: [say]
         title: Write what a guide would say
         text: say adds narration to a step; double brackets move the highlight.
@@ -467,7 +494,8 @@ tours:
           [[say]] Narration starts as text on a tour step, in a field called say. Write it the way you would explain it
           to a new colleague, standing at a whiteboard. Inside the text, a pair of double square brackets with box ids
           moves the highlight at that exact moment of the speech.
-      - view: voice
+      - id: voice-tours-2
+        view: voice
         focus: [split]
         title: One sentence at a time
         text: The text is split into sentences; each cue is kept with its sentence.
@@ -475,14 +503,16 @@ tours:
           [[split]] Run fraktul voice, and the narration is split into sentences. Each cue stays attached to the sentence
           it sits in. Codes and numbers are read out digit by digit, and words the voice gets wrong can be spelled out
           the way they should sound.
-      - view: voice
+      - id: voice-tours-3
+        view: voice
         focus: [kokoro]
         title: A real voice, on your machine
         text: Kokoro, a small neural voice model, runs locally on the GPU.
         say: >-
           [[kokoro]] Each sentence is spoken by Kokoro, a small neural voice model, running on your own Mac's GPU through
           M L X. Nothing is sent anywhere. You pick the voice in the model file; this one is called Emma.
-      - view: voice
+      - id: voice-tours-4
+        view: voice
         focus: [cache]
         title: Only changed sentences are spoken again
         text: A cache keeps every sentence; edit one line, re-speak one line.
@@ -490,20 +520,23 @@ tours:
           [[cache]] Every spoken sentence is kept in a cache, keyed by its text and the voice. Change one sentence in a long
           tour, and only that sentence is spoken again. The rest comes straight from the cache, so re-running the voice
           after an edit takes seconds.
-      - view: voice
+      - id: voice-tours-5
+        view: voice
         focus: [mp3, player]
         title: Captions and cues land exactly
         text: One MP3 per step, with caption and cue times measured, not guessed.
         say: >-
           [[mp3]] The sentences are joined into one short audio file per step. Because each sentence was spoken on its own,
           fraktul knows exactly when each one starts and ends. [[player]] So the captions change on the right word, and
-          the highlight moves the moment the voice names a block.
+          the highlight moves the moment the voice names a block. A step's file changes only when what it says changes,
+          so the audio is committed with the model, and a pull request that edits one step changes one file.
 
   - id: keep-it-true
     title: Keep the map true
     summary: What the check catches, how coverage works, and how CI keeps the map from drifting.
     steps:
-      - view: check
+      - id: keep-it-true-1
+        view: check
         focus: [load, refs]
         title: Every reference is tried
         text: Files and functions named in the model must still exist.
@@ -511,21 +544,24 @@ tours:
           [[load]] The check starts by loading the model. [[refs]] Then it tries every anchor and every link: each file
           must still be in the repository, and each function must still be in its file. Rename a function the map names,
           and the check fails, telling you exactly which block to fix.
-      - view: check
+      - id: keep-it-true-2
+        view: check
         focus: [boxes]
         title: Diagram links hold
         text: "@link boxes, block/inner and @expand must point at real things."
         say: >-
           [[boxes]] Inside the diagrams, every at link must name a box that is really there, every block slash inner box
           must exist in that block's diagram, and every at expand must be a block with a diagram of its own.
-      - view: check
+      - id: keep-it-true-3
+        view: check
         focus: [tours_ok]
         title: Tours can't break
         text: Views, focus boxes, cues, next steps and branches are all checked.
         say: >-
           [[tours_ok]] Tours are checked too. Each step's view must be a block with a diagram. Every box it lights up, and
           every cue in its narration, must be in that diagram. And every next step and branch must lead somewhere real.
-      - view: check
+      - id: keep-it-true-4
+        view: check
         focus: [coverage]
         title: Nothing new hides
         text: Files in the repo that the model doesn't mention are listed.
@@ -533,14 +569,16 @@ tours:
           [[coverage]] Coverage works the other way round. You tell fraktul which folders count, and it lists every file
           there that no block mentions yet. Run the check with strict, and those fail too, so new code always lands on
           the map.
-      - view: check
+      - id: keep-it-true-5
+        view: check
         focus: [depth]
         title: Ask for what you need
         text: expect sets how deep blocks drill and how many tours there must be.
         say: >-
           [[depth]] With expect, a team can set its own bar: how many levels deep each top block must go, and how many
           tours the map must have. This map, for example, asks for eight tours.
-      - view: check
+      - id: keep-it-true-6
+        view: check
         focus: [verdict, ci]
         title: Run it in CI
         text: One command, a clear pass or fail, on every push.
@@ -552,7 +590,8 @@ tours:
     title: Record a walkthrough
     summary: Your own voice and clicks, saved together and replayed on the map.
     steps:
-      - view: page
+      - id: record-a-walkthrough-1
+        view: page
         focus: [recorder]
         title: Talk while you click
         text: Tours, then Record a walkthrough. Your microphone and every click are saved.
@@ -560,14 +599,16 @@ tours:
           [[recorder]] Some explanations are best in a person's own words. Open Tours, and press Record a walkthrough.
           fraktul records your microphone, and every level you open, every block you hover, and every block you click,
           with the exact time.
-      - view: page
+      - id: record-a-walkthrough-2
+        view: page
         focus: [recorder, tours_ui]
         title: Save it into the map
         text: Save downloads one file; import-recording adds it next to the model.
         say: >-
           [[recorder]] When you stop, play it back, and save it. Saving downloads one file. One command imports it next to
           the model, and you commit it like any other change. [[tours_ui]] The next build lists it under the tours.
-      - view: page
+      - id: record-a-walkthrough-3
+        view: page
         focus: [board, tours_ui]
         title: Replay follows your voice
         text: Same views, same boxes, same moments.
@@ -579,14 +620,16 @@ tours:
     title: Publish the map
     summary: Run it live, build a static site, send one HTML file, and keep private code private.
     steps:
-      - view: publish
+      - id: publish-the-map-1
+        view: publish
         focus: [cli, dev]
         title: Live while you edit
         text: fraktul dev serves the map and rebuilds when the model or code changes.
         say: >-
           [[cli]] Everything goes through one command line tool. [[dev]] Run fraktul dev with your model, and the map opens
           in the browser. Edit the model or the code, and the page rebuilds by itself.
-      - view: publish
+      - id: publish-the-map-2
+        view: publish
         focus: [static, host]
         title: A static folder for any host
         text: fraktul build writes plain files; CI can deploy them on every merge.
@@ -594,14 +637,16 @@ tours:
           [[static]] Fraktul build writes a plain folder of files: the page, its diagrams, the narration audio, and the
           libraries it needs, with nothing loaded from anywhere else. [[host]] Put it on any static host. This site is built
           and deployed that way by CI, with a preview for every pull request.
-      - view: publish
+      - id: publish-the-map-3
+        view: publish
         focus: [artifact]
         title: One file to send
         text: fraktul artifact packs the whole map into a single HTML file.
         say: >-
           [[artifact]] Sometimes you just want to send the map to someone. Fraktul artifact packs the page, the data and
           the diagram library into a single HTML file that opens anywhere, with no server at all.
-      - view: publish
+      - id: publish-the-map-4
+        view: publish
         focus: [public]
         title: Public, without the source
         text: FRAKTUL_PUBLIC=1 keeps the map and hides source code and links.
