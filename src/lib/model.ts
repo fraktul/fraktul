@@ -143,8 +143,10 @@ export function parseRef(s: string, defaultRepo: string): Ref {
 export const fileKey = (r: Ref) => `file:${r.repo}:${r.path}`;
 export const fnKey = (r: Ref) => `fn:${r.repo}:${r.path}#${r.fn}`;
 
+// A glob as gitignore reads it: `*` and `?` stay inside one folder, `**/` is any number of folders (none too), and a
+// `**` anywhere else is anything at all, so `dir/**` is every file below `dir`.
 function globRe(g: string): RegExp {
-  const s = g.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*\/?/g, "\u0000").replace(/\*/g, "[^/]*").replace(/\u0000/g, "(?:.*/)?");
+  const s = g.replace(/\*\*\/|\*\*|\*|\?|[.+^${}()|[\]\\]/g, (t) => t === "**/" ? "(?:.*/)?" : t === "**" ? ".*" : t === "*" ? "[^/]*" : t === "?" ? "[^/]" : `\\${t}`);
   return new RegExp(`^${s}$`);
 }
 export const matches = (path: string, globs: string[]) => globs.some((g) => globRe(g).test(path));

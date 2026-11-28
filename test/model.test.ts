@@ -1,13 +1,14 @@
 // node --test test/*.test.ts   (uses example/model.yaml: fraktul's own map)
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
 import { checkModel, modelDepth } from "../src/lib/check.ts";
 import { parseFlowchart, plain } from "../src/lib/mermaid.ts";
-import { loadModel } from "../src/lib/model.ts";
+import { loadModel, matches } from "../src/lib/model.ts";
 import { readCode } from "../src/lib/code.ts";
 
 const EXAMPLE = join(import.meta.dirname, "..", "example", "model.yaml");
@@ -59,4 +60,37 @@ test("the check fails on a moved file, a renamed function, a bad link, cue, focu
   const r = checkModel(loadModel(join(dir, "model.yaml")));
   const has = (s: string) => assert.ok(r.errors.some((e) => e.includes(s)), `expected an error mentioning ${s}:\n${r.errors.join("\n")}`);
   for (const s of ["scripts/moved.ts", "checkModelRenamed", "src/nowhere.ts", "no_such_box", "no-such-step", "[[ghost]]"]) has(s);
+});
+
+test("globs: a trailing ** is every file below the folder, as in gitignore", () => {
+  for (const f of ["ai/chat/a.ts", "ai/chat/x/y.ts"]) assert.ok(matches(f, ["ai/chat/**"]), f);
+  assert.ok(!matches("ai/chatty/a.ts", ["ai/chat/**"]));
+  assert.ok(!matches("ai/chat", ["ai/chat/**"]), "the folder itself is not a file below it");
+  assert.ok(matches("a.ts", ["**"]) && matches("x/y/z.ts", ["**"]));
+  assert.ok(matches("src/a.ts", ["src/**/*.ts"]) && matches("src/x/a.ts", ["src/**/*.ts"]) && matches("x/a.test.ts", ["**/*.test.ts"]));
+  assert.ok(!matches("src/x/a.ts", ["src/*.ts"]), "* stays inside one folder");
+  assert.ok(matches("v1.ts", ["v?.ts"]) && !matches("v.ts", ["v?.ts"]) && !matches("v/.ts", ["v?.ts"]), "? is one character");
+  assert.ok(!matches("axts", ["a.ts"]), ". is a dot");
+});
+
+test("coverage: dir/** lists the files under it; a pattern that matches nothing is reported, and fails --strict", () => {
+  const raw = parse(readFileSync(EXAMPLE, "utf8"));
+  raw.project_root = join(import.meta.dirname, "..");
+  raw.coverage[0].include = ["src/lib/**", "no/such/folder/**"];
+  raw.nodes.check.anchors.files = raw.nodes.check.anchors.files.filter((f: string) => f !== "src/lib/init.ts");
+  const dir = mkdtempSync(join(tmpdir(), "fraktul-"));
+  writeFileSync(join(dir, "model.yaml"), stringify(raw));
+  const r = checkModel(loadModel(join(dir, "model.yaml")));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.unmentioned.files, ["src/lib/init.ts"]);
+  assert.deepEqual(r.emptyIncludes, [{ repo: "fraktul", pattern: "no/such/folder/**" }]);
+
+  // Only the empty pattern left to complain about: listed without --strict, a failure with it.
+  raw.nodes.check.anchors.files.push("src/lib/init.ts");
+  writeFileSync(join(dir, "model.yaml"), stringify(raw));
+  const run = (...a: string[]) => spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "check-model.ts"), ...a], { encoding: "utf8", env: { ...process.env, FRAKTUL_MODEL: join(dir, "model.yaml") } });
+  const plain = run();
+  assert.equal(plain.status, 0, plain.stdout + plain.stderr);
+  assert.match(plain.stdout, /match no file[\s\S]*include {2}no\/such\/folder\/\*\*/);
+  assert.equal(run("--strict").status, 1);
 });

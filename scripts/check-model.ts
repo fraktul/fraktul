@@ -1,7 +1,7 @@
 // node scripts/check-model.ts [--strict] [--json]
 // Fails (exit 1) when docs/arch/model.yaml points at a file, function, ADR, diagram box or tour step that does not
-// exist. Lists files and ADRs in the repo the model does not mention yet, and calls and services the traces show that
-// the model does not draw; --strict fails on those too.
+// exist. Lists files and ADRs in the repo the model does not mention yet, coverage patterns that match no file, and
+// calls and services the traces show that the model does not draw; --strict fails on those too.
 
 import { checkModel, modelDepth } from "../src/lib/check.ts";
 import { loadModel, MODEL_PATH } from "../src/lib/model.ts";
@@ -25,6 +25,10 @@ if (process.argv.includes("--json")) {
     for (const f of r.unmentioned.files) console.log(`  file  ${f}`);
     for (const a of r.unmentioned.adrs) console.log(`  ADR   ${a}`);
   }
+  if (r.emptyIncludes.length) {
+    console.log(`\nCoverage patterns that match no file (they cover nothing):`);
+    for (const e of r.emptyIncludes) console.log(`  include  ${e.pattern}${e.repo === model.default_repo ? "" : ` (repo ${e.repo})`}`);
+  }
   if (r.traces) {
     const t = r.traces, title = (id: string) => model.nodes[id]?.title ?? id;
     console.log(`\nAgainst the traces: ${t.undrawn.length} call${t.undrawn.length === 1 ? "" : "s"} not drawn, ${t.unmapped.length} service${t.unmapped.length === 1 ? "" : "s"} not in the fraktul`);
@@ -39,5 +43,5 @@ if (process.argv.includes("--json")) {
   } else console.log("\nAll references resolve.");
 }
 const drift = (r.traces?.undrawn.length ?? 0) + (r.traces?.unmapped.length ?? 0);
-const fail = r.errors.length > 0 || (strict && (r.unmentioned.files.length > 0 || r.unmentioned.adrs.length > 0 || drift > 0));
+const fail = r.errors.length > 0 || (strict && (r.unmentioned.files.length > 0 || r.unmentioned.adrs.length > 0 || r.emptyIncludes.length > 0 || drift > 0));
 process.exit(fail ? 1 : 0);

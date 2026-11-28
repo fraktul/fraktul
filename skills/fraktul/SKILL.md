@@ -31,6 +31,8 @@ Run fraktul with `npx fraktul <command>` (it is a dev dependency; `npm install -
 4. `npx fraktul check`. Fix every broken reference it names. Repeat until it prints `All references resolve.`
 5. `npx fraktul check --strict` lists files the model does not mention. Mention the ones that matter (add them to
    a block's `anchors.files`); narrow `coverage:` for the ones that do not (generated code, tests, vendored files).
+   Coverage globs read as in `.gitignore`: `dir/**` is every file below `dir`, `dir/*.ts` only the ones directly in
+   it. `--strict` also fails on an `include` that matches no file: fix the pattern, or remove it if the folder is gone.
 6. Write at least one tour (below): the path a newcomer should walk first.
 7. Tell the person to run `npx fraktul dev` and open http://localhost:8080. Do not start a long-running server
    yourself unless asked.
