@@ -1244,7 +1244,9 @@ async function set3d(on: boolean) {
       locked: (on: boolean) => { lockBtn.setAttribute("aria-pressed", String(on)); lockBtn.textContent = on ? "Unlock mouse (Esc)" : "Lock mouse"; },
     });
   } catch {
-    space.append(el("p", "space-error", "The 3D view could not load three.js (vendor/three.module.min.js beside this page). Rebuild the map and try again."));
+    const err = el("p", "space-error", "The 3D view could not load three.js (vendor/three.module.min.js beside this page). Rebuild the map and try again.");
+    err.dataset.testid = "fraktul-map-space-error";
+    space.append(err);
     return;
   }
   slowBtn.setAttribute("aria-pressed", String(F3D.slow));

@@ -14,14 +14,15 @@ const space = (page: Page) => page.getByTestId("fraktul-map-space");
 const button3d = (page: Page) => page.getByTestId("fraktul-map-3d");
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A block's floating label in 3D, by its title (the label also holds a small line under the title). */
-const label = (page: Page, title: string) => space(page).getByText(new RegExp(`^${escapeRe(title)}`));
+const label = (page: Page, title: string) => page.getByTestId("fraktul-map-space-label").filter({ hasText: new RegExp(`^${escapeRe(title)}`) });
+const canvas = (page: Page) => page.getByTestId("fraktul-map-space-canvas");
 
 /** Opens the map straight into 3D from a link, and waits until the camera has landed. */
 async function open3d(page: Page, hash: string): Promise<void> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`${MAP}#${hash}`);
-  await expect(space(page).locator("canvas")).toBeVisible();
+  await expect(canvas(page)).toBeVisible();
   await settle(page);
   page.on("close", () => expect(errors, "page script errors").toEqual([]));
 }
@@ -30,13 +31,13 @@ async function open3d(page: Page, hash: string): Promise<void> {
 async function enter3d(page: Page, hash = ""): Promise<void> {
   await openMap(page, hash);
   await button3d(page).click();
-  await expect(space(page).locator("canvas")).toBeVisible();
+  await expect(canvas(page)).toBeVisible();
   await settle(page);
 }
 
 /** Where every block label sits on screen, one entry per label ("" for one not placed yet). */
 const transforms = (page: Page) =>
-  space(page).evaluate((s) => [...s.querySelectorAll(":scope > div")].filter((d) => !d.querySelector("button")).map((d) => (d as HTMLElement).style.transform));
+  space(page).evaluate((s) => [...s.querySelectorAll("[data-testid=fraktul-map-space-label]")].map((d) => (d as HTMLElement).style.transform));
 const placement = async (page: Page) => (await transforms(page)).join("|");
 
 /** Waits until the entry flight and the blocks rising out of the ground are over: every label placed, none moving. */
@@ -65,7 +66,7 @@ async function hold(page: Page, key: string, ms = 120): Promise<void> {
 
 /** Finds a point on a block by moving down from its label until the block lights up under the pointer. */
 async function pointOn(page: Page, title: string): Promise<{ x: number; y: number }> {
-  const l = label(page, title), cv = space(page).locator("canvas");
+  const l = label(page, title), cv = canvas(page);
   const p = await pin(l);
   for (let dy = 6; dy < 320; dy += 6) {
     await page.mouse.move(p.x, p.y + dy, { steps: 2 });
@@ -94,7 +95,7 @@ test.describe("3D view: switching", () => {
     await expect(btn).toHaveAttribute("aria-pressed", "true");
     await expect(btn).toHaveAttribute("title", /Back to the flat map/);
     await expect(space(page)).toBeVisible();
-    await expect(space(page).locator("canvas")).toBeVisible();
+    await expect(canvas(page)).toBeVisible();
     // The flat diagram and its legend step aside.
     await expect(box(page, "Model file")).toBeHidden();
     await expect(page.getByLabel("Legend")).toBeHidden();
@@ -123,13 +124,14 @@ test.describe("3D view: switching", () => {
 
   test("3D shows every block of the level as a labelled building, with the controls and the key hints", async ({ page }) => {
     await enter3d(page);
-    await expect(space(page).locator("canvas")).toHaveAttribute("data-engine", /three\.js/);
+    await expect(canvas(page)).toHaveAttribute("data-engine", /three\.js/);
     for (const title of ["Model file", "Check", "Build the map", "The map page", "Voice tours", "Publish"]) {
       await expect(label(page, title)).toBeAttached();
       await expect(label(page, title)).toContainText("click to enter");
     }
     for (const id of ["fraktul-map-bird", "fraktul-map-slow", "fraktul-map-mouse-lock"]) await expect(page.getByTestId(id)).toBeVisible();
-    await expect(space(page).getByText(/lock the mouse/)).toBeVisible();
+    await expect(page.getByTestId("fraktul-map-space-hint")).toBeVisible();
+    await expect(page.getByTestId("fraktul-map-space-hint")).toContainText("lock the mouse");
   });
 
   test("a peek card open in the flat map closes when 3D opens, and none appears over the 3D view", async ({ page }) => {
@@ -158,7 +160,7 @@ test.describe("3D view: switching", () => {
 
   test("hiding the details panel gives the 3D view the whole width", async ({ page }) => {
     await enter3d(page);
-    const cv = space(page).locator("canvas");
+    const cv = canvas(page);
     const narrow = (await cv.boundingBox())!.width;
     await page.keyboard.press("\\");
     await expect(page.getByTestId("fraktul-map-panel")).toBeHidden();
@@ -405,7 +407,7 @@ test.describe("3D view: moving", () => {
 test.describe("3D view: blocks", () => {
   test("pointing at a block lights up its label and turns the pointer into a hand", async ({ page }) => {
     await enter3d(page);
-    const cv = space(page).locator("canvas");
+    const cv = canvas(page);
     await pointOn(page, "Publish"); // fails unless the block lights up under the pointer
     await expect(label(page, "Check")).not.toHaveClass(/\bis-hover\b/);
     await glideTo(page, await sky(page), 10);
@@ -538,8 +540,9 @@ test.describe("3D view: touch screens", () => {
     await openMap(page);
     await button3d(page).tap();
     await expect(space(page)).toBeVisible();
-    await expect(space(page).getByText("Drag to look · pinch to move · tap a block to fly in")).toBeVisible();
-    await expect(space(page).getByText(/lock the mouse/)).toBeHidden();
+    await expect(page.getByTestId("fraktul-map-space-touch-hint")).toBeVisible();
+    await expect(page.getByTestId("fraktul-map-space-touch-hint")).toHaveText("Drag to look · pinch to move · tap a block to fly in");
+    await expect(page.getByTestId("fraktul-map-space-hint")).toBeHidden();
     await expect(page.getByTestId("fraktul-map-bird")).toBeVisible();
     await expect(page.getByTestId("fraktul-map-slow")).toBeHidden();
     await expect(page.getByTestId("fraktul-map-mouse-lock")).toBeHidden();
@@ -554,14 +557,14 @@ test.describe("3D view: touch screens", () => {
 
 /** The labels a reader can see (faded-out ones left out), with where they are on screen. */
 const shownLabels = (page: Page) =>
-  space(page).evaluate((s) => [...s.querySelectorAll(":scope > div")].filter((d) => !d.querySelector("button") && Number((d as HTMLElement).style.opacity || 1) > 0.05).map((d) => {
+  space(page).evaluate((s) => [...s.querySelectorAll("[data-testid=fraktul-map-space-label]")].filter((d) => Number((d as HTMLElement).style.opacity || 1) > 0.05).map((d) => {
     const r = d.getBoundingClientRect();
     return { title: (d as HTMLElement).innerText.split("\n")[0], left: r.left, right: r.right, top: r.top, bottom: r.bottom };
   }));
 
 test.describe("3D view: labels stay readable", () => {
-  // BUG: the label clash check treats a label's anchor (its bottom edge) as its middle, so a one-line label just above a two-line one is kept on top of it.
-  test.fixme("no two labels a reader can see sit on top of each other (the Model file level, from the ground)", async ({ page }) => {
+  // Labels differ in height (one line or two), and the clash check must compare their real boxes, not their pins.
+  test("no two labels a reader can see sit on top of each other (the Model file level, from the ground)", async ({ page }) => {
     await open3d(page, "model-file?view=3d");
     const ls = await shownLabels(page);
     const clashes: string[] = [];
@@ -573,8 +576,8 @@ test.describe("3D view: labels stay readable", () => {
     expect(clashes).toEqual([]);
   });
 
-  // BUG: on a phone the 3D start view fits the blocks but not their labels: the labels of the blocks at the sides run off the screen.
-  test.fixme("on a phone, every label shown when 3D opens is inside the view, from the ground and from above", async ({ browser }) => {
+  // A label is wider than its block: on a narrow screen the start view has to make room for the labels at the sides.
+  test("on a phone, every label shown when 3D opens is inside the view, from the ground and from above", async ({ browser }) => {
     const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
     for (const hash of ["fraktul?view=3d", "fraktul?view=3d&cam=bird"]) {
