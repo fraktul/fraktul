@@ -3,7 +3,7 @@ title: The demo shop
 summary: A map of a real system of twenty services, with its traces. Look at it live, run it yourself, and break it to see the check work.
 section: Start
 ---
-the [fraktul of fraktul itself](/fraktuls/fraktul/) is one small tool. To show what a map of a real system looks like, there is a second one:
+The [fraktul of fraktul itself](/fraktuls/fraktul/) is one small tool. To show what a map of a real system looks like, there is a second one:
 [the demo shop](/fraktuls/shop/).
 
 It maps the [OpenTelemetry Demo](https://github.com/open-telemetry/opentelemetry-demo), the OpenTelemetry project's
