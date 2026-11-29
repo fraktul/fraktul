@@ -1,6 +1,6 @@
 name: Release
 
-# The tag must be v<version in package.json>, on a commit that is on main (`npm run release -- <version>` does it).
+# The tag must be v<version in package.json>, on a commit that is on main (`npm run release` does it).
 # Stable versions (1.0.0) publish under the latest dist-tag. A prerelease (1.1.0-rc.1) publishes under the dist-tag
 # named by its identifier (rc), never latest. npm uses OIDC trusted publishing: no npm token is stored (RELEASING.md).
 on:
