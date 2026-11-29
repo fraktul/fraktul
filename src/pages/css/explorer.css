@@ -184,7 +184,8 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .tour-list .btn { margin-top: auto; align-self: flex-start; }
 
 @media (max-width: 860px) {
-  .stage { grid-template-columns: 1fr; grid-template-rows: minmax(320px, 60vh) auto; overflow: auto; }
+  /* minmax(0, 1fr): a plain 1fr column grows to its widest content (the tour player, a code line) past a small phone. */
+  .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(320px, 60vh) auto; overflow: auto; }
   .panel { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
   /* Out of sight on a narrow screen, but still the link's name for a screen reader. */
   .brand-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -338,6 +339,8 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 @media (hover: none) and (pointer: coarse) {
   .space-hint:not(.touch-hint), .slow-btn, .lock-btn, .rec { display: none !important; }
   .touch-hint { display: block; max-width: none; right: 12px; }
+  /* iOS Safari zooms the page into any field or select under 16px when it gets focus, and stays zoomed. */
+  .search input, .style-pick, .rec-form input { font-size: 16px; }
 }
 
 /* Details panel: hide it to give the diagram the whole width (\ or the panel button). */
@@ -372,10 +375,12 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .bar .search { order: 10; flex: 1 1 100%; max-width: none; margin-left: 0; }
   .bar .style-pick { margin-left: auto; }
   .panel-hide, .panel-btn { display: none !important; }
-  .stage.panel-closed { grid-template-columns: 1fr; }
+  .stage.panel-closed { grid-template-columns: minmax(0, 1fr); }
   .panel[hidden] { display: block !important; }
   .stage { grid-template-rows: max(300px, 56vh) auto auto; }
   .stage > .tour-card { position: relative; left: auto !important; top: auto !important; width: auto; margin: 10px 10px 0; box-shadow: none; }
+  /* During a tour the diagram gives up some height, so the card's caption and controls start on screen. */
+  .stage:has(> .tour-card:not([hidden])) { grid-template-rows: max(240px, 42vh) auto auto; }
   .tour-card .tour-head { cursor: default; }
   .tours { width: calc(100vw - 24px); max-width: none; }
 }

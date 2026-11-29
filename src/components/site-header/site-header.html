@@ -34,13 +34,14 @@ fraktul.dev navigation: the bar (liquid chrome in y2k), the foil star, page link
   @media (prefers-reduced-motion: no-preference) { .star { animation: foil 9s linear infinite; } @keyframes foil { to { background-position: 300% 0; } } }
   /* A phone: the links sit closer so the theme switch stays on screen. */
   @media (max-width: 640px) { .links a.hide-sm { display: none; } .nav { gap: 8px; } .logo { gap: 8px; font-size: 16px; } .links { gap: 0; } .links a, .menu summary { padding: 8px 7px; } .switch, .gh { width: 32px; } .gh { margin-right: -4px; } }
-  /* The narrowest phones: GitHub is in the footer too. */
   /* On a phone the menu spans the screen under the bar, instead of hanging off the link. It is placed against the bar
      itself (the sticky .nav, once .menu stops being the containing block), so it clears the bar's real height, border
      included, however tall the bar turns out. */
   @media (max-width: 640px) { .menu { position: static; } .drop { left: 12px; right: 12px; top: calc(100% + 1px + 6px); width: auto; } }
-  @media (max-width: 350px) { .gh, .menu summary svg { display: none; } .logo { letter-spacing: 0; } .links a, .menu summary { padding: 8px 4px; } .nav { padding-left: 12px; padding-right: 12px; } }
-  @media (max-width: 400px) { .nav { gap: 4px; } .logo { font-size: 15px; letter-spacing: 0.04em; } .links a, .menu summary { padding: 8px 5px; font-size: 13.5px; } }
+  /* Narrow phones (360 to 400 wide is most of them): GitHub is in the footer too, so it leaves the bar to keep the theme
+     switch on screen. Wider rules come first so the narrower ones win. */
+  @media (max-width: 400px) { .gh { display: none; } .nav { gap: 4px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); } .logo { font-size: 15px; letter-spacing: 0.04em; } .links a, .menu summary { padding: 8px 5px; font-size: 13.5px; } }
+  @media (max-width: 350px) { .menu summary svg { display: none; } .logo { letter-spacing: 0; } .links a, .menu summary { padding: 8px 4px; } .nav { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); } }
 </style>
 <header class="nav" data-testid="site-header">
   <a class="logo" href="/" data-testid="site-header-home"><span class="star" aria-hidden="true"></span>fraktul</a>
