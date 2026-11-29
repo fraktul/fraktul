@@ -8,6 +8,10 @@ The first release on npm.
   is another block opens that block. Files, functions, who calls whom and the source are read from the code.
 - **The check.** `fraktul check` fails on a missing file, function, decision record, diagram box, narration cue or
   tour step, and lists the files the model does not mention yet.
+- **Coverage globs.** `coverage:` and a repo's `include:` are paths from the repo's top folder: `dir/**` and `dir/`
+  are every file below `dir`, `*` stays inside one folder, and `*.md` is the top folder only (`**/*.md` is any depth).
+  The check names an `include` that matches no file, and a repo with no file to read, with the reason; `--strict`
+  fails on both.
 - **`fraktul init`.** Writes a starter model from the project's folders that passes the check as written.
 - **An agent skill.** `fraktul skill` installs instructions that teach an AI coding assistant to write and update the
   model.
