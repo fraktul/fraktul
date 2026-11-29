@@ -136,11 +136,11 @@ function render(body: string): { html: string; headings: Heading[] } {
         for (let n = 2; used.has(id); n++) id = `${slugify(plainText(inner))}-${n}`;
         used.add(id);
         if (depth >= 2) headings.push({ depth, id, text: plainText(inner) });
-        return `<h${depth} id="${id}"><a class="anchor" href="#${id}" aria-label="Link to this section">#</a>${inner}</h${depth}>\n`;
+        return `<h${depth} id="${id}"><a class="anchor" href="#${id}" aria-label="Link to this section" data-testid="docs-anchor">#</a>${inner}</h${depth}>\n`;
       },
       code({ text, lang }: Tokens.Code) {
         const l = (lang ?? "").trim().split(/\s/)[0];
-        return `<div class="code-block"><div class="code-bar"><span>${esc(LANG[l] ?? l ?? "")}</span><button class="copy" type="button" aria-label="Copy code">Copy</button></div><pre><code${l ? ` class="language-${esc(l)}"` : ""}>${colour(text, l)}</code></pre></div>\n`;
+        return `<div class="code-block"><div class="code-bar"><span>${esc(LANG[l] ?? l ?? "")}</span><button class="copy" type="button" aria-label="Copy code" data-testid="code-copy">Copy</button></div><pre><code${l ? ` class="language-${esc(l)}"` : ""}>${colour(text, l)}</code></pre></div>\n`;
       },
       blockquote(this: any, { tokens }: Tokens.Blockquote) {
         const inner: string = this.parser.parse(tokens);
@@ -169,8 +169,8 @@ const arrow = (dir: "l" | "r") => raw(`<svg viewBox="0 0 16 16" aria-hidden="tru
 /** The sidebar: pages grouped by section. Inside a <details> so it folds into one row on a phone. */
 function sidebar(docs: Doc[], slug: string): SafeHtml {
   const current = docs.find((d) => d.slug === slug);
-  return html`<nav class="docs-nav" aria-label="Documentation">
-    <details class="docs-nav-fold" open>
+  return html`<nav class="docs-nav" aria-label="Documentation" data-testid="docs-nav">
+    <details class="docs-nav-fold" open data-testid="docs-nav-fold">
       <summary><span>Documentation</span><small>${current?.title ?? ""}</small></summary>
       <ol class="docs-overview"><li><a href="/docs">Overview</a></li></ol>
       ${SECTIONS.filter((s) => docs.some((d) => d.section === s)).map((s) => html`<p class="docs-nav-head">${s}</p>
@@ -199,11 +199,11 @@ export function docPage(slug: string): SafeHtml {
       </header>
       ${raw(body)}
       <nav class="docs-pager" aria-label="Previous and next">
-        ${prev ? html`<a class="pg prev" href="/docs/${prev.slug}">${arrow("l")}<span><small>Previous</small>${prev.title}</span></a>` : html`<span></span>`}
-        ${next ? html`<a class="pg next" href="/docs/${next.slug}"><span><small>Next</small>${next.title}</span>${arrow("r")}</a>` : html`<span></span>`}
+        ${prev ? html`<a class="pg prev" href="/docs/${prev.slug}" data-testid="docs-pager-prev">${arrow("l")}<span><small>Previous</small>${prev.title}</span></a>` : html`<span></span>`}
+        ${next ? html`<a class="pg next" href="/docs/${next.slug}" data-testid="docs-pager-next"><span><small>Next</small>${next.title}</span>${arrow("r")}</a>` : html`<span></span>`}
       </nav>
     </article>
-    ${hasToc ? html`<aside class="docs-toc" aria-label="On this page">
+    ${hasToc ? html`<aside class="docs-toc" aria-label="On this page" data-testid="docs-toc">
       <p class="docs-nav-head">On this page</p>
       <ol>${toc.map((h) => html`<li><a href="#${h.id}" data-level="${h.depth}">${h.text}</a></li>`)}</ol>
     </aside>` : ""}
@@ -219,6 +219,6 @@ export function docsIndex(): SafeHtml {
       <h2 class="y2k-head" id="sec-${s.toLowerCase()}">${s}</h2>
       <p>${BLURB[s] ?? ""}</p>
     </div>
-    <ol class="docs-cards">${docs.filter((d) => d.section === s).map((d) => html`<li><a class="docs-card" href="/docs/${d.slug}"><span class="docs-num">${String(++n).padStart(2, "0")}</span><strong>${d.title}</strong><span class="docs-sum">${d.summary}</span></a></li>`)}</ol>
+    <ol class="docs-cards">${docs.filter((d) => d.section === s).map((d) => html`<li><a class="docs-card" href="/docs/${d.slug}" data-testid="docs-card-${d.slug}"><span class="docs-num">${String(++n).padStart(2, "0")}</span><strong>${d.title}</strong><span class="docs-sum">${d.summary}</span></a></li>`)}</ol>
   </section>`)}`;
 }
