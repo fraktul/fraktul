@@ -107,19 +107,17 @@ test.describe("peek: what the card offers", () => {
 });
 
 test.describe("peek: reaching the card", () => {
-  // The reader's own report: moving from the box into the card made it go away, so Open could not be clicked.
-  // BUG: the card is placed level with the top of its box, so Open (at the card's bottom left) is often far below the
-  // box, and the straight way there crosses 100-200 px of canvas (and other boxes) outside both. PEEK_GRACE (300 ms)
-  // runs out on the way at a calm hand's pace: Model file's card hides over "Build the map", buildSite()'s over the
-  // empty canvas below its box. Cards whose Open sits close to the box (Publish, Load the model) survive.
-  const cases: { hash: string; label: string; bug?: true }[] = [
-    { hash: "", label: "Model file", bug: true },
-    { hash: enc("file:fraktul:src/lib/build.ts"), label: "buildSite()", bug: true },
+  // The reader's own report: moving from the box into the card made it go away, so Open could not be clicked. The
+  // way there can cross 100-200 px of canvas and other boxes (Model file's crosses "Build the map", buildSite()'s the
+  // empty canvas below its box), longer than any grace time at a calm hand's pace.
+  const cases: { hash: string; label: string }[] = [
+    { hash: "", label: "Model file" },
+    { hash: enc("file:fraktul:src/lib/build.ts"), label: "buildSite()" },
     { hash: "", label: "Publish" },
     { hash: "check", label: "Load the model" },
   ];
-  for (const { hash, label, bug } of cases) {
-    (bug ? test.fixme : test)(`at a person's pace the pointer reaches Open on ${label}'s card, and the card waits there`, async ({ page }) => {
+  for (const { hash, label } of cases) {
+    test(`at a person's pace the pointer reaches Open on ${label}'s card, and the card waits there`, async ({ page }) => {
       await openMap(page, hash);
       const target = box(page, label);
       const from = await centre(target);
@@ -172,9 +170,8 @@ test.describe("peek: reaching the card", () => {
 });
 
 test.describe("peek: the level changing under it", () => {
-  // BUG: only a click, a drag, Escape and 3D hide the card. Going up with a key, or the address changing, redraws the
-  // level under a card that still names a box of the old level and points at nothing.
-  test.fixme("going up a level with Backspace closes the card of a box on the old level", async ({ page }) => {
+  // A redrawn level would leave the card naming a box of the old level and pointing at nothing.
+  test("going up a level with Backspace closes the card of a box on the old level", async ({ page }) => {
     await openMap(page, "model-file");
     await glideTo(page, box(page, "Diagrams that chain"));
     await expect(peek(page)).toContainText("Diagrams that chain");
@@ -183,7 +180,7 @@ test.describe("peek: the level changing under it", () => {
     await expect(peek(page)).toBeHidden();
   });
 
-  test.fixme("Back in the browser closes the card of a box on the level being left", async ({ page }) => {
+  test("Back in the browser closes the card of a box on the level being left", async ({ page }) => {
     await openMap(page);
     // A link followed on the page (clicks on boxes replace the address rather than add to the history).
     await page.evaluate(() => { location.hash = "model-file"; });

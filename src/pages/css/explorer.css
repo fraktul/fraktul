@@ -23,6 +23,8 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 .results li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
 .results li span:first-child { font-family: var(--mono); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .results li.on, .results li:hover { background: var(--accent-soft); }
+.no-hits { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 10px 14px; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); font-size: 13px; color: var(--ink-2); }
+.no-hits[hidden] { display: none; }
 
 .btn { font: 600 13px/1 var(--body); padding: 8px 14px; border-radius: var(--r-pill); box-shadow: var(--gloss); border: 1px solid var(--line); background: var(--btn); color: var(--ink); cursor: pointer; }
 .btn:hover { border-color: var(--ink-2); }
@@ -49,7 +51,8 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 /* Stage */
 /* One panel width on every level (a code view scrolls inside it instead of widening it), so the diagram never jumps. */
 .stage { --panel-w: clamp(340px, 30vw, 460px); display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w); min-height: 0; }
-.canvas { position: relative; overflow: hidden; min-height: 0; cursor: grab; outline: none;
+/* The map pans and pinches itself: without touch-action the browser takes a finger drag for scrolling and cancels it. */
+.canvas { position: relative; overflow: hidden; min-height: 0; cursor: grab; outline: none; touch-action: none;
   background: var(--canvas); }
 .canvas.is-panning { cursor: grabbing; }
 .board { position: absolute; inset: 0; }

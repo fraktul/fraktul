@@ -440,8 +440,7 @@ test.describe("details panel: selecting a box", () => {
     await expectView(page, "src/lib/check.ts");
   });
 
-  // BUG: clickBox() hands openable targets without a diagram to openKey() -> select(), which skips markSelected(), so the box is not highlighted and not in the address.
-  test.fixme("the box for a file with no diagram is highlighted and named in the address when clicked", async ({ page }) => {
+  test("the box for a file with no diagram is highlighted and named in the address when clicked", async ({ page }) => {
     await openMap(page, "check");
     const load = box(page, "Load the model");
     await clickBox(page, load);
@@ -450,8 +449,8 @@ test.describe("details panel: selecting a box", () => {
     await expect(page).toHaveURL(/#check\/load$/);
   });
 
-  // BUG: select() does not reopen a hidden panel, so with the panel hidden a click on such a box does nothing visible.
-  test.fixme("with the panel hidden, clicking a box for a file with no diagram opens the panel on it", async ({ page }) => {
+  // Else the click would do nothing visible.
+  test("with the panel hidden, clicking a box for a file with no diagram opens the panel on it", async ({ page }) => {
     await openMap(page, "check");
     await toggle(page).click();
     await expect(panelOf(page)).toBeHidden();

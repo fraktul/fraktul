@@ -126,9 +126,8 @@ test.describe("opening levels", () => {
     await expect(page).toHaveURL(/#check/);
   });
 
-  // BUG: a box that shows a file in the panel (no level of its own) is not marked and the address does not name it,
-  // though the link #check/load selects and marks it; reloading loses what the reader was looking at.
-  test.fixme("selecting a box that shows a file marks it and names it in the address, like any selected box", async ({ page }) => {
+  // As the link #check/load does, so a reload keeps what the reader was looking at.
+  test("selecting a box that shows a file marks it and names it in the address, like any selected box", async ({ page }) => {
     await openMap(page, "check");
     await clickBox(page, "Load the model");
     await expect(panelTitle(page)).toHaveText("scripts/check-model.ts");

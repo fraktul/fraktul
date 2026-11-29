@@ -34,7 +34,7 @@ const SITE: Site = JSON.parse((document.getElementById("fraktul-data") as HTMLEl
 // it never changes how the reader's own full-page fraktul opens.
 const EMBED = document.documentElement.hasAttribute("data-embed");
 const board = (document.getElementById("board") as HTMLElement), canvas = (document.getElementById("canvas") as HTMLElement), panel = (document.getElementById("panel") as HTMLElement), peek = (document.getElementById("peek") as HTMLElement), crumbsEl = (document.getElementById("crumbs") as HTMLElement);
-const tourCard = (document.getElementById("tour-card") as HTMLElement), search = (document.getElementById("search") as HTMLElement) as HTMLInputElement, results = (document.getElementById("results") as HTMLElement);
+const tourCard = (document.getElementById("tour-card") as HTMLElement), search = (document.getElementById("search") as HTMLElement) as HTMLInputElement, results = (document.getElementById("results") as HTMLElement), noHits = (document.getElementById("no-hits") as HTMLElement);
 const toursDlg = (document.getElementById("tours") as HTMLElement) as HTMLDialogElement;
 
 // ───────────── small DOM helper (text only: nothing from the data is parsed as HTML) ─────────────
@@ -276,6 +276,8 @@ function flip(text: string): string {
   return [head.replace(/\b(LR|RL|TB|TD|BT)\b/, (d) => swap[d]), ...rest].join("\n");
 }
 async function draw(keepZoom = false) {
+  // The card is about a box of the level being replaced.
+  hidePeek();
   const v = view();
   if (!keepZoom) selectedRid = null;
   const { text, boxes } = assemble(v.key, new Set(v.expanded));
@@ -361,6 +363,7 @@ function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
       const bb = (g as SVGGraphicsElement).getBBox();
       const badge = document.createElementNS(NS, "g");
       badge.setAttribute("class", "drill-badge");
+      badge.setAttribute("data-testid", "fraktul-map-open-badge");
       badge.setAttribute("transform", `translate(${bb.x + bb.width - 4},${bb.y + 4})`);
       const c = document.createElementNS(NS, "circle");
       c.setAttribute("r", "9");
@@ -383,6 +386,8 @@ function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
 
 // ───────────── zoom and pan ─────────────
 function applyZoom() {
+  // A card sits beside where its box was: once the diagram moves or scales under it, it could be over the box.
+  if (!peek.hidden) hidePeek();
   if (current.svg) current.svg.style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
 }
 function fit() {
@@ -417,13 +422,21 @@ canvas.addEventListener("wheel", (e) => {
 let drag: { x: number; y: number; zx: number; zy: number; moved: boolean } | null = null;
 // Two fingers on a touch screen: pinch to zoom around the point between them.
 const touches = new Map<number, { x: number; y: number }>();
-let pinch: { d: number; s: number } | null = null;
+// The point between the fingers when the pinch began stays between them: the fingers zoom and move the map together.
+let pinch: { d: number; s: number; x: number; y: number; cx: number; cy: number } | null = null;
 const spread = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; };
 canvas.addEventListener("pointerdown", (e) => {
   if ((e.target as Element).closest(".tour-card, .legend, .peek")) return;
+  // A press is the start of a click or a drag, not a rest: a card about to show would land mid-pan.
+  cancelPeekWait();
   if (e.pointerType === "touch") {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size === 2 && !in3d) { pinch = { d: spread().d, s: zoom.s }; if (drag) drag.moved = true; return; }
+    if (touches.size === 2 && !in3d) {
+      const p = spread(), r = canvas.getBoundingClientRect();
+      pinch = { d: p.d, s: zoom.s, x: zoom.x, y: zoom.y, cx: p.cx - r.left, cy: p.cy - r.top };
+      if (drag) drag.moved = true;
+      return;
+    }
   }
   drag = { x: e.clientX, y: e.clientY, zx: zoom.x, zy: zoom.y, moved: false };
 });
@@ -434,7 +447,9 @@ window.addEventListener("pointermove", (e) => {
   if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && touches.size === 2) {
     const p = spread(), r = canvas.getBoundingClientRect();
-    zoomAt((pinch.s * (p.d / pinch.d)) / zoom.s, p.cx - r.left, p.cy - r.top);
+    const s = Math.min(4, Math.max(0.1, (pinch.s * p.d) / pinch.d)), k = s / pinch.s;
+    zoom = { s, x: p.cx - r.left - (pinch.cx - pinch.x) * k, y: p.cy - r.top - (pinch.cy - pinch.y) * k };
+    applyZoom();
     return;
   }
   if (!drag) return;
@@ -466,7 +481,9 @@ board.addEventListener("click", (e) => {
 function clickBox(b: Box | null) {
   if (!b) { if (selected) { selected = null; drawPanel(); markSelected(); } return; }
   hidePeek();
-  if (b.target && openable(b.target) && b.target !== view().key) { openKey(b.target); return; }
+  if (b.target && hasDiagram(b.target) && b.target !== view().key) { openKey(b.target); return; }
+  // Anything without a level of its own (a plain box, a file with no diagram, an ADR) is shown in the panel, and the
+  // box stays marked and named in the address.
   selected = b.target ?? `box:${b.box}`;
   if (panel.hidden) setPanel(true);
   drawPanel();
@@ -476,7 +493,7 @@ function clickBox(b: Box | null) {
 board.addEventListener("keydown", (e) => {
   const b = boxFromEvent(e);
   if (!b) return;
-  if (e.key === "Enter" && b.target && openable(b.target)) { e.preventDefault(); openKey(b.target); }
+  if (e.key === "Enter" && b.target && openable(b.target)) { e.preventDefault(); if (hasDiagram(b.target)) openKey(b.target); else clickBox(b); }
 })
 function markSelected(rid?: string) {
   current.svg?.querySelectorAll(".is-selected").forEach((x) => x.classList.remove("is-selected"));
@@ -487,39 +504,80 @@ function markSelected(rid?: string) {
 
 // ───────────── peek: hover a box to see what is inside ─────────────
 const peekCache = new Map<string, string>();
-let peekTimer = 0, hideTimer = 0, peekFor = "";
-// Leaving the box only starts the hide: the pointer has to cross the gap (and any edges in it) to reach the card's
-// Open button. Reaching the card or coming back to the box within the grace time keeps it.
+let peekTimer = 0, hideTimer = 0, peekFor = "", peekG: Element | null = null;
+let peekWait: { rid: string; x: number; y: number } | null = null; // the box a card is waiting to show for
+const PEEK_DELAY = 380;
+// Once the pointer is outside the bridge (below), it has this long to come back before the card goes.
 const PEEK_GRACE = 300;
-board.addEventListener("pointerover", (e) => {
-  // A preview on hover needs a mouse: on a touch screen the tap opens the block instead.
-  if ((e as PointerEvent).pointerType !== "mouse") return;
-  const b = boxFromEvent(e);
-  if (!b || !b.target || b.expanded || drag?.moved) return;
-  if (peekFor === b.rid) { clearTimeout(hideTimer); return; }
+// The way from a box to its card's Open button can be long and need not be straight: it may cross empty canvas, edges
+// and other boxes. So while a card is shown, the whole region spanning the box and the card (their convex hull, with
+// some slack for a wobbly hand) is a bridge: anywhere on it keeps the card, and another box on it only takes over
+// once the pointer rests there.
+const BRIDGE_SLACK = 24;
+type Pt = { x: number; y: number };
+function hull(pts: Pt[]): Pt[] {
+  const p = [...pts].sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const half = (list: Pt[]) => {
+    const h: Pt[] = [];
+    for (const q of list) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q); }
+    h.pop();
+    return h;
+  };
+  return [...half(p), ...half([...p].reverse())];
+}
+function onBridge(x: number, y: number): boolean {
+  if (peek.hidden || !peekG?.isConnected) return false;
+  const corners = (r: DOMRect, m: number) => [{ x: r.left - m, y: r.top - m }, { x: r.right + m, y: r.top - m }, { x: r.right + m, y: r.bottom + m }, { x: r.left - m, y: r.bottom + m }];
+  const h = hull([...corners(peekG.getBoundingClientRect(), BRIDGE_SLACK), ...corners(peek.getBoundingClientRect(), BRIDGE_SLACK)]);
+  // The hull turns the same way at every corner, so a point inside is on the same side of every edge.
+  return h.every((a, i) => { const b = h[(i + 1) % h.length]; return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= 0; });
+}
+function cancelPeekWait() { clearTimeout(peekTimer); peekWait = null; }
+function waitToPeek(b: Box, g: Element, x: number, y: number) {
   clearTimeout(peekTimer);
-  const g = ridElement(e.target as Element)!;
-  peekTimer = window.setTimeout(() => showPeek(b, g), 380);
+  peekWait = { rid: b.rid, x, y };
+  peekTimer = window.setTimeout(() => { peekWait = null; showPeek(b, g); }, PEEK_DELAY);
+}
+board.addEventListener("pointerover", (e) => {
+  const pe = e as PointerEvent;
+  // A preview on hover needs a mouse: on a touch screen the tap opens the block instead. A pressed button is a drag.
+  if (pe.pointerType !== "mouse" || drag || pe.buttons) return;
+  const b = boxFromEvent(e);
+  if (!b || !b.target || b.expanded) return;
+  if (peekFor === b.rid) { keepPeek(); cancelPeekWait(); return; }
+  if (peekWait?.rid === b.rid) return;
+  waitToPeek(b, ridElement(e.target as Element)!, pe.clientX, pe.clientY);
 });
 board.addEventListener("pointerout", (e) => {
   const to = (e as PointerEvent).relatedTarget as Element | null;
-  if (to && (to.closest(".peek") || ridElement(to)?.dataset.rid === peekFor)) return;
-  clearTimeout(peekTimer);
-  if (!peek.hidden) laterHidePeek();
+  const next = to ? ridElement(to) : null;
+  if (peekWait && next?.dataset.rid !== peekWait.rid) cancelPeekWait();
 });
-peek.addEventListener("pointerenter", () => clearTimeout(hideTimer));
-peek.addEventListener("pointerleave", (e) => {
-  const to = e.relatedTarget as Element | null;
-  if (to && ridElement(to)?.dataset.rid === peekFor) return;
-  laterHidePeek();
+window.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse") return;
+  // Crossing another box on the way to the card is not resting on it: its card waits until the pointer stops.
+  if (peekWait && !peek.hidden && Math.hypot(e.clientX - peekWait.x, e.clientY - peekWait.y) > 3) {
+    const b = current.boxes.get(peekWait.rid), g = current.els.get(peekWait.rid);
+    if (b && g) waitToPeek(b, g, e.clientX, e.clientY);
+  }
+  if (peek.hidden) return;
+  if (onBridge(e.clientX, e.clientY)) keepPeek();
+  else if (!hideTimer) laterHidePeek();
 });
-function laterHidePeek() { clearTimeout(hideTimer); hideTimer = window.setTimeout(hidePeek, PEEK_GRACE); }
-function hidePeek() { clearTimeout(hideTimer); peek.hidden = true; peekFor = ""; }
+// Out of the window: no more moves will come to say where the pointer went.
+document.documentElement.addEventListener("pointerleave", () => { if (!peek.hidden) laterHidePeek(); });
+function keepPeek() { clearTimeout(hideTimer); hideTimer = 0; }
+// The grace running out closes only the card: a box the pointer has moved on to may be waiting to show its own.
+function laterHidePeek() { clearTimeout(hideTimer); hideTimer = window.setTimeout(closePeek, PEEK_GRACE); }
+function closePeek() { keepPeek(); peek.hidden = true; peekFor = ""; peekG = null; }
+function hidePeek() { cancelPeekWait(); closePeek(); }
 
 async function showPeek(b: Box, g: Element) {
   const key = b.target!;
-  clearTimeout(hideTimer);
+  keepPeek();
   peekFor = b.rid;
+  peekG = g;
   logEvent({ kind: "point", rid: b.rid });
   const head = el("div", "peek-head", el("strong", null, b.title), chip(key));
   const body: HTMLElement[] = [];
@@ -528,7 +586,8 @@ async function showPeek(b: Box, g: Element) {
   const mini = el("div", "peek-mini");
   if (hasDiagram(key)) { mini.append(el("span", "muted", "…")); body.push(mini); }
   const actions = el("div", "peek-actions");
-  if (openable(key)) actions.append(button(hasDiagram(key) ? "Open ↘" : "Show", "btn small primary", () => { hidePeek(); openKey(key); }));
+  // Show does what a click on the box does: select it, so it is marked and named in the address.
+  if (openable(key)) actions.append(button(hasDiagram(key) ? "Open ↘" : "Show", "btn small primary", () => { hidePeek(); if (hasDiagram(key)) openKey(key); else clickBox(b); }));
   actions.append(el("span", "muted hint", "or click the box"));
   peek.replaceChildren(head, ...body, actions);
   peek.hidden = false;
@@ -552,10 +611,12 @@ function placePeek(g: Element) {
   const box = { left: r.left - c.left, right: r.right - c.left, top: r.top - c.top, bottom: r.bottom - c.top };
   const clampX = (x: number) => Math.max(8, Math.min(c.width - w - 8, x));
   const clampY = (y: number) => Math.max(8, Math.min(c.height - h - 8, y));
-  // Beside the box if it fits, else below or above it; never on top of the box the pointer is on.
+  // Beside the box if it fits, else below or above it; never on top of the box the pointer is on. Beside it, the
+  // card's foot (where Open is) lines up with the box's foot: Open is a short way from the box, and it stays put
+  // when the preview arrives and the card grows (upwards).
   let x: number, y: number;
-  if (box.right + gap + w <= c.width - 8) { x = box.right + gap; y = clampY(box.top); }
-  else if (box.left - gap - w >= 8) { x = box.left - gap - w; y = clampY(box.top); }
+  if (box.right + gap + w <= c.width - 8) { x = box.right + gap; y = clampY(box.bottom - h); }
+  else if (box.left - gap - w >= 8) { x = box.left - gap - w; y = clampY(box.bottom - h); }
   else if (box.bottom + gap + h <= c.height - 8) { x = clampX(box.left); y = box.bottom + gap; }
   else if (box.top - gap - h >= 8) { x = clampX(box.left); y = box.top - gap - h; }
   else { x = clampX(box.right + gap); y = clampY(box.top); }
@@ -568,6 +629,7 @@ function drawCrumbs() {
   crumbsEl.replaceChildren(...stack.map((v, i) => {
     const last = i === stack.length - 1;
     const li = el("li", last ? "here" : null);
+    li.dataset.testid = "fraktul-map-crumb";
     if (last) li.append(el("span", null, titleOf(v.key)));
     else li.append(button(titleOf(v.key), "crumb", () => { stack = stack.slice(0, i + 1); selected = null; syncHash(); draw(); }));
     return li;
@@ -601,8 +663,10 @@ function link(label: string, key: string, cls = "a"): HTMLElement {
 /** "Open on GitLab ↗" for a repo's source link; a private remote says so, since many readers cannot open it. */
 function sourceLink(repo: string, href: string): HTMLElement {
   const r = SITE.meta.repos[repo];
-  const p = el("p", null, ext(`Open on ${r?.host ?? "the repo host"} ↗`, href));
-  if (r?.restricted) p.append(el("span", "muted small", " 🔒 private repo: needs access"));
+  const a = ext(`Open on ${r?.host ?? "the repo host"} ↗`, href);
+  a.dataset.testid = "fraktul-map-source-link";
+  const p = el("p", null, a);
+  if (r?.restricted) { const note = el("span", "muted small", " 🔒 private repo: needs access"); note.dataset.testid = "fraktul-map-private-note"; p.append(note); }
   return p;
 }
 function ext(label: string, href: string): HTMLElement {
@@ -610,24 +674,37 @@ function ext(label: string, href: string): HTMLElement {
   a.href = href; a.target = "_blank"; a.rel = "noopener";
   return a;
 }
-function select(key: string) { selected = key; drawPanel(); }
+// Something picked from the panel or the search, not from a box: no box stays marked for it.
+function select(key: string) {
+  selected = key;
+  if (panel.hidden) setPanel(true);
+  drawPanel();
+  markSelected();
+}
 
 function drawPanel() {
   const key = selected ?? view().key;
   const parts: (HTMLElement | null)[] = [];
   const k = kindOf(key);
   const isView = !selected;
-  const top = el("div", "panel-top", el("span", "eyebrow", isView ? "You are looking at" : "Selected"), chip(key), button("⟩", "btn icon small panel-hide", () => setPanel(false), "Hide the details panel (\\)"));
-  parts.push(top);
+  const eyebrow = el("span", "eyebrow", isView ? "You are looking at" : "Selected"), kind = chip(key);
+  const hide = button("⟩", "btn icon small panel-hide", () => setPanel(false), "Hide the details panel (\\)");
+  eyebrow.dataset.testid = "fraktul-map-panel-eyebrow"; kind.dataset.testid = "fraktul-map-panel-chip"; hide.dataset.testid = "fraktul-map-panel-hide";
+  parts.push(el("div", "panel-top", eyebrow, kind, hide));
   if (k === "box") parts.push(el("h2", null, key.slice(4)), el("p", "muted", "A plain box: nothing is linked to it yet. Add a node with this id, or a %% @link line, to make it a block."));
   if (k === "node") parts.push(...nodePanel(SITE.nodes[key.slice(5)], isView));
   if (k === "file") parts.push(...filePanel(SITE.files[key]));
   if (k === "fn") parts.push(...fnPanel(SITE.fns[key]));
   if (k === "part" && SITE.parts?.[key]) parts.push(...partPanel(SITE.parts[key]));
   if (k === "adr") parts.push(...adrPanel(adrOf(key)));
-  if (!isView) parts.push(el("div", "panel-actions", button(`Back to ${titleOf(view().key)}`, "btn", () => { selected = null; selectedRid = null; drawPanel(); markSelected(); })));
+  if (!isView) {
+    const back = button(`Back to ${titleOf(view().key)}`, "btn", () => { selected = null; selectedRid = null; drawPanel(); markSelected(); });
+    back.dataset.testid = "fraktul-map-panel-back";
+    parts.push(el("div", "panel-actions", back));
+  }
   if (isView && stack.length === 1 && k === "node") parts.push(intro());
   panel.replaceChildren(...parts.filter(Boolean) as HTMLElement[]);
+  panel.querySelector(":scope > h2")?.setAttribute("data-testid", "fraktul-map-panel-title");
   (document.getElementById("main") as HTMLElement).classList.toggle("code-view", k === "fn");
   panel.scrollTop = 0;
 }
@@ -653,6 +730,7 @@ function intro(): HTMLElement {
       el("li", null, el("strong", null, "Tours"), " (top right) follow one piece of data through the system, with branches."),
       touchy ? el("li", null, "Drag to pan, pinch to zoom.") : el("li", null, "Drag to pan, scroll to zoom, ", el("kbd", null, "/"), " to search. ", el("kbd", null, "\\"), " hides this panel.")),
     meta()) as HTMLDetailsElement;
+  box.dataset.testid = "fraktul-map-intro";
   box.open = pref("fraktul-intro", "1") === "1";
   box.addEventListener("toggle", () => savePref("fraktul-intro", box.open ? "1" : "0"));
   return box;
@@ -716,6 +794,7 @@ function fnPanel(f: FnInfo): HTMLElement[] {
 function codeView(f: FnInfo): HTMLElement {
   const callees = new Map(f.calls.map((c) => [SITE.fns[c].name, c]));
   const pre = el("pre", "code numbered");
+  pre.dataset.testid = "fraktul-map-source";
   const re = callees.size ? new RegExp(`\\b(${[...callees.keys()].map((n) => n.replace(/[$]/g, "\\$")).join("|")})(?=\\s*\\()`, "g") : null;
   f.code.split("\n").forEach((line, i) => {
     const row = el("span", "ln");
@@ -725,7 +804,9 @@ function codeView(f: FnInfo): HTMLElement {
       let last = 0;
       for (const m of line.matchAll(re)) {
         row.append(line.slice(last, m.index));
-        row.append(button(m[0], "call", () => openKey(callees.get(m[0])!), `Open ${m[0]}()`));
+        const call = button(m[0], "call", () => openKey(callees.get(m[0])!), `Open ${m[0]}()`);
+        call.dataset.testid = "fraktul-map-code-call";
+        row.append(call);
         last = (m.index ?? 0) + m[0].length;
       }
       row.append(line.slice(last));
@@ -780,6 +861,7 @@ function liveBlock(name: string): HTMLElement | null {
   const b = SITE.live.blocks?.[name];
   if (!b) return null;
   const box = el("div", "live", el("div", "live-head", b.title));
+  box.dataset.testid = "fraktul-map-live";
   if (b.bar?.length) {
     box.append(el("div", "runbar", ...b.bar.map((x: any) => { const s = el("span", `seg seg-${x.tone ?? "neutral"}`); s.style.flexGrow = String(x.value); s.title = `${x.label}: ${x.value}`; return s; })));
   }
@@ -1093,14 +1175,24 @@ function find(qs: string): Hit[] {
 }
 function drawHits() {
   results.hidden = !hits.length;
+  // A query that finds nothing says so, or it looks the same as one still being worked on.
+  noHits.hidden = !!hits.length || !search.value.trim() || document.activeElement !== search;
+  search.setAttribute("aria-expanded", String(!!hits.length));
   results.replaceChildren(...hits.map((h, i) => {
     const li = el("li", i === hitIndex ? "on" : null, el("span", null, h.label), el("span", "muted small", h.sub));
+    // From the list's own (scoped) id, so the box can name the highlighted one in aria-activedescendant.
+    li.setAttribute("id", `${results.id}-${i}`);
+    li.setAttribute("role", "option");
+    li.setAttribute("aria-selected", String(i === hitIndex));
+    li.dataset.testid = "fraktul-map-search-result";
     li.addEventListener("mousedown", (e) => { e.preventDefault(); pick(h); });
     return li;
   }));
+  if (hits[hitIndex]) search.setAttribute("aria-activedescendant", `${results.id}-${hitIndex}`);
+  else search.removeAttribute("aria-activedescendant");
 }
 function pick(h: Hit) {
-  hits = []; drawHits(); search.value = ""; search.blur();
+  search.value = ""; hits = []; drawHits(); search.blur();
   if (kindOf(h.key) === "node") goTo(h.key.slice(5)); else openKey(h.key);
 }
 search.addEventListener("input", () => { hits = find(search.value); hitIndex = 0; drawHits(); });
@@ -1108,7 +1200,7 @@ search.addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown") { hitIndex = Math.min(hits.length - 1, hitIndex + 1); drawHits(); e.preventDefault(); }
   if (e.key === "ArrowUp") { hitIndex = Math.max(0, hitIndex - 1); drawHits(); e.preventDefault(); }
   if (e.key === "Enter" && hits[hitIndex]) pick(hits[hitIndex]);
-  if (e.key === "Escape") { hits = []; drawHits(); search.blur(); }
+  if (e.key === "Escape") { search.blur(); hits = []; drawHits(); }
 });
 search.addEventListener("blur", () => setTimeout(() => { hits = []; drawHits(); }, 120));
 
@@ -1336,6 +1428,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Backspace" || ((e.key === "u" || e.key === "U") && !e.metaKey && !e.ctrlKey && !e.altKey)) { e.preventDefault(); back(); }
   if (e.key === "Escape") { if (!peek.hidden) hidePeek(); else if (selected) { selected = null; drawPanel(); markSelected(); } else back(); }
   if (e.key === "0" && !in3d) fit();
+  // With Ctrl or Cmd, + and - are the browser's own page zoom.
+  if ((e.key === "+" || e.key === "=") && !in3d && !e.metaKey && !e.ctrlKey && !e.altKey) zoomAt(1.25);
+  if (e.key === "-" && !in3d && !e.metaKey && !e.ctrlKey && !e.altKey) zoomAt(0.8);
   if (e.key === "3") set3d(!in3d);
   if (e.key === "\\") setPanel(panel.hidden);
   if (e.key === " " && (tour || replay) && audio.src) { e.preventDefault(); if (audio.paused) audio.play(); else audio.pause(); }

@@ -19,6 +19,33 @@ test.describe("peek", () => {
     await expect(page).toHaveURL(/#model-file$/);
   });
 
+  test("a slow, crooked way from the box to Open, over another box, keeps the card and Open still works", async ({ page }) => {
+    // A reader's hand rarely goes straight: here it dips onto "Build the map" below and comes back up to Open, over
+    // about a second. Passing over that box must neither hide the card nor swap it for that box's.
+    await openMap(page);
+    const peek = page.getByTestId("fraktul-map-peek");
+    const from = await centre(box(page, "Model file"));
+    await glideTo(page, from);
+    await expect(peek).toBeVisible();
+    await expect(peek.locator(".peek-mini svg")).toBeVisible();
+    const via = await centre(box(page, "Build the map"));
+    const open = peek.getByRole("button", { name: /Open/ });
+    const to = await centre(open);
+    const path = [from, via, to];
+    for (let i = 1; i <= 60; i++) {
+      const t = (i / 60) * 2, leg = Math.min(1, Math.floor(t)), f = t - leg;
+      const a = path[leg], b = path[leg + 1] ?? path[leg];
+      await page.mouse.move(a.x + (b.x - a.x) * Math.min(1, f), a.y + (b.y - a.y) * Math.min(1, f));
+      await page.waitForTimeout(16); // the pace of the hand is what is being tested
+    }
+    await expect(peek).toBeVisible();
+    await expect(peek.locator(".peek-head")).toContainText("Model file");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(peek).toBeHidden();
+    await expect(page).toHaveURL(/#model-file$/);
+  });
+
   test("the card stays through the gap between the box and the card", async ({ page }) => {
     await openMap(page);
     const peek = page.getByTestId("fraktul-map-peek");

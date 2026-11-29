@@ -110,8 +110,7 @@ test.describe("zoom", () => {
     expect(await zoomOf(page)).toEqual(zoomed);
   });
 
-  // BUG: there is no keyboard zoom: + and - (and =) do nothing; only 0 (fit) has a key.
-  test.fixme("the + and - keys zoom in and out", async ({ page }) => {
+  test("the + and - keys zoom in and out", async ({ page }) => {
     await openMap(page);
     const s = (await zoomOf(page)).s;
     await page.keyboard.press("+");
@@ -187,8 +186,8 @@ test.describe("wheel and trackpad", () => {
     });
   }
 
-  // BUG: wheel zoom leaves an open hover card where it was, so as the box grows the card ends up on top of it.
-  test.fixme("zooming with the wheel while a card is open never leaves the card over its box", async ({ page }) => {
+  // The card is placed beside the box as it was; as the box grows it could end up on top of it.
+  test("zooming with the wheel while a card is open never leaves the card over its box", async ({ page }) => {
     await openMap(page);
     const peek = page.getByTestId("fraktul-map-peek");
     const target = box(page, "Model file");
@@ -276,9 +275,8 @@ test.describe("drag to pan", () => {
     await expect(peek).toBeHidden();
   });
 
-  // BUG: a drag started on a box within 380 ms of reaching it still shows the card mid-drag (the show timer is not
-  // cancelled when the drag starts, and the box moves along under the pointer).
-  test.fixme("a drag started on a box before its card appears never shows the card", async ({ page }) => {
+  // The box moves along under the pointer, so a card still waiting to show would appear mid-drag.
+  test("a drag started on a box before its card appears never shows the card", async ({ page }) => {
     await openMap(page);
     const peek = page.getByTestId("fraktul-map-peek");
     const target = box(page, "Model file");
@@ -590,9 +588,9 @@ test.describe("touch", () => {
   }
   const steps = (n: number, f: (t: number) => Pt[]) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
 
-  // BUG: the canvas has no `touch-action: none`, so the browser takes a one-finger drag for itself (pointercancel
-  // after the first moves) and the diagram stops following the finger after a few pixels.
-  test.fixme("one finger drags the diagram along", async ({ browser }) => {
+  // The browser would take a one-finger drag for scrolling (pointercancel after the first moves) and the diagram
+  // would stop following the finger after a few pixels.
+  test("one finger drags the diagram along", async ({ browser }) => {
     const { ctx, page } = await phone(browser);
     const z0 = await zoomOf(page), s = await emptySpot(page);
     await touchPath(ctx, page, steps(12, (t) => [{ x: s.x + 60 * t, y: s.y + 90 * t }]));
@@ -603,8 +601,8 @@ test.describe("touch", () => {
     await ctx.close();
   });
 
-  // BUG: as above, the browser cancels the pointers part way through a pinch, so the zoom falls short of the fingers.
-  test.fixme("two fingers pinch to zoom around the point between them", async ({ browser }) => {
+  // As above: the browser must not cancel the pointers part way through a pinch.
+  test("two fingers pinch to zoom around the point between them", async ({ browser }) => {
     const { ctx, page } = await phone(browser);
     const c = await canvasBox(page);
     const mid = { x: c.x + c.width / 2, y: c.y + c.height / 2 };

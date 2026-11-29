@@ -5,12 +5,11 @@ import { centre, glideTo, openMap } from "./map.ts";
 // the arrow keys move through what it found, Enter or a click goes there, and Escape gives the keys back to the map.
 
 const searchBox = (page: Page) => page.getByTestId("fraktul-map-search");
-// The list of results has no test id of its own; it is the list right after the box.
-const results = (page: Page) => searchBox(page).locator("xpath=following-sibling::ol[1]");
-const items = (page: Page) => results(page).getByRole("listitem");
-// The highlighted result (the one Enter picks) is marked only by a class.
-const highlighted = (page: Page) => results(page).locator("li.on");
-const crumbs = (page: Page) => page.getByTestId("fraktul-map-nav").getByRole("list").getByRole("listitem");
+const results = (page: Page) => page.getByTestId("fraktul-map-search-results");
+const items = (page: Page) => page.getByTestId("fraktul-map-search-result");
+// The highlighted result is the one Enter picks.
+const highlighted = (page: Page) => results(page).getByRole("option", { selected: true });
+const crumbs = (page: Page) => page.getByTestId("fraktul-map-crumb");
 const panel = (page: Page) => page.getByTestId("fraktul-map-panel");
 
 /** Presses "/" and types a query, the way a reader starts a search. */
@@ -24,7 +23,7 @@ async function searchFor(page: Page, q: string): Promise<void> {
 test.describe("search", () => {
   test("the box is labelled, and its hint shows the / shortcut", async ({ page }) => {
     await openMap(page);
-    await expect(page.getByRole("searchbox", { name: "Find a block, file or function" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Find a block, file or function" })).toBeVisible();
     await expect(searchBox(page)).toHaveAttribute("placeholder", /\( \/ \)/);
     await expect(results(page)).toBeHidden();
   });
@@ -115,8 +114,8 @@ test.describe("search", () => {
     await expect(page).toHaveURL(/#fraktul$/);
   });
 
-  // BUG: a query with no matches shows nothing at all, so the reader cannot tell "no matches" from "still loading".
-  test.fixme("nothing found: the reader is told so", async ({ page }) => {
+  // Else the reader cannot tell "no matches" from "still loading".
+  test("nothing found: the reader is told so", async ({ page }) => {
     await openMap(page);
     await searchFor(page, "zzqxj");
     await expect(page.getByTestId("fraktul-map-header").getByText(/no (match|result)|nothing (found|matches)/i)).toBeVisible();
@@ -128,27 +127,27 @@ test.describe("search", () => {
     const n = await items(page).count();
     expect(n).toBeGreaterThan(2);
     await expect(highlighted(page)).toHaveCount(1);
-    await expect(items(page).nth(0)).toHaveClass(/\bon\b/);
+    await expect(items(page).nth(0)).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("ArrowDown");
-    await expect(items(page).nth(1)).toHaveClass(/\bon\b/);
+    await expect(items(page).nth(1)).toHaveAttribute("aria-selected", "true");
     await expect(highlighted(page)).toHaveCount(1);
     await page.keyboard.press("ArrowDown");
-    await expect(items(page).nth(2)).toHaveClass(/\bon\b/);
+    await expect(items(page).nth(2)).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("ArrowUp");
-    await expect(items(page).nth(1)).toHaveClass(/\bon\b/);
+    await expect(items(page).nth(1)).toHaveAttribute("aria-selected", "true");
     // Up past the first stays on the first.
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
-    await expect(items(page).nth(0)).toHaveClass(/\bon\b/);
+    await expect(items(page).nth(0)).toHaveAttribute("aria-selected", "true");
     // The arrows move through the list, not the caret in the text.
     expect(await searchBox(page).evaluate((i: HTMLInputElement) => i.selectionStart)).toBe("build".length);
     // Down past the last stays on the last.
     for (let i = 0; i < n + 2; i++) await page.keyboard.press("ArrowDown");
-    await expect(items(page).nth(n - 1)).toHaveClass(/\bon\b/);
+    await expect(items(page).nth(n - 1)).toHaveAttribute("aria-selected", "true");
     await expect(highlighted(page)).toHaveCount(1);
     // Typing more starts again at the top.
     await page.keyboard.type("S");
-    await expect(items(page).first()).toHaveClass(/\bon\b/);
+    await expect(items(page).first()).toHaveAttribute("aria-selected", "true");
   });
 
   test("Enter on a block opens its level, and the box is cleared and closed", async ({ page }) => {
@@ -172,7 +171,7 @@ test.describe("search", () => {
     await openMap(page);
     await searchFor(page, "build");
     await page.keyboard.press("ArrowDown");
-    await expect(items(page).nth(1)).toHaveClass(/\bon\b/);
+    await expect(items(page).nth(1)).toHaveAttribute("aria-selected", "true");
     const label = (await items(page).nth(1).locator("span").first().textContent())!;
     expect(label).toMatch(/\(\)$/);
     await page.keyboard.press("Enter");
@@ -241,7 +240,7 @@ test.describe("search", () => {
     await openMap(page);
     await searchFor(page, "check");
     const fn = items(page).filter({ hasText: "checkModel()" });
-    await expect(items(page).first()).toHaveClass(/\bon\b/);
+    await expect(items(page).first()).toHaveAttribute("aria-selected", "true");
     await glideTo(page, fn);
     await page.mouse.down();
     await page.mouse.up();
@@ -308,15 +307,14 @@ test.describe("search", () => {
     await expect(card.getByRole("button", { name: "Back to the tour" })).toBeVisible();
   });
 
-  // BUG: the results are a plain list: no listbox/option roles and no aria-activedescendant on the box, so a screen
-  // reader is never told which result the arrow keys are on or that Enter will open it.
-  test.fixme("the highlighted result is announced to screen readers", async ({ page }) => {
+  // A screen reader is told which result the arrow keys are on, the one Enter opens.
+  test("the highlighted result is announced to screen readers", async ({ page }) => {
     await openMap(page);
     await searchFor(page, "build");
     await expect(page.getByRole("listbox")).toBeVisible();
     await expect(searchBox(page)).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("ArrowDown");
-    const on = page.getByRole("option", { selected: true });
+    const on = highlighted(page);
     await expect(on).toHaveCount(1);
     await expect(on).toContainText("buildSite()");
     await expect(searchBox(page)).toHaveAttribute("aria-activedescendant", (await on.getAttribute("id"))!);
