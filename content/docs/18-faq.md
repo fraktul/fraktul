@@ -55,6 +55,12 @@ source code, file excerpts and links into the repos. For a repo whose contents s
 TypeScript; the npm package is a JavaScript build of the same code, because Node does not strip TypeScript inside
 `node_modules`. See the [Quickstart](/docs/getting-started).
 
+## Can I put a fraktul in my React site, or any other site?
+
+Yes. A built fraktul is a folder of static files, not a component, so any site that serves files can hold it: Bascik,
+React, Next.js, plain HTML. Build it into the site's static folder and link to its `index.html`, or show
+it in an iframe with `?embed`. See [Add to your site](/docs/add-to-a-site).
+
 ## Does fraktul send my code anywhere?
 
 No. The check, the build and the voice all run on your machine. The fraktul is a static page that loads no code from a

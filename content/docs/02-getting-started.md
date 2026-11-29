@@ -117,11 +117,12 @@ fraktul build --out fraktul-dist
 ```
 
 This writes `fraktul-dist/index.html` and the files it loads. Any static host can serve the folder; see
-[Publishing](/docs/publishing).
+[Publishing](/docs/publishing). To put it in a site you already have, see [Add to your site](/docs/add-to-a-site).
 
 ## Next steps
 
 - [Map it with AI](/docs/ai): let your assistant write the rest.
+- [Add to your site](/docs/add-to-a-site): put the fraktul in a site you already have, React or otherwise.
 - [Levels](/docs/levels): systems, services, features, and how many of each you need.
 - [Core concepts](/docs/concepts) explains blocks, levels and anchors.
 - [The model file](/docs/model) lists every field.
