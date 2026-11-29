@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { parse, stringify } from "yaml";
+import { buildSite } from "../src/lib/build.ts";
 import { checkModel } from "../src/lib/check.ts";
 import { loadModel } from "../src/lib/model.ts";
 import { linesOf, spoken, updateVoice, voiceDir, type RenderJob, type StepAudio } from "../src/lib/voice.ts";
@@ -24,7 +25,7 @@ const write = (dir: string, tours: unknown[], voice?: unknown) => {
 };
 
 /** Runs fraktul voice with the stand-in renderer; returns the steps it was asked to speak. */
-function run(dir: string, opts: { tour?: string } = {}) {
+function run(dir: string, opts: { tour?: string; voice?: string } = {}) {
   const asked: string[] = [];
   const render = (job: RenderJob) => {
     const made: Record<string, StepAudio> = {};
@@ -130,4 +131,12 @@ test("check: a narrated step without an id is named, since its audio file is nam
   const r = checkModel(loadModel(join(dir, "model.yaml")));
   assert.deepEqual(r.unnamedNarration, [`${raw.tours[0].id}-1`]);
   assert.deepEqual(checkModel(loadModel(EXAMPLE)).unnamedNarration, [], "fraktul's own narrated steps all have ids");
+});
+
+test("build: audio spoken with --voice is kept, since the build hashes with the voice the audio was spoken in", async () => {
+  const dir = project(TOURS);
+  run(dir, { voice: "am_michael" });
+  const site = await buildSite(loadModel(join(dir, "model.yaml")));
+  assert.deepEqual(Object.keys(site.voice.a.steps), ["a-one", "a-two"]);
+  assert.deepEqual(Object.keys(site.voice.b.steps), ["b-one"]);
 });

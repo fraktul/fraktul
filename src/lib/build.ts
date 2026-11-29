@@ -213,7 +213,8 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
   for (const [tid, v] of Object.entries(voice) as [string, any][]) {
     const t = model.tours.find((x) => x.id === tid);
     if (!t) { delete voice[tid]; continue; }
-    const now = new Map(narration(model, t).map((s) => [s.id, s.hash]));
+    // Hashed with the voice the audio was spoken in, which `fraktul voice --voice` may have set over the model's.
+    const now = new Map(narration(model, t, v.voice).map((s) => [s.id, s.hash]));
     for (const [sid, a] of Object.entries(v.steps) as [string, StepAudio][]) if (!now.has(sid) || (a.hash && a.hash !== now.get(sid))) delete v.steps[sid];
   }
   const recDir = join(model.dir, "recordings");
