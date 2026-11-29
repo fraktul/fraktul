@@ -59,7 +59,7 @@ Building in CI keeps the published fraktul in step with the code. In GitHub Acti
 
 ```yaml
 - run: npx fraktul build --out fraktul-dist
-- uses: actions/upload-pages-artifact@v3
+- uses: actions/upload-pages-artifact@v5
   with: { path: fraktul-dist }
 ```
 

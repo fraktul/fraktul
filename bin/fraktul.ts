@@ -3,13 +3,13 @@
 //
 //   fraktul init   [model] [--force] [--no-skill] a starter model from the project's folders, and the agent skill
 //   fraktul check  [model] [--strict] [--json]   every anchor, diagram box and tour step must exist
-//   fraktul dev    [model] [--port 8080]         live fraktul, rebuilt when the model or the code changes
-//   fraktul build  [model] [--out dir]           one self-contained page (+ voice/ and recordings/)
+//   fraktul dev    [model] [--port 8080]         live fraktul, rebuilt when anything in the model's folder changes
+//   fraktul build  [model] [--out dir]           a static folder for any host (index.html, vendor/, voice/, recordings/)
 //   fraktul artifact [model] [--out dir]         the page without <html>/<head>, for a claude.ai Artifact
 //   fraktul voice  [model] [--tour id] [--voice name] [--setup]   speak the tours' narration (local, Kokoro on MLX)
 //   fraktul import-recording <file.json> [model] a walkthrough saved from the fraktul's recorder → recordings/
-//   fraktul traces <file|folder|jaeger-url>... [--model path] [--mermaid]   what OpenTelemetry traces saw → traces.json
-//   fraktul example shop                         put the demo shop's map into a checkout of the OpenTelemetry Demo
+//   fraktul traces <file|folder|jaeger-url>... [--model path] [--lookback 1h] [--limit 200] [--mermaid]   → traces.json
+//   fraktul example shop [--force]               put the demo shop's map into a checkout of the OpenTelemetry Demo
 //   fraktul skill  [--dir path]                  install the fraktul agent skill, so an AI assistant can write the fraktul
 //
 // [model] defaults to ./model.yaml, then ./docs/arch/model.yaml.  --version prints the version.
@@ -19,6 +19,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,13 +27,21 @@ const FRAKTUL = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const [first, ...rest] = process.argv.slice(2);
 // `fraktul --help` and `fraktul help` print the commands; `--version` and `-v` the version.
 const cmd = first === "--help" || first === "-h" || first === "help" ? undefined : first === "-v" ? "--version" : first;
+// Only these flags take a value; any other flag is a switch, so `check --strict path/model.yaml` keeps its path.
+const VALUED = new Set(["port", "out", "dir", "model", "tour", "voice", "lookback", "limit"]);
 const flags = new Map<string, string | true>();
 const args: string[] = [];
 for (let i = 0; i < rest.length; i++) {
   const a = rest[i];
-  if (a.startsWith("--")) { const v = rest[i + 1] && !rest[i + 1].startsWith("--") ? rest[++i] : true; flags.set(a.slice(2), v); }
-  else args.push(a);
+  if (!a.startsWith("--")) { args.push(a); continue; }
+  const eq = a.indexOf("=");
+  const name = a.slice(2, eq < 0 ? undefined : eq);
+  if (eq >= 0) flags.set(name, a.slice(eq + 1));
+  else if (VALUED.has(name) && rest[i + 1] !== undefined && !rest[i + 1].startsWith("--")) flags.set(name, rest[++i]);
+  else flags.set(name, true);
 }
+/** The flags as given, for a script that reads them itself; the positional words are left out. */
+const flagArgs = () => [...flags].flatMap(([k, v]) => (v === true ? [`--${k}`] : [`--${k}`, v]));
 
 function modelPath(arg?: string): string {
   const c = arg ? [arg] : ["model.yaml", "docs/arch/model.yaml"];
@@ -58,6 +67,9 @@ function ensureDeps() {
 }
 /** .ts in a checkout, .js in the published package. */
 const EXT = import.meta.url.endsWith(".js") ? ".js" : ".ts";
+// Bascik builds only inside its project, so pages are built in fraktul's own folder (which must be writable). The voice
+// engine, big and slow to install, lives in a per-user cache instead, where an upgrade of fraktul leaves it.
+const CACHE = process.env.FRAKTUL_CACHE ?? join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "fraktul");
 const outFor = (model: string) => join(FRAKTUL, ".out", process.env.FRAKTUL_SITE ? "site" : createHash("sha1").update(model).digest("hex").slice(0, 10));
 function bascik(model: string, bArgs: string[]) {
   ensureDeps();
@@ -96,7 +108,7 @@ switch (cmd) {
   }
   case "check": {
     const model = modelPath(args[0]);
-    const r = spawnSync(process.execPath, [join(FRAKTUL, "scripts", `check-model${EXT}`), ...rest.filter((a) => a.startsWith("--"))], { stdio: "inherit", env: { ...process.env, FRAKTUL_MODEL: model } });
+    const r = spawnSync(process.execPath, [join(FRAKTUL, "scripts", `check-model${EXT}`), ...flagArgs()], { stdio: "inherit", env: { ...process.env, FRAKTUL_MODEL: model } });
     process.exit(r.status ?? 1);
   }
   case "dev": {
@@ -124,16 +136,22 @@ switch (cmd) {
   }
   case "voice": {
     const model = modelPath(args[0]);
-    const py = join(FRAKTUL, "voice", ".venv", "bin", "python");
+    // A checkout keeps its engine in voice/.venv; an installed fraktul keeps it in the cache, where upgrades leave it.
+    const venv = existsSync(join(FRAKTUL, "voice", ".venv")) ? join(FRAKTUL, "voice", ".venv") : join(CACHE, "voice-venv");
+    const py = join(venv, "bin", "python");
     if (flags.has("setup") || !existsSync(py)) {
       console.log("fraktul voice: setting up the local voice engine (uv venv + mlx-audio + Kokoro, first time only)…");
       const steps: [string, string[]][] = [
-        ["uv", ["venv", "-q", "-p", "3.13", join(FRAKTUL, "voice", ".venv")]],
+        ["uv", ["venv", "-q", "-p", "3.13", venv]],
         ["uv", ["pip", "install", "-q", "-p", py, "-r", join(FRAKTUL, "voice", "requirements.txt")]],
       ];
-      for (const [c, a] of steps) { const r = spawnSync(c, a, { stdio: "inherit" }); if (r.status) process.exit(r.status); }
+      for (const [c, a] of steps) {
+        const r = spawnSync(c, a, { stdio: "inherit" });
+        if ((r.error as { code?: string } | undefined)?.code === "ENOENT") { console.error("fraktul voice needs uv (https://docs.astral.sh/uv/) and an Apple silicon Mac."); process.exit(1); }
+        if (r.error || r.status !== 0) process.exit(r.status || 1);
+      }
     }
-    const r = spawnSync(process.execPath, [join(FRAKTUL, "scripts", `voice${EXT}`), ...rest.filter((a) => a !== args[0])], { stdio: "inherit", env: { ...process.env, FRAKTUL_MODEL: model, FRAKTUL_PY: py } });
+    const r = spawnSync(process.execPath, [join(FRAKTUL, "scripts", `voice${EXT}`), ...flagArgs()], { stdio: "inherit", env: { ...process.env, FRAKTUL_MODEL: model, FRAKTUL_PY: py } });
     process.exit(r.status ?? 1);
   }
   case "traces": {
@@ -200,6 +218,7 @@ switch (cmd) {
     break;
   }
   default:
-    console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 16).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
+    if (cmd) console.error(`fraktul: unknown command "${cmd}"\n`);
+    (cmd ? console.error : console.log)(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 16).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
     process.exit(cmd ? 2 : 0);
 }

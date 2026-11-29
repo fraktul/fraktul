@@ -13,19 +13,32 @@ inside node_modules). CI installs that package into an empty project and maps th
 ## Trusted publishing (no npm token)
 
 `release.yml` publishes with npm's OIDC trusted publishing, like Bascik's packages. npm only lets a package that
-exists trust a workflow, so the very first version is published once by hand:
+exists trust a workflow, and a new trust setting expires if no publish uses it within two days. So the first release
+goes in this order, all on the same day if possible:
 
-```bash
-npx npm login
-node --no-warnings scripts/build-package.ts && (cd package && npm publish --access public)
-npx npm trust github fraktul --repo fraktul/fraktul --file release.yml --yes
-```
+1. Publish a placeholder by hand, from a clean checkout of `main` (npm 11.15 or later, two-factor auth on the account):
 
-After that, every tag publishes from CI, and nobody needs an npm token.
+   ```bash
+   git worktree add /tmp/fraktul-first origin/main && cd /tmp/fraktul-first
+   npm ci && npm test
+   node --no-warnings scripts/build-package.ts
+   cd package && npm version 0.1.0-rc.0 --no-git-tag-version && npm login && npm publish --access public --tag rc
+   ```
 
-The first publish makes the code public on npm. fraktul's GitHub repo can stay private; the package cannot. npm only
-attests provenance for a public repository, so `publish-npm.sh` leaves `--provenance` out while the repo is private
-and adds it by itself once the repo is public.
+2. Trust the release workflow:
+
+   ```bash
+   npm trust github fraktul --repo fraktul/fraktul --file release.yml --allow-publish --yes
+   ```
+
+3. Release 0.1.0 as usual (`npm run release`, below). CI publishes it with provenance under `latest`, which also
+   proves the trust setting works. Then mark the placeholder: `npm deprecate fraktul@0.1.0-rc.0 "Use 0.1.0 or later."`
+
+If more than two days pass between steps 2 and 3, the trust setting expires: `npm trust list fraktul` shows it,
+`npm trust revoke --id <id> fraktul` removes it, and step 2 adds it again.
+
+After that, every tag publishes from CI, and nobody needs an npm token. Versions published from CI carry provenance
+(the repository is public); the placeholder, published by hand, does not.
 
 ## Before a release
 

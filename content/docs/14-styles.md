@@ -22,7 +22,7 @@ for `:::model`, `:::code`, `:::human`, `:::data` and `:::ext` come from the toke
 ## Light and dark
 
 The fraktul follows the system's light or dark setting until the reader presses the theme button (☀ / ☾). From then on it
-stays on their choice in that browser. Diagrams redraw in the new colours straight away. The 3D space is always dark, in
+stays on their choice in that browser tab; in a new tab the system setting applies again. Diagrams redraw in the new colours straight away. The 3D space is always dark, in
 every style and theme, so its light streams read.
 
 ## Readability rules
