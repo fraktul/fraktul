@@ -644,7 +644,12 @@ function drawCrumbs() {
   }));
   const up = document.getElementById("back") as HTMLButtonElement;
   up.disabled = stack.length < 2;
-  up.textContent = stack.length > 1 ? `↑ Up to ${titleOf(stack[stack.length - 2].key)}` : "↑ Up";
+  // "Up to <parent>" is a span, so a phone can show the arrow alone; the crumbs beside it already name the parent.
+  const label = stack.length > 1 ? `Up to ${titleOf(stack[stack.length - 2].key)}` : "Up";
+  up.replaceChildren("↑ ", el("span", "up-text", label));
+  up.setAttribute("aria-label", label);
+  // On a phone the trail is one line that scrolls sideways: start it at the end, where you are.
+  crumbsEl.scrollLeft = crumbsEl.scrollWidth;
 }
 
 // ───────────── the details panel ─────────────
