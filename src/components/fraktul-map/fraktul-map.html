@@ -46,7 +46,7 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
         <p class="space-hint touch-hint">Drag to look · pinch to move · tap a block to fly in</p>
         <p class="space-hint" id="space-hint"><kbd>L</kbd> lock the mouse · Drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move · <kbd>Q</kbd><kbd>E</kbd> down, up · <kbd>Shift</kbd> or <kbd>Z</kbd> slow · <kbd>B</kbd> bird's eye · click to open · <kbd>U</kbd> up a level · <kbd>0</kbd> replay</p>
       </div>
-      <div class="legend" id="legend" aria-label="Legend">
+      <div class="legend" id="legend" aria-label="Legend" data-testid="fraktul-map-legend">
         <span><i class="sw sw-model"></i>a model does it</span>
         <span><i class="sw sw-code"></i>code</span>
         <span><i class="sw sw-human"></i>a person</span>
@@ -56,6 +56,11 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
       </div>
       <aside class="tour-card" id="tour-card" hidden data-testid="fraktul-map-tour-card"></aside>
       <div class="peek" id="peek" hidden role="tooltip" data-testid="fraktul-map-peek"></div>
+      <div class="rec-bar" id="rec-bar" hidden data-testid="fraktul-map-rec-bar">
+        <span class="rec-dot" aria-hidden="true"></span><strong>Recording</strong> <span class="mono" id="rec-time" data-testid="fraktul-map-rec-time">0:00</span>
+        <span class="muted small rec-hint">Talk and click through the fraktul.</span>
+        <button class="btn small" id="rec-stop" type="button" data-testid="fraktul-map-rec-stop">Stop</button>
+      </div>
     </section>
     <aside class="panel" id="panel" aria-label="Details" data-testid="fraktul-map-panel"></aside>
   </main>
@@ -71,12 +76,6 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
       <span class="muted small">Talk while you click through the fraktul; your voice and every step you take are saved together.</span>
     </div>
   </dialog>
-
-  <div class="rec-bar" id="rec-bar" hidden data-testid="fraktul-map-rec-bar">
-    <span class="rec-dot" aria-hidden="true"></span><strong>Recording</strong> <span class="mono" id="rec-time" data-testid="fraktul-map-rec-time">0:00</span>
-    <span class="muted small">Talk and click through the fraktul.</span>
-    <button class="btn small" id="rec-stop" type="button" data-testid="fraktul-map-rec-stop">Stop</button>
-  </div>
 
   <dialog class="tours rec-save" id="rec-save" data-testid="fraktul-map-rec-save">
     <form method="dialog" class="rec-form">

@@ -82,13 +82,28 @@ test.describe("recording a walkthrough", () => {
     await waitSecond(page, 2);
   });
 
-  test("the recording bar does not cover the top bar's search field", async ({ page }) => {
+  test("the recording bar does not cover the top bar's search field, the legend or the details panel", async ({ page }) => {
     await openMap(page);
     await startRecording(page);
     const bar = (await page.getByTestId(ids.bar).boundingBox())!;
-    const search = (await page.getByTestId("fraktul-map-search").boundingBox())!;
-    const overlap = Math.max(0, Math.min(bar.x + bar.width, search.x + search.width) - Math.max(bar.x, search.x)) * Math.max(0, Math.min(bar.y + bar.height, search.y + search.height) - Math.max(bar.y, search.y));
-    expect(overlap).toBe(0);
+    for (const id of ["fraktul-map-search", "fraktul-map-legend", ids.panel]) {
+      const o = (await page.getByTestId(id).boundingBox())!;
+      const overlap = Math.max(0, Math.min(bar.x + bar.width, o.x + o.width) - Math.max(bar.x, o.x)) * Math.max(0, Math.min(bar.y + bar.height, o.y + o.height) - Math.max(bar.y, o.y));
+      expect(overlap, `the bar over ${id}`).toBe(0);
+    }
+  });
+
+  test("on a phone the recording bar is one line, over the diagram and not the details under it", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openMap(page);
+    await startRecording(page);
+    const bar = (await page.getByTestId(ids.bar).boundingBox())!;
+    const canvas = (await page.getByTestId("fraktul-map-canvas").boundingBox())!;
+    expect(bar.height).toBeLessThan(50);
+    expect(bar.x).toBeGreaterThanOrEqual(canvas.x);
+    expect(bar.x + bar.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+    expect(bar.y + bar.height).toBeLessThanOrEqual(canvas.y + canvas.height);
+    await expect(page.getByTestId(ids.stop)).toBeInViewport();
   });
 
   test("Stop hides the bar and opens the save dialog with the length, empty fields and focus in Title", async ({ page }) => {

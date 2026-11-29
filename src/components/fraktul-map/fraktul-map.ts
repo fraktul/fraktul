@@ -424,7 +424,7 @@ const touches = new Map<number, { x: number; y: number }>();
 let pinch: { d: number; s: number } | null = null;
 const spread = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; };
 canvas.addEventListener("pointerdown", (e) => {
-  if ((e.target as Element).closest(".tour-card, .legend, .peek")) return;
+  if ((e.target as Element).closest(".tour-card, .legend, .peek, .rec-bar")) return;
   if (e.pointerType === "touch") {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2 && !in3d) { pinch = { d: spread().d, s: zoom.s }; if (drag) drag.moved = true; return; }
