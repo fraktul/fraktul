@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // The e2e tests drive the built pages the way a reader does: fraktul.dev at /, and fraktul's own map at
 // /fraktuls/fraktul/ (built without FRAKTUL_SITE, so it is the page `fraktul build` gives every user).
-const PORT = 8099;
+// E2E_PORT lets two checkouts run their suites at once.
+const PORT = Number(process.env.E2E_PORT ?? 8099);
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
