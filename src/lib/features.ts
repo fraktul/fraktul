@@ -230,7 +230,7 @@ export function sitePage(id: string): SafeHtml {
       <h1 class="docs-hero-title">${p.title}</h1>
       <p class="docs-lede">${p.lede}</p>
       <div class="docs-hero-ctas">${p.ctas.map(([label, href], i) => (i === 0 ? html`<a class="pill main" href="${href}">${label}</a>` : html`<a class="pill" href="${href}">${label}</a>`))}</div>
-      <nav class="feat-toc" aria-label="On this page">${p.sections.map((f) => html`<a href="#${f.id}">${f.eyebrow}</a>`)}</nav>
+      <nav class="feat-toc" aria-label="On this page" data-testid="features-toc">${p.sections.map((f) => html`<a href="#${f.id}">${f.eyebrow}</a>`)}</nav>
     </div>
   </header>
   ${p.sections.map((f, i) => html`<section class="feat${i % 2 ? " flip" : ""}${f.shots?.length || f.code ? "" : " solo"}" id="${f.id}" aria-labelledby="${f.id}-title">
@@ -239,7 +239,7 @@ export function sitePage(id: string): SafeHtml {
       <h2 class="y2k-head" id="${f.id}-title">${f.title}</h2>
       ${f.body.map((b) => html`<p>${b}</p>`)}
       ${f.points ? html`<ul>${f.points.map((x) => html`<li>${x}</li>`)}</ul>` : ""}
-      ${f.doc ? html`<p class="feat-doc"><a href="${f.doc[1]}">Read the docs: ${f.doc[0]}<span aria-hidden="true"> →</span></a></p>` : ""}
+      ${f.doc ? html`<p class="feat-doc"><a href="${f.doc[1]}" data-testid="feature-doc-${f.id}">Read the docs: ${f.doc[0]}<span aria-hidden="true"> →</span></a></p>` : ""}
     </div>
     ${f.shots?.length || f.code ? html`<div class="feat-media">
       ${(f.shots ?? []).map((s) => shot(s))}
@@ -252,7 +252,7 @@ export function sitePage(id: string): SafeHtml {
   </section>` : ""}
   <section class="feat-end">
     <h2 class="y2k-head">${p.end.title}</h2>
-    <div class="code-block"><div class="code-bar"><span>Shell</span><button class="copy" type="button" aria-label="Copy code">Copy</button></div><pre><code>${p.end.code}</code></pre></div>
+    <div class="code-block"><div class="code-bar"><span>Shell</span><button class="copy" type="button" aria-label="Copy code" data-testid="code-copy">Copy</button></div><pre><code>${p.end.code}</code></pre></div>
     <div class="docs-hero-ctas">${p.end.ctas.map(([label, href], i) => (i === 0 ? html`<a class="pill main" href="${href}">${label}</a>` : html`<a class="pill" href="${href}">${label}</a>`))}</div>
   </section>`;
 }
@@ -278,8 +278,8 @@ export function showcase(): SafeHtml {
     <div class="show-copy"><h3>${s.title}</h3><p>${s.text}</p></div>`;
     // Every panel but the first starts hidden; the tabs switch them.
     return i === 0
-      ? html`<div class="show-panel" role="tabpanel" aria-label="${s.tab}" data-show-panel="${s.shot}">${inner}</div>`
-      : html`<div class="show-panel" role="tabpanel" aria-label="${s.tab}" data-show-panel="${s.shot}" hidden>${inner}</div>`;
+      ? html`<div class="show-panel" role="tabpanel" aria-label="${s.tab}" data-show-panel="${s.shot}" data-testid="home-showcase-panel-${s.shot}">${inner}</div>`
+      : html`<div class="show-panel" role="tabpanel" aria-label="${s.tab}" data-show-panel="${s.shot}" data-testid="home-showcase-panel-${s.shot}" hidden>${inner}</div>`;
   })}`;
 }
 
@@ -318,13 +318,13 @@ export function fraktulsPage(): SafeHtml {
       <h2 class="y2k-head" id="live-${f.shot}">${f.name}</h2>
       <p>${f.line}</p>
       <ul>${f.points.map((p) => html`<li>${p}</li>`)}</ul>
-      <div class="docs-hero-ctas"><a class="pill main" href="${f.href}" data-testid="fraktuls-open-${f.shot}">Open it</a><a class="pill" href="${f.more[1]}">${f.more[0]}</a></div>
+      <div class="docs-hero-ctas"><a class="pill main" href="${f.href}" data-testid="fraktuls-open-${f.shot}">Open it</a><a class="pill" href="${f.more[1]}" data-testid="fraktuls-more-${f.shot}">${f.more[0]}</a></div>
     </div>
     <div class="feat-media">${shot(f.shot)}</div>
   </section>`)}
   <section class="feat-end">
     <h2 class="y2k-head">Make one of your system</h2>
-    <div class="code-block"><div class="code-bar"><span>Shell</span><button class="copy" type="button" aria-label="Copy code">Copy</button></div><pre><code>${START.code}</code></pre></div>
+    <div class="code-block"><div class="code-bar"><span>Shell</span><button class="copy" type="button" aria-label="Copy code" data-testid="code-copy">Copy</button></div><pre><code>${START.code}</code></pre></div>
     <div class="docs-hero-ctas"><a class="pill main" href="/docs/getting-started">Read the quickstart</a><a class="pill" href="/docs/ai">Map it with AI</a></div>
   </section>`;
 }

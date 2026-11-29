@@ -2,7 +2,10 @@
 body.site { height: auto; min-height: 100%; background: var(--paper); color: var(--ink); font: 400 16px/1.55 var(--body); }
 :where(body.site) a { color: var(--accent); }
 body.site code { font-family: var(--mono); }
-html:has(body.site) { height: auto; scroll-padding-top: 72px; }
+/* Where a #section link lands a heading: below the sticky bar. The one place this is set; the docs' "On this page"
+   reads the same value to decide which section is current, so the two cannot disagree. */
+:root { --anchor-scroll-offset: 96px; }
+html:has(body.site) { height: auto; scroll-padding-top: var(--anchor-scroll-offset); }
 @media (prefers-reduced-motion: no-preference) { html:has(body.site) { scroll-behavior: smooth; } }
 /* Read by screen readers and search engines, not drawn. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -26,7 +29,6 @@ html:has(body.site) { height: auto; scroll-padding-top: 72px; }
 
 /* Page layout: sidebar | article | on this page. */
 /* Laid out like the Bascik docs: a 1440px page, sidebar | article up to 920px | "On this page". */
-:root { --anchor-scroll-offset: 96px; }
 .docs-layout { display: grid; grid-template-columns: 232px minmax(0, 920px); justify-content: center; gap: 40px; max-width: 1440px; margin: 0 auto; padding: 32px max(24px, env(safe-area-inset-right, 0px)) 96px max(24px, env(safe-area-inset-left, 0px)); align-items: start; box-sizing: border-box; }
 @media (min-width: 1200px) { .docs-layout.has-toc { grid-template-columns: 232px minmax(0, 920px) 208px; } }
 
@@ -53,7 +55,7 @@ html:has(body.site) { height: auto; scroll-padding-top: 72px; }
 .prose > .code-block, .prose > .table-wrap, .prose > .docs-pager { max-width: none; }
 .docs-title { padding-bottom: 24px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 .docs-title h1 { font: 400 clamp(26px, 3.6vw, 38px)/1.15 var(--display); letter-spacing: 0.02em; margin: 0 0 12px; }
-.prose h2, .prose h3 { position: relative; scroll-margin-top: var(--anchor-scroll-offset); color: var(--ink); }
+.prose h2, .prose h3 { position: relative; color: var(--ink); }
 .prose h2 { font: 400 19px/1.45 var(--display); padding-bottom: 2px; letter-spacing: 0.035em; margin: 40px 0 12px; }
 .prose h3 { font: 700 17px/1.4 var(--body); margin: 28px 0 8px; }
 .prose .anchor { position: absolute; left: -0.95em; top: 0; width: 0.9em; text-align: center; color: var(--ink-2) !important; text-decoration: none; opacity: 0; transition: opacity 0.15s; font-family: var(--body); }
