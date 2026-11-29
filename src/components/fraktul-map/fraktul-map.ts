@@ -30,6 +30,9 @@ if (touchy) (document.getElementById("search") as HTMLInputElement).placeholder 
 
 
 const SITE: Site = JSON.parse((document.getElementById("fraktul-data") as HTMLElement).textContent || "{}");
+// An embedded fraktul (?embed, set up in src/pages/index.html) is a guest in another page: it keeps no preferences, so
+// it never changes how the reader's own full-page fraktul opens.
+const EMBED = document.documentElement.hasAttribute("data-embed");
 const board = (document.getElementById("board") as HTMLElement), canvas = (document.getElementById("canvas") as HTMLElement), panel = (document.getElementById("panel") as HTMLElement), peek = (document.getElementById("peek") as HTMLElement), crumbsEl = (document.getElementById("crumbs") as HTMLElement);
 const tourCard = (document.getElementById("tour-card") as HTMLElement), search = (document.getElementById("search") as HTMLElement) as HTMLInputElement, results = (document.getElementById("results") as HTMLElement);
 const toursDlg = (document.getElementById("tours") as HTMLElement) as HTMLDialogElement;
@@ -228,6 +231,8 @@ function syncHash() {
   if (in3d && F3D.bird) q.push("cam=bird");
   if (q.length) want += `?${q.join("&")}`;
   if (location.hash.slice(1) !== want) history.replaceState(null, "", `#${want}`);
+  // Embedded, the brand opens what is on screen as the full fraktul, in a new tab.
+  if (EMBED) (document.getElementById("home") as HTMLAnchorElement).href = `${location.pathname}#${want}`;
 }
 // Functions call each other in every direction: a caller is not "above" the function it calls, and following calls
 // could go on for ever. So a code level always sits in the same place, under the block it was reached from:
@@ -653,7 +658,7 @@ function intro(): HTMLElement {
   return box;
 }
 function pref(k: string, d: string) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }
-function savePref(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private window */ } }
+function savePref(k: string, v: string) { if (EMBED) return; try { localStorage.setItem(k, v); } catch { /* private window */ } }
 function meta(): HTMLElement {
   const m = SITE.meta;
   const missing = Object.entries(m.repos).filter(([, r]) => !r.present).map(([k]) => k);
@@ -1267,7 +1272,8 @@ function setPanel(open: boolean) {
   if (!in3d) requestAnimationFrame(() => fit());
 }
 panelBtn.addEventListener("click", () => setPanel(panel.hidden));
-setPanel(pref("fraktul-panel", "1") === "1");
+// Embedded, the map gets the room: the panel opens with its button, or from the start with &panel=1.
+setPanel(EMBED ? new URLSearchParams(location.search).get("panel") === "1" : pref("fraktul-panel", "1") === "1");
 
 // ───────────── tour card: drag it by its title bar, fold it to the bar ─────────────
 const narrowScreen = matchMedia("(max-width: 860px)");
@@ -1339,7 +1345,8 @@ document.addEventListener("keydown", (e) => {
 // The logo goes to the project's home page when the model names one (fraktul.dev's map: the fraktul.dev home page),
 // else to the top of the map.
 const homeLink = document.getElementById("home") as HTMLAnchorElement;
-if (SITE.meta.home) homeLink.href = SITE.meta.home;
+if (EMBED) { homeLink.target = "_blank"; homeLink.rel = "noopener"; homeLink.title = "Open this fraktul in a new tab"; }
+else if (SITE.meta.home) homeLink.href = SITE.meta.home;
 else homeLink.addEventListener("click", (e) => { e.preventDefault(); endTour(); goTo(SITE.meta.root); });
 function fromHash() {
   const [path, query = ""] = location.hash.slice(1).split("?");
@@ -1408,7 +1415,7 @@ stylePick.addEventListener("change", () => {
 
 function start() {
   const brand = document.getElementById("brand-text") as HTMLElement;
-  brand.textContent = SITE.meta.brand;
+  brand.textContent = EMBED ? `${SITE.meta.brand} ↗` : SITE.meta.brand;
   document.title = SITE.meta.title;
   // A page that carries Mermaid itself (a claude.ai Artifact, where nothing can be served beside it) draws at once.
   if (typeof mermaid !== "undefined") { fromHash(); return; }

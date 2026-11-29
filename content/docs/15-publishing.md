@@ -1,6 +1,6 @@
 ---
 title: Publishing
-summary: Build the fraktul into static files and host it anywhere, with or without the source code.
+summary: Build the fraktul into static files and host it anywhere, on its own or inside an existing site, with or without the source code.
 section: Guides
 ---
 A built fraktul is static files: no server code, no database. Any host that serves files can serve it.
@@ -52,6 +52,51 @@ Upload the whole folder. Some common setups:
 
 Audio files need to be served with their normal content types (`audio/mpeg`, `audio/webm`), which every common host
 does.
+
+## In an existing site
+
+A fraktul can be a site of its own, or part of a site you already have: a folder of it, or a view inside one of its
+pages. Add fraktul to that site's project (`npm install --save-dev fraktul`) and build each fraktul into the folder
+your site publishes.
+
+### A folder of the site
+
+Build the site first, then each fraktul into its output, so the site's own build never touches it:
+
+```json
+{
+  "scripts": {
+    "build": "bascik --build && npm run fraktuls",
+    "fraktuls": "fraktul build docs/fraktuls/router.yaml --out dist/fraktuls/router && fraktul build docs/fraktuls/cache.yaml --out dist/fraktuls/cache"
+  }
+}
+```
+
+That example is a [Bascik](https://bascik.dev) site; with any other tool, use its build command and output folder.
+Every path in a built fraktul is relative, so it works under any address: `/fraktuls/router/` here. Give each
+concept its own model file, with `repos:` pointing at the code it explains. Set `home:` in a model to the address its
+brand should lead back to (`home: /docs`); without it, the brand goes to the top of the fraktul.
+
+### Inside a page
+
+Open the built fraktul with `?embed` in an iframe, and it becomes part of the page around it:
+
+```html
+<iframe src="/fraktuls/router/?embed&theme=dark#router" title="How the router works"
+        style="width: 100%; height: 520px; border: 0"></iframe>
+```
+
+The part after `#` picks the level it opens on, as in any link to a fraktul. With `?embed`:
+
+| Option | What it does |
+|---|---|
+| `theme=light` or `theme=dark` | Sets the theme, to match your page. Without it the fraktul follows the system. The theme button is hidden. |
+| `style=flat` or `style=y2k` | Sets the style (default `flat`). The style picker is hidden. |
+| `panel=1` | Opens the details panel from the start. Otherwise it waits for its button, and the diagram gets the room. |
+
+The brand opens what is on screen as the full fraktul in a new tab. An embedded fraktul saves no preferences, so it
+never changes how the full page opens for the same reader. Search, tours, hover cards, 3D and keyboard keys all work
+inside the frame once the reader clicks into it.
 
 ## Build in CI
 

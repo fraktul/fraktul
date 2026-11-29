@@ -372,3 +372,6 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .tour-card .tour-head { cursor: default; }
   .tours { width: calc(100vw - 24px); max-width: none; }
 }
+
+/* Embedded (?embed): the host page sets the theme and style, so their controls are not shown. */
+:root[data-embed] .theme-btn, :root[data-embed] .style-pick { display: none; }
