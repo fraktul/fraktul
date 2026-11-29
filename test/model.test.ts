@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
@@ -62,7 +62,7 @@ test("the check fails on a moved file, a renamed function, a bad link, cue, focu
   for (const s of ["scripts/moved.ts", "checkModelRenamed", "src/nowhere.ts", "no_such_box", "no-such-step", "[[ghost]]"]) has(s);
 });
 
-test("globs: a trailing ** is every file below the folder, as in gitignore", () => {
+test("globs: a trailing ** is every file below the folder", () => {
   for (const f of ["ai/chat/a.ts", "ai/chat/x/y.ts"]) assert.ok(matches(f, ["ai/chat/**"]), f);
   assert.ok(!matches("ai/chatty/a.ts", ["ai/chat/**"]));
   assert.ok(!matches("ai/chat", ["ai/chat/**"]), "the folder itself is not a file below it");
@@ -92,5 +92,48 @@ test("coverage: dir/** lists the files under it; a pattern that matches nothing 
   const plain = run();
   assert.equal(plain.status, 0, plain.stdout + plain.stderr);
   assert.match(plain.stdout, /match no file[\s\S]*include {2}no\/such\/folder\/\*\*/);
+  assert.equal(run("--strict").status, 1);
+});
+
+test("globs: a pattern without / is top level only; a trailing / is every file below; a leading / changes nothing", () => {
+  assert.ok(matches("README.md", ["*.md"]) && !matches("docs/a.md", ["*.md"]), "*.md is top level only");
+  assert.ok(matches("README.md", ["**/*.md"]) && matches("docs/a.md", ["**/*.md"]) && matches("docs/x/a.md", ["**/*.md"]));
+  for (const g of ["dir/", "dir/**/"]) {
+    for (const f of ["dir/a.ts", "dir/x/y.ts"]) assert.ok(matches(f, [g]), `${g} ${f}`);
+    for (const f of ["dir", "dirx/a.ts", "a/dir/b.ts"]) assert.ok(!matches(f, [g]), `${g} ${f}`);
+  }
+  assert.ok(matches("src/a.ts", ["/src/**"]) && matches("src/x/a.ts", ["/src/**"]) && !matches("x/src/a.ts", ["/src/**"]));
+  assert.ok(matches("README.md", ["/*.md"]) && !matches("docs/a.md", ["/*.md"]));
+  assert.ok(matches("[ab].ts", ["[ab].ts"]) && !matches("a.ts", ["[ab].ts"]), "brackets are literal");
+});
+
+test("coverage: a repo with no file to read is named once with the reason, and fails --strict", () => {
+  // A plain folder (not a git repo) is read only through its repo's include.
+  const plainDir = mkdtempSync(join(tmpdir(), "fraktul-plain-"));
+  mkdirSync(join(plainDir, "scripts"));
+  writeFileSync(join(plainDir, "scripts", "a.py"), "print(1)\n");
+  const raw = parse(readFileSync(EXAMPLE, "utf8"));
+  raw.project_root = join(import.meta.dirname, "..");
+  raw.repos.bare = { path: plainDir };
+  raw.repos.starry = { path: plainDir, include: ["**/*.py"] };
+  raw.repos.slashed = { path: plainDir, include: ["/scripts/"] };
+  raw.coverage.push({ repo: "bare", include: ["scripts/**", "*.py"] }, { repo: "bare", include: ["other/**"] }, { repo: "starry", include: ["**"] }, { repo: "slashed", include: ["scripts/**"] });
+  const dir = mkdtempSync(join(tmpdir(), "fraktul-"));
+  writeFileSync(join(dir, "model.yaml"), stringify(raw));
+  const r = checkModel(loadModel(join(dir, "model.yaml")));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.emptyRepos, [
+    { repo: "bare", reason: "not a git repo, and it has no include" },
+    { repo: "starry", reason: "not a git repo, and its include names no folder" },
+  ]);
+  assert.deepEqual(r.emptyIncludes, [], "the patterns of a repo with nothing to read are not each blamed");
+  assert.deepEqual(r.unmentioned.files, ["slashed:scripts/a.py"], "a leading / in include still names the folder to read");
+
+  raw.coverage = raw.coverage.filter((c: { repo: string }) => c.repo !== "slashed");
+  writeFileSync(join(dir, "model.yaml"), stringify(raw));
+  const run = (...a: string[]) => spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "check-model.ts"), ...a], { encoding: "utf8", env: { ...process.env, FRAKTUL_MODEL: join(dir, "model.yaml") } });
+  const plain = run();
+  assert.equal(plain.status, 0, plain.stdout + plain.stderr);
+  assert.match(plain.stdout, /no file to read[\s\S]*repo bare: not a git repo, and it has no include/);
   assert.equal(run("--strict").status, 1);
 });

@@ -108,7 +108,7 @@ repos:
 | `remote_kind` | `github`, `gitlab`, `bitbucket`, `azure` or `gitea`, for a self-hosted server whose name doesn't say. |
 | `remote_private` | Marks source links with a lock, so readers know the host will ask them to sign in. |
 | `private` | Show file names only, never their contents. |
-| `include` | Globs that limit which files fraktul reads. They read as in [Coverage](#coverage). |
+| `include` | Globs that limit which files fraktul reads, written as in [Coverage](#coverage). A folder that is not a git repo is read only through them. |
 
 A repo that isn't checked out (on CI, say) is skipped and named in the check's output. Set
 `FRAKTUL_REPO_<KEY>=/some/path` to point a repo somewhere else for one run, for example `FRAKTUL_REPO_BILLING`.
@@ -184,20 +184,31 @@ coverage:
 The check lists every matching file the model doesn't mention yet. With `--strict` it fails until they are all
 placed, so new modules can't stay off the fraktul unnoticed.
 
-Patterns are paths from the repo's top folder, read as in `.gitignore`:
+Patterns are paths from the repo's top folder. This is fraktul's own small glob syntax, not `.gitignore`'s:
 
 | Pattern | Matches |
 |---|---|
 | `*` | Any name, or part of one, inside one folder: `src/*.ts` is `src/a.ts`, not `src/x/a.ts` |
 | `?` | One character other than `/` |
-| `**/` | Any number of folders, none included: `src/**/*.ts` is `src/a.ts` and `src/x/y/a.ts` |
-| `**` at the end | Every file below: `src/chat/**` is `src/chat/a.ts` and `src/chat/x/a.css` |
+| `**/` | Any number of folders, or none: `src/**/*.ts` is `src/a.ts` and `src/x/y/a.ts` |
+| `**` elsewhere | Anything, across folders: `src/chat/**` is `src/chat/a.ts` and `src/chat/x/a.css` |
+| `/` at the end | Every file below that folder: `src/chat/` is the same as `src/chat/**` |
+| `/` at the start | Nothing: paths already start at the top folder, so `/src/**` is `src/**` |
 
-A file counts when it matches an `include` and no `exclude`. In a git repo, only files git tracks count.
+A pattern without a `/` is a name in the top folder only: `*.md` is `README.md`, not `docs/a.md`. Write `**/*.md`
+for any depth. There are no `[...]` classes: a bracket is just a bracket.
+
+A file counts when it matches an `include` and no `exclude`. In a git repo, only files git tracks count. A folder
+that is not a git repo is read only through its repo's `include`: fraktul lists the folders or files those patterns
+start with (`scripts` for `scripts/*.py`) and nothing else, so a pattern like `**/*.py` there reads nothing.
 
 An `include` that matches no file covers nothing, so the check names it (`Coverage patterns that match no file`), and
 `--strict` fails on it like on an unmentioned file. A typo or a folder that moved can't make the check pass by
 looking at nothing.
+
+When a repo that is on this machine has no file fraktul can read at all, the check names the repo once, with the
+reason, instead of each pattern (`Repos with no file to read`, for example `repo notes: not a git repo, and it has
+no include`). `--strict` fails on that too.
 
 ## Expectations
 

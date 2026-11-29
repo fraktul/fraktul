@@ -5,12 +5,12 @@ import { compareTraces, loadObserved, type TraceReport } from "./traces.ts";
 import { readCode } from "./code.ts";
 import { readAdrs } from "./live.ts";
 import { parseFlowchart } from "./mermaid.ts";
-import { anchorsOf, filesOf, matches, parseRef, remoteOf, repoRoot, type Model, type Ref, KINDS } from "./model.ts";
+import { anchorsOf, filesOf, matches, parseRef, remoteOf, repoRoot, whyNoFiles, type Model, type Ref, KINDS } from "./model.ts";
 import { HOST_KINDS, redact } from "./remote.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export type Report = { errors: string[]; unmentioned: { files: string[]; adrs: string[] }; skipped: string[]; unreachable: string[]; /** Coverage `include` patterns that match no file, so they cover nothing. */ emptyIncludes: { repo: string; pattern: string }[]; stats: Record<string, number>; /** The model against what traces saw, when there is a traces summary. */ traces?: TraceReport };
+export type Report = { errors: string[]; unmentioned: { files: string[]; adrs: string[] }; skipped: string[]; unreachable: string[]; /** Coverage `include` patterns that match no file, so they cover nothing. */ emptyIncludes: { repo: string; pattern: string }[]; /** Checked-out repos with coverage that fraktul can read no file in, and why. */ emptyRepos: { repo: string; reason: string }[]; stats: Record<string, number>; /** The model against what traces saw, when there is a traces summary. */ traces?: TraceReport };
 
 const ID = /^[a-z][a-z0-9_]*$/;
 
@@ -140,10 +140,16 @@ export function checkModel(model: Model): Report {
   // What the repo has that the model does not mention yet.
   const files: string[] = [];
   const emptyIncludes: Report["emptyIncludes"] = [];
+  const emptyRepos: Report["emptyRepos"] = [];
   for (const c of model.coverage ?? []) {
     if (!repoRoot(model, c.repo)) { skipped.add(c.repo); continue; }
     const seen = mentioned.get(c.repo) ?? new Set();
     const all = filesOf(model, c.repo);
+    // Nothing to read at all: one line with the reason says more than every pattern matching no file.
+    if (!all.length) {
+      if (!emptyRepos.some((e) => e.repo === c.repo)) emptyRepos.push({ repo: c.repo, reason: whyNoFiles(model, c.repo) });
+      continue;
+    }
     for (const f of all) if (matches(f, c.include) && !matches(f, c.exclude ?? []) && !seen.has(f)) files.push(c.repo === D ? f : `${c.repo}:${f}`);
     // A pattern that matches nothing passes --strict while covering nothing: a typo or a moved folder would hide every
     // new file under it.
@@ -159,6 +165,7 @@ export function checkModel(model: Model): Report {
     skipped: [...skipped],
     unreachable,
     emptyIncludes,
+    emptyRepos,
     stats: { nodes: Object.keys(model.nodes).length, diagrams: diagramIds.size, tours: model.tours.length, steps: stepIds.size, adrs: adrs.length },
   };
 }
