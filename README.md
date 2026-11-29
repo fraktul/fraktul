@@ -1,12 +1,13 @@
 # fraktul
 
-Maps of software you can dive into. One model file describes a system as blocks and how they connect. fraktul checks
-it against the code, reads the files, functions and calls below each block from the code itself, and builds one page
-where you click from the whole system down to a line of source, follow tours, listen to narrated walkthroughs, and
-record your own.
+Maps of software you can dive into. One model file holds your diagrams: your systems, how they interact, and as many
+levels down as you want to document. Point a block at its repositories and it opens into the files, functions and
+calls read from the code. fraktul checks the model against the code and builds a page where you click from the whole
+system down to a line of source, follow tours, listen to narrated walkthroughs, and record your own. Publish it as a
+site of its own, or inside a site you already have.
 
 **[fraktul.dev](https://fraktul.dev)** · [Features](https://fraktul.dev/features) ·
-[Docs](https://fraktul.dev/docs) · [The live fraktul](https://fraktul.dev/map) (fraktul, mapped with fraktul) ·
+[Docs](https://fraktul.dev/docs) · [The live fraktul](https://fraktul.dev/fraktuls/fraktul/) (fraktul, mapped with fraktul) ·
 [The demo shop](https://fraktul.dev/fraktuls/shop/) (twenty services, mapped from code and traces)
 
 ## Why
@@ -14,8 +15,8 @@ record your own.
 Understanding a system is now the slow part of building software: taking over a project, teaching a design to a team,
 learning someone else's service before building beside it, and keeping up with code that AI writes faster than anyone
 reads it. Diagrams drawn by hand go stale, and reading the code shows every detail but not how the pieces fit.
-fraktul keeps both in one place: a person draws the top, the code fills in everything below, and a check fails the
-build when the two stop agreeing.
+fraktul keeps both in one place: you draw the diagrams to the depth you want, link them to the code where it helps,
+and a check fails the build when the two stop agreeing.
 
 ## Install
 
@@ -39,8 +40,10 @@ npx fraktul traces http://jaeger:16686   # what OpenTelemetry traces saw, for th
 Every command takes the model's path; without one, fraktul looks for `./model.yaml`, then `./docs/arch/model.yaml`.
 The full guide is at [fraktul.dev/docs](https://fraktul.dev/docs/getting-started).
 
-The fraktul is a static page. Mermaid, three.js and its fonts ship with fraktul and are served beside it, so it loads
-nothing from a CDN and nothing about your code leaves your machine.
+The fraktul is a static folder. Mermaid, three.js and its fonts ship with fraktul and are served beside the page, so it
+loads nothing from a CDN and nothing about your code leaves your machine (the one exception: the 3D view of
+`fraktul artifact`'s single page loads three.js from a CDN). It can be a site of its own, a folder of an existing site,
+or a view inside one of its pages: see [Publishing](https://fraktul.dev/docs/publishing#in-an-existing-site).
 
 ## Written by your AI assistant
 

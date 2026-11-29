@@ -112,7 +112,9 @@ fraktul artifact [model] [--out fraktul-dist]
 
 Runs `build`, then also writes `artifact.html` into the same folder: the page as one fragment, without `<html>` and
 `<head>` and with Mermaid inside it, for a host that wraps the page in its own document and can't serve files beside
-it. Most projects want `build`.
+it. Most projects want `build`. Its 3D view loads three.js from cdn.jsdelivr.net, since nothing is served beside it.
+To put a fraktul inside a page of your own site, use `build` and an iframe instead: see
+[Publishing](/docs/publishing#in-an-existing-site).
 
 | Flag | Does |
 |---|---|

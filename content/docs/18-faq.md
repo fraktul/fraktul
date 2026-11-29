@@ -59,7 +59,8 @@ TypeScript; the npm package is a JavaScript build of the same code, because Node
 
 No. The check, the build and the voice all run on your machine. The fraktul is a static page that loads no code from a
 CDN or a font service: Mermaid, three.js and the fonts ship with fraktul and are served beside the page, so a fraktul works
-on an internal network or offline.
+on an internal network or offline. The one exception is `fraktul artifact`'s single page, which has nothing served
+beside it: its 3D view loads three.js from cdn.jsdelivr.net.
 
 ## `fraktul voice` fails
 

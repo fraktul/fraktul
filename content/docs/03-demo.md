@@ -34,7 +34,8 @@ npx fraktul dev
 ```
 
 `fraktul example shop` writes the fraktul's two files into the demo's checkout: `docs/arch/model.yaml` (the fraktul) and
-`docs/arch/traces.json` (what its traces saw). Open [http://localhost:8080](http://localhost:8080).
+`docs/arch/traces.json` (what its traces saw). Open [http://localhost:8080](http://localhost:8080). The tours'
+narration plays on [the live shop](/fraktuls/shop/); to hear it locally, run `fraktul voice` on an Apple silicon Mac.
 
 ## Break it
 

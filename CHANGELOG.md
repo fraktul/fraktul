@@ -31,4 +31,7 @@ The first release on npm.
 - **Links to any view.** The address carries the level, the selected box, the tour stop, and 2D or 3D.
 - **3D.** The level on screen as a place to walk through, from the ground or a bird's eye.
 - **Publishing.** `fraktul build` writes a static folder that loads nothing from a CDN (Mermaid, three.js and the fonts
-  ship with fraktul); `fraktul artifact` writes one HTML file; `FRAKTUL_PUBLIC=1` leaves out the source.
+  ship with fraktul); `fraktul artifact` also writes `artifact.html`, the page as one fragment with Mermaid inside it;
+  `FRAKTUL_PUBLIC=1` leaves out the source.
+- **Inside an existing site.** A built fraktul works in any folder of a site (`home:` leads its brand back), and
+  `?embed` shows it inside a page's iframe in the host's theme, keeping no preferences.

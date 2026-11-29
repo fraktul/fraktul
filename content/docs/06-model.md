@@ -31,7 +31,7 @@ coverage:
 nodes:
   shop:
     title: Shop
-    kind: district
+    kind: system
     summary: Customers browse, pay and get their order.
     diagram: |
       flowchart LR
@@ -76,6 +76,7 @@ tours:
 | `nodes` | yes | The blocks. See [Blocks](#blocks). |
 | `title` | no | Page title. Default: `System map`. |
 | `brand` | no | Name in the top bar. Default: the title. |
+| `home` | no | Address the brand leads to, for a fraktul that is part of a bigger site (`home: /docs`). Default: the top of the fraktul. |
 | `project_root` | no | Project root, relative to the model file. Default: the git checkout that holds the model. |
 | `default_repo` | no | Repo for anchors that name none. Default: the repo whose `path` is `"."`, else `main`. |
 | `adrs_dir` | no | Folder of decision records. See [Live facts](/docs/live-facts). |

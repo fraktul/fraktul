@@ -18,7 +18,7 @@ if (process.argv.includes("--json")) {
   console.log(`Model: ${MODEL_PATH}`);
   console.log(`${r.stats.nodes} nodes, ${r.stats.diagrams} diagrams, ${r.stats.tours} tours (${r.stats.steps} steps), ${r.stats.adrs} ADRs${model.adrs_dir ? ` in ${model.adrs_dir}` : ""}`);
   const root = model.nodes[model.root].diagram ? parseFlowchart(model.nodes[model.root].diagram!).ids.filter((b) => model.nodes[b]) : [];
-  console.log(`Drill-down depth from the top (model levels; code levels come on top): ${root.map((d) => `${d} ${modelDepth(model, d)}`).join(", ")}`);
+  if (root.length) console.log(`Drill-down depth from the top (model levels; code levels come on top): ${root.map((d) => `${d} ${modelDepth(model, d)}`).join(", ")}`);
   if (r.skipped.length) console.log(`Not checked (repo not on this machine): ${r.skipped.join(", ")}`);
   if (r.unreachable.length) console.log(`\nNodes no diagram shows (reachable only from tours or panels): ${r.unreachable.join(", ")}`);
   if (r.unmentioned.files.length || r.unmentioned.adrs.length) {
