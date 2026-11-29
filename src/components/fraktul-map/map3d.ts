@@ -68,6 +68,7 @@ let T: any = null;
       renderer = new T.WebGLRenderer({ antialias: true });
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       renderer.domElement.className = "space-gl";
+      renderer.domElement.dataset.testid = "fraktul-map-space-canvas";
       scene = new T.Scene();
       camera = new T.PerspectiveCamera(58, 1, 0.05, 600);
       camera.rotation.order = "YXZ";
@@ -455,6 +456,8 @@ let T: any = null;
     if (!host || !built) return;
     const el = document.createElement("div");
     el.className = "space-label";
+    el.dataset.testid = "fraktul-map-space-label";
+    el.dataset.rid = rid;
     el.append(text);
     if (sub) { const s = document.createElement("small"); s.textContent = sub; el.append(s); }
     host.append(el);
@@ -571,9 +574,14 @@ let T: any = null;
     const narrow = Math.max(1, 1.35 / camera.aspect); // bird's eye only: the ground view measures the corners
     if (bird) {
       // Stand back from the level and above it, looking across and down: every block in view, none behind another.
-      const span = Math.max(level.spanX, level.spanZ, 6), yaw = -0.72, d = (span * 0.8 + 3) * narrow;
-      const to = new T.Vector3(Math.sin(yaw) * d, Math.max(2.6, span * 0.22), Math.cos(yaw) * d);
-      return { to, at: new T.Vector3(0, to.y - Math.tan(Math.atan2(to.y - 1.2, d) * 0.9) * d, 0) };
+      const span = Math.max(level.spanX, level.spanZ, 6), yaw = -0.72;
+      let d = (span * 0.8 + 3) * narrow, pose: { to: any; at: any };
+      for (let i = 0; i < 40; i++, d *= 1.06) {
+        const to = new T.Vector3(Math.sin(yaw) * d, Math.max(2.6, span * 0.22), Math.cos(yaw) * d);
+        pose = { to, at: new T.Vector3(0, to.y - Math.tan(Math.atan2(to.y - 1.2, d) * 0.9) * d, 0) };
+        if (labelsFit(pose.to, pose.at)) break;
+      }
+      return pose!;
     }
     // On the ground, off to the front left, so the flow (left to right or top to bottom in the 2D map) runs across
     // the screen. Eye height is a person's, so blocks tower: close enough that the level fills the view, far enough
@@ -594,9 +602,40 @@ let T: any = null;
     }
     dist = Math.max(dist, r * 0.75 + (level.top * 0.7) / Math.tan(v));
     const eye = Math.min(2.4, 1.2 + r * 0.04);
-    const to = new T.Vector3(-fx * dist, eye, -fz * dist);
     const ax = Math.cos(mid) * fx + Math.sin(mid) * fz, az = Math.cos(mid) * fz - Math.sin(mid) * fx;
-    return { to, at: new T.Vector3(to.x + ax * dist, Math.max(eye * 0.9, level.top * 0.33), to.z + az * dist) };
+    let pose: { to: any; at: any };
+    // The blocks fit, but a label is wider than its block: on a narrow screen the side ones would run off it.
+    for (let i = 0; i < 40; i++, dist *= 1.06) {
+      const to = new T.Vector3(-fx * dist, eye, -fz * dist);
+      pose = { to, at: new T.Vector3(to.x + ax * dist, Math.max(eye * 0.9, level.top * 0.33), to.z + az * dist) };
+      if (labelsFit(pose.to, pose.at)) break;
+    }
+    return pose!;
+  }
+  /** Whether, seen from `to` looking at `at`, every label in front of the camera is inside the view, left to right. */
+  function labelsFit(to: any, at: any): boolean {
+    if (!built || !host) return true;
+    const w = host.clientWidth;
+    const cam = camera.clone(), p = new T.Vector3();
+    const a = angles(to, at);
+    cam.position.copy(to);
+    cam.rotation.set(a.pitch, a.yaw, 0);
+    cam.updateMatrixWorld();
+    for (const l of built.labels) {
+      // Where the frame loop will put the label once the block has risen to full height.
+      l.obj.updateWorldMatrix(true, false);
+      l.obj.getWorldPosition(p);
+      const off = (l.el as any)._off;
+      if (off) { p.x += off[0]; p.z += off[1]; }
+      p.y += l.dy;
+      // Too far to be drawn: the frame loop hides it, so it cannot run off the screen.
+      if (p.distanceTo(to) >= 70) continue;
+      p.project(cam);
+      if (!(p.z < 1 && p.z > -1)) continue;
+      const x = (p.x * 0.5 + 0.5) * w, half = l.el.offsetWidth / 2 + 4;
+      if (x - half < 0 || x + half > w) return false;
+    }
+    return true;
   }
   function setBird(on: boolean) {
     if (on === bird) return;
@@ -773,11 +812,13 @@ let T: any = null;
         placed.push({ x, y, w: (l as any)._w, h: (l as any)._h, d: dist, l });
       }
       // Nearer labels win; a label that would sit on top of a nearer one fades out (hover or focus always shows).
+      // (x, y) is a label's bottom middle, so the middles compared are half a label's height above it: labels of
+      // different heights would otherwise be judged too far apart when one sits just above the other.
       placed.sort((a, b) => a.d - b.d);
       const kept: typeof placed = [];
       for (const p of placed) {
         const must = p.l.rid === hover || focusSet.has(p.l.rid);
-        const hit = kept.some((k) => Math.abs(k.x - p.x) * 2 < (k.w + p.w) * 0.95 && Math.abs(k.y - p.y) * 2 < (k.h + p.h) * 0.9);
+        const hit = kept.some((k) => Math.abs(k.x - p.x) * 2 < k.w + p.w && Math.abs(k.y - k.h / 2 - (p.y - p.h / 2)) * 2 < k.h + p.h);
         const op = Math.max(0, Math.min(1, (70 - p.d) / 30));
         if (hit && !must) { p.l.el.style.opacity = "0"; continue; }
         p.l.el.style.opacity = String(op);
