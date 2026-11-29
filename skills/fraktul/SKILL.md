@@ -128,7 +128,8 @@ tours:
     title: Follow one order
     summary: From the customer's click to the money arriving.
     steps:
-      - view: shop                 # whose diagram is on screen (a node with a diagram)
+      - id: order-starts           # names the step's audio file; letters, digits, - and _
+        view: shop                 # whose diagram is on screen (a node with a diagram)
         focus: [web, checkout]     # boxes in that diagram to light up
         title: It starts in the browser
         text: The web app sends the cart to checkout.
@@ -142,7 +143,10 @@ tours:
 - `[[box]]` in `say` moves the highlight at that word. Every cue and every `focus` must be a box in that step's
   `view`; the check fails otherwise.
 - Write for someone who does not know the code. Explain a term the first time it appears.
-- `npx fraktul voice` speaks `say:` with a local neural voice (Apple silicon only). Do not run it unless asked.
+- Give every step with `say:` an `id` (`fraktul check` lists the ones without): its audio file is named after it, and a
+  step named by position is renamed when a step is added before it.
+- `npx fraktul voice` speaks `say:` with a local neural voice (Apple silicon only). Do not run it unless asked. When it
+  has run, commit `.fraktul/voice/` (only changed steps' MP3s change; `.fraktul/voice/cache/` stays in `.gitignore`).
 
 ## Keeping the fraktul true
 

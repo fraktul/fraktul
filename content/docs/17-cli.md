@@ -124,8 +124,9 @@ it. Most projects want `build`.
 fraktul voice [model] [--tour <id>] [--voice <name>] [--setup]
 ```
 
-Speaks the `say:` narration of every tour step with Kokoro, locally, and writes the audio to `.fraktul/voice/` next to
-the model. Needs Apple silicon, uv and ffmpeg. See [Tours and narration](/docs/tours).
+Speaks the `say:` narration of tour steps with Kokoro, locally, and writes the audio to `.fraktul/voice/` next to the
+model, one MP3 per step. Only steps whose narration or voice changed are spoken again, and the audio of removed steps is
+deleted, so the folder can be committed. Needs Apple silicon, uv and ffmpeg. See [Tours and narration](/docs/tours).
 
 | Flag | Does |
 |---|---|

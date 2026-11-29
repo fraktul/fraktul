@@ -161,7 +161,7 @@ export const SITE_PAGES: Record<string, Page> = {
       {
         id: "down", eyebrow: "All the way down", title: "From the shop to a function in four clicks",
         body: ["Open the storefront, then one of its API routes, then a function. The file and function levels are read from the demo's source, so they show the code as it is at the pinned release, linked to GitHub."],
-        code: { label: "The way down", text: "Astronomy Shop            system\n  └ Storefront            service\n      └ pages/api/checkout.ts   file\n          └ handler()            function, with its source" },
+        code: { label: "The way down", text: "Example Shop              system\n  └ Storefront            service\n      └ pages/api/checkout.ts   file\n          └ handler()            function, with its source" },
       },
       {
         id: "tours", eyebrow: "For everyone", title: "Four narrated tours, from a two-minute overview to one order",

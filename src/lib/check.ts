@@ -5,12 +5,12 @@ import { compareTraces, loadObserved, type TraceReport } from "./traces.ts";
 import { readCode } from "./code.ts";
 import { readAdrs } from "./live.ts";
 import { parseFlowchart } from "./mermaid.ts";
-import { anchorsOf, filesOf, matches, parseRef, remoteOf, repoRoot, whyNoFiles, type Model, type Ref, KINDS } from "./model.ts";
+import { anchorsOf, filesOf, matches, parseRef, positional, remoteOf, repoRoot, tourIdErrors, whyNoFiles, type Model, type Ref, KINDS } from "./model.ts";
 import { HOST_KINDS, redact } from "./remote.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export type Report = { errors: string[]; unmentioned: { files: string[]; adrs: string[] }; skipped: string[]; unreachable: string[]; /** Coverage `include` patterns that match no file, so they cover nothing. */ emptyIncludes: { repo: string; pattern: string }[]; /** Checked-out repos with coverage that fraktul can read no file in, and why. */ emptyRepos: { repo: string; reason: string }[]; stats: Record<string, number>; /** The model against what traces saw, when there is a traces summary. */ traces?: TraceReport };
+export type Report = { errors: string[]; unmentioned: { files: string[]; adrs: string[] }; skipped: string[]; unreachable: string[]; /** Narrated steps without an `id`: adding a step before one renames its audio file. */ unnamedNarration: string[]; /** Coverage `include` patterns that match no file, so they cover nothing. */ emptyIncludes: { repo: string; pattern: string }[]; /** Checked-out repos with coverage that fraktul can read no file in, and why. */ emptyRepos: { repo: string; reason: string }[]; stats: Record<string, number>; /** The model against what traces saw, when there is a traces summary. */ traces?: TraceReport };
 
 const ID = /^[a-z][a-z0-9_]*$/;
 
@@ -110,6 +110,7 @@ export function checkModel(model: Model): Report {
   }
 
   // Tours.
+  errors.push(...tourIdErrors(model));
   const stepIds = new Set<string>();
   for (const t of model.tours) for (const s of t.steps) { if (stepIds.has(s.id!)) errors.push(`tour ${t.id}: step id ${s.id} used twice`); stepIds.add(s.id!); }
   const tourIds = new Set(model.tours.map((t) => t.id));
@@ -164,6 +165,7 @@ export function checkModel(model: Model): Report {
     unmentioned: { files, adrs: unAdrs },
     skipped: [...skipped],
     unreachable,
+    unnamedNarration: model.tours.flatMap((t) => t.steps.filter((s) => s.say && positional.has(s)).map((s) => s.id!)),
     emptyIncludes,
     emptyRepos,
     stats: { nodes: Object.keys(model.nodes).length, diagrams: diagramIds.size, tours: model.tours.length, steps: stepIds.size, adrs: adrs.length },

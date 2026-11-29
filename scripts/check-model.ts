@@ -26,6 +26,11 @@ if (process.argv.includes("--json")) {
     for (const f of r.unmentioned.files) console.log(`  file  ${f}`);
     for (const a of r.unmentioned.adrs) console.log(`  ADR   ${a}`);
   }
+  if (r.unnamedNarration.length) {
+    console.log(`\nNarrated steps without an id (${r.unnamedNarration.length}): the audio file is named by the step's position, so adding a step`);
+    console.log(`before one renames its file. Give each an id; the name below keeps its current file:`);
+    for (const s of r.unnamedNarration) console.log(`  step  ${s}`);
+  }
   if (r.emptyIncludes.length) {
     console.log(`\nCoverage patterns that match no file (they cover nothing):`);
     for (const e of r.emptyIncludes) console.log(`  include  ${e.pattern}${e.repo === model.default_repo ? "" : ` (repo ${e.repo})`}`);

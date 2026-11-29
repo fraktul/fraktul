@@ -77,7 +77,7 @@ export type RepoConf = {
   include?: string[];
   private?: boolean;
 };
-export type Voice = { engine?: "kokoro"; model?: string; voice?: string; speed?: number };
+export type Voice = { engine?: "kokoro"; model?: string; voice?: string; speed?: number; say_as?: Record<string, string> };
 export type Model = {
   version: number;
   root: string;
@@ -115,8 +115,26 @@ export function loadModel(path = MODEL_PATH): Model {
   m.project = m.project_root ? resolve(m.dir, m.project_root) : gitTop(m.dir) ?? m.dir;
   m.default_repo ??= Object.entries(m.repos ?? {}).find(([, r]) => r.path === ".")?.[0] ?? "main";
   m.tours ??= [];
-  for (const t of m.tours) t.steps.forEach((s, i) => (s.id ??= `${t.id}-${i + 1}`));
+  for (const t of m.tours) t.steps.forEach((s, i) => { if (!s.id) { s.id = `${t.id}-${i + 1}`; positional.add(s); } });
   return m;
+}
+/** Steps whose id the model left out, so it was made from the step's position. */
+export const positional = new WeakSet<TourStep>();
+
+/** Tour and step ids name folders and files under .fraktul/voice/, so they must be plain names: no `/`, no `..`. */
+export const PLAIN_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+/** Tour and step ids that cannot name a file, and tour ids used twice. */
+export function tourIdErrors(m: Model): string[] {
+  const errors: string[] = [], seen = new Set<string>();
+  const rule = "use only letters, digits, - and _, starting with a letter or digit";
+  for (const t of m.tours) {
+    if (!PLAIN_ID.test(String(t.id))) errors.push(`tour "${t.id}": a tour id must ${rule}`);
+    if (seen.has(t.id)) errors.push(`tour id ${t.id} used twice`);
+    seen.add(t.id);
+    for (const s of t.steps) if (!positional.has(s) && !PLAIN_ID.test(String(s.id))) errors.push(`tour ${t.id} step "${s.id}": a step id must ${rule}`);
+  }
+  return errors;
 }
 
 function gitTop(dir: string): string | null {
