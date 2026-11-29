@@ -23,6 +23,8 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 .results li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
 .results li span:first-child { font-family: var(--mono); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .results li.on, .results li:hover { background: var(--accent-soft); }
+.no-hits { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 10px 14px; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); font-size: 13px; color: var(--ink-2); }
+.no-hits[hidden] { display: none; }
 
 .btn { font: 600 13px/1 var(--body); padding: 8px 14px; border-radius: var(--r-pill); box-shadow: var(--gloss); border: 1px solid var(--line); background: var(--btn); color: var(--ink); cursor: pointer; }
 .btn:hover { border-color: var(--ink-2); }
@@ -49,7 +51,8 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 /* Stage */
 /* One panel width on every level (a code view scrolls inside it instead of widening it), so the diagram never jumps. */
 .stage { --panel-w: clamp(340px, 30vw, 460px); display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w); min-height: 0; }
-.canvas { position: relative; overflow: hidden; min-height: 0; cursor: grab; outline: none;
+/* The map pans and pinches itself: without touch-action the browser takes a finger drag for scrolling and cancels it. */
+.canvas { position: relative; overflow: hidden; min-height: 0; cursor: grab; outline: none; touch-action: none;
   background: var(--canvas); }
 .canvas.is-panning { cursor: grabbing; }
 .board { position: absolute; inset: 0; }
@@ -90,9 +93,9 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 
 /* Peek */
 .peek { position: absolute; z-index: 20; width: min(380px, calc(100% - 16px)); box-sizing: border-box; padding: 14px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22); cursor: default; }
-.peek-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.peek-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .peek-head strong { font: 600 14px/1.3 var(--display); }
-.peek p { margin: 6px 0 8px; font-size: 13px; color: var(--ink-2); }
+.peek p { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
 .peek-mini { display: flex; justify-content: center; padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; max-height: 240px; overflow: hidden; }
 .peek-mini svg { height: auto; }
 .peek-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
@@ -201,7 +204,11 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .progress .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); }
 .caption { min-height: 2.8em; margin: 6px 0 4px !important; padding: 8px 10px; border-radius: 8px; background: var(--paper); font-size: 14px !important; line-height: 1.45; }
 .board g.node.is-point .label-container, .board g.node.is-point .label-container > *, .board g.node.is-point > rect, .board g.node.is-point > polygon { stroke: var(--wrong) !important; stroke-width: 4px !important; }
-.rec-bar { position: fixed; z-index: 40; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--sheet); border: 1px solid var(--wrong); border-radius: 999px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); }
+/* Inside the canvas, in a margin fit() leaves around the diagram: clear of the top bar's search and of the details
+   panel. At the top while the legend runs along the bottom; at the bottom on a narrow screen, where the legend is gone
+   and the margin above the diagram is thin. One line, so it fits there. */
+.rec-bar { position: absolute; z-index: 40; left: 50%; top: 8px; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--sheet); border: 1px solid var(--wrong); border-radius: 999px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); }
+@media (max-width: 860px) { .rec-bar { top: auto; bottom: 6px; } .rec-bar .rec-hint { display: none; } }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--wrong); }
 @media (prefers-reduced-motion: no-preference) { .rec-dot { animation: blink 1.2s steps(2) infinite; } @keyframes blink { 50% { opacity: 0.2; } } }
 .rec-form { display: grid; gap: 6px; padding: 18px 20px 20px; }
@@ -372,3 +379,6 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .tour-card .tour-head { cursor: default; }
   .tours { width: calc(100vw - 24px); max-width: none; }
 }
+
+/* Embedded (?embed): the host page sets the theme and style, so their controls are not shown. */
+:root[data-embed] .theme-btn, :root[data-embed] .style-pick { display: none; }

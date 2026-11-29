@@ -184,7 +184,7 @@ payloads and no attribute values. Commit it.
 |---|---|
 | `fraktul init [model]` | A starter model from the project's folders |
 | `fraktul check [model] [--strict] [--json]` | Every reference must exist; `--strict` also fails on unmapped files, calls and services |
-| `fraktul dev [model] [--port 8080]` | The live fraktul, rebuilt as the model or code changes |
+| `fraktul dev [model] [--port 8080]` | The live fraktul, rebuilt when anything in the model's folder changes |
 | `fraktul build [model] [--out dir]` | A static folder for any host. `FRAKTUL_PUBLIC=1` leaves the source out |
 | `fraktul traces <source>... [--model path] [--mermaid]` | Traces into `traces.json` |
 | `fraktul voice [model]` | Speak the tours' narration (Apple silicon) |

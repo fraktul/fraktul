@@ -3,7 +3,7 @@ title: The demo shop
 summary: A map of a real system of twenty services, with its traces. Look at it live, run it yourself, and break it to see the check work.
 section: Start
 ---
-the [fraktul of fraktul itself](/fraktuls/fraktul/) is one small tool. To show what a map of a real system looks like, there is a second one:
+The [fraktul of fraktul itself](/fraktuls/fraktul/) is one small tool. To show what a map of a real system looks like, there is a second one:
 [the demo shop](/fraktuls/shop/).
 
 It maps the [OpenTelemetry Demo](https://github.com/open-telemetry/opentelemetry-demo), the OpenTelemetry project's
@@ -34,7 +34,8 @@ npx fraktul dev
 ```
 
 `fraktul example shop` writes the fraktul's two files into the demo's checkout: `docs/arch/model.yaml` (the fraktul) and
-`docs/arch/traces.json` (what its traces saw). Open [http://localhost:8080](http://localhost:8080).
+`docs/arch/traces.json` (what its traces saw). Open [http://localhost:8080](http://localhost:8080). The tours'
+narration plays on [the live shop](/fraktuls/shop/); to hear it locally, run `fraktul voice` on an Apple silicon Mac.
 
 ## Break it
 

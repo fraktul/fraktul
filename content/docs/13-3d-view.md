@@ -61,7 +61,7 @@ Nothing in 3D is decoration that could mislead. Meaning comes from the model and
 | Outside service | A cloud | `status: external`, `:::ext` |
 | Decision record | A stone tablet | an ADR |
 | Component, module | A parcel | `kind: component` or `module`, anything else with a diagram |
-| A whole system | A campus | `kind: district` |
+| A whole system | A campus | `kind: system` |
 
 - **Height follows lines of code**, where a block is anchored to code.
 - **Solidity follows `status`.** Planned and proposed blocks are holograms.

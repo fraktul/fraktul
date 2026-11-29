@@ -9,6 +9,14 @@
       // Theme before first paint: the system's, unless the reader switched it in this session.
       try { var t = sessionStorage.getItem("fraktul-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
       try { var s = localStorage.getItem("fraktul-style"); s = s === "chrome" ? "y2k" : s; document.documentElement.dataset.style = s === "y2k" ? "y2k" : "flat"; } catch (e) { document.documentElement.dataset.style = "flat"; }
+      // ?embed: the fraktul sits in another site's page (an iframe). That page picks the theme and style.
+      var q = new URLSearchParams(location.search);
+      if (q.has("embed")) {
+        document.documentElement.dataset.embed = "";
+        var qt = q.get("theme"), qs = q.get("style");
+        if (qt === "light" || qt === "dark") document.documentElement.dataset.theme = qt; else delete document.documentElement.dataset.theme;
+        document.documentElement.dataset.style = qs === "y2k" ? "y2k" : "flat";
+      }
     </script>
   </head>
   <body>

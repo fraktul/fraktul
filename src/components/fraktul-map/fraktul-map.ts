@@ -30,8 +30,15 @@ if (touchy) (document.getElementById("search") as HTMLInputElement).placeholder 
 
 
 const SITE: Site = JSON.parse((document.getElementById("fraktul-data") as HTMLElement).textContent || "{}");
+// An embedded fraktul (?embed, set up in src/pages/index.html) is a guest in another page: it keeps no preferences, so
+// it never changes how the reader's own full-page fraktul opens.
+const EMBED = document.documentElement.hasAttribute("data-embed");
+/** A link the page builds from data: only a web address (or one relative to this page), never javascript: or data:. */
+function webHref(s: string): string {
+  try { const u = new URL(s, location.href); return u.protocol === "https:" || u.protocol === "http:" ? u.href : "#"; } catch { return "#"; }
+}
 const board = (document.getElementById("board") as HTMLElement), canvas = (document.getElementById("canvas") as HTMLElement), panel = (document.getElementById("panel") as HTMLElement), peek = (document.getElementById("peek") as HTMLElement), crumbsEl = (document.getElementById("crumbs") as HTMLElement);
-const tourCard = (document.getElementById("tour-card") as HTMLElement), search = (document.getElementById("search") as HTMLElement) as HTMLInputElement, results = (document.getElementById("results") as HTMLElement);
+const tourCard = (document.getElementById("tour-card") as HTMLElement), search = (document.getElementById("search") as HTMLElement) as HTMLInputElement, results = (document.getElementById("results") as HTMLElement), noHits = (document.getElementById("no-hits") as HTMLElement);
 const toursDlg = (document.getElementById("tours") as HTMLElement) as HTMLDialogElement;
 
 // ───────────── small DOM helper (text only: nothing from the data is parsed as HTML) ─────────────
@@ -228,6 +235,8 @@ function syncHash() {
   if (in3d && F3D.bird) q.push("cam=bird");
   if (q.length) want += `?${q.join("&")}`;
   if (location.hash.slice(1) !== want) history.replaceState(null, "", `#${want}`);
+  // Embedded, the brand opens what is on screen as the full fraktul, in a new tab.
+  if (EMBED) (document.getElementById("home") as HTMLAnchorElement).href = webHref(`./#${want}`);
 }
 // Functions call each other in every direction: a caller is not "above" the function it calls, and following calls
 // could go on for ever. So a code level always sits in the same place, under the block it was reached from:
@@ -271,6 +280,8 @@ function flip(text: string): string {
   return [head.replace(/\b(LR|RL|TB|TD|BT)\b/, (d) => swap[d]), ...rest].join("\n");
 }
 async function draw(keepZoom = false) {
+  // The card is about a box of the level being replaced.
+  hidePeek();
   const v = view();
   if (!keepZoom) selectedRid = null;
   const { text, boxes } = assemble(v.key, new Set(v.expanded));
@@ -356,6 +367,7 @@ function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
       const bb = (g as SVGGraphicsElement).getBBox();
       const badge = document.createElementNS(NS, "g");
       badge.setAttribute("class", "drill-badge");
+      badge.setAttribute("data-testid", "fraktul-map-open-badge");
       badge.setAttribute("transform", `translate(${bb.x + bb.width - 4},${bb.y + 4})`);
       const c = document.createElementNS(NS, "circle");
       c.setAttribute("r", "9");
@@ -378,6 +390,8 @@ function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
 
 // ───────────── zoom and pan ─────────────
 function applyZoom() {
+  // A card sits beside where its box was: once the diagram moves or scales under it, it could be over the box.
+  if (!peek.hidden) hidePeek();
   if (current.svg) current.svg.style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
 }
 function fit() {
@@ -390,9 +404,13 @@ function fit() {
   svg.style.maxWidth = "none";
   const r = canvas.getBoundingClientRect();
   const pad = r.width < 600 ? 14 : 40;
-  // While a tour card is open on a wide screen, fit the diagram into the space beside it.
-  const left = !tourCard.hidden && !tourCard.classList.contains("is-min") && !tourCard.classList.contains("is-moved") && r.width > 900 ? tourCard.offsetWidth + 24 : 0;
-  const s = Math.max(0.15, Math.min(1.25, (r.width - left - pad * 2) / w, (r.height - pad * 2 - 40) / h));
+  const scale = (left: number) => Math.max(0.15, Math.min(1.25, (r.width - left - pad * 2) / w, (r.height - pad * 2 - 40) / h));
+  // While the tour card sits open over the canvas, fit the diagram into the space beside it whenever the diagram
+  // would reach under the card and that space is wide enough to read in. The card's height is not known yet here
+  // (its text for the new stop comes after the level is drawn), so only the sides are compared.
+  const beside = !tourCard.hidden && tourCard.parentElement === canvas && !tourCard.classList.contains("is-min") && !tourCard.classList.contains("is-moved") ? tourCard.offsetWidth + 24 : 0;
+  const left = beside && (r.width - w * scale(0)) / 2 < beside && r.width - beside - pad * 2 >= 240 ? beside : 0;
+  const s = scale(left);
   zoom = { s, x: left + (r.width - left - w * s) / 2, y: Math.max(pad / 2, (r.height - 40 - h * s) / 2) };
   applyZoom();
 }
@@ -412,13 +430,21 @@ canvas.addEventListener("wheel", (e) => {
 let drag: { x: number; y: number; zx: number; zy: number; moved: boolean } | null = null;
 // Two fingers on a touch screen: pinch to zoom around the point between them.
 const touches = new Map<number, { x: number; y: number }>();
-let pinch: { d: number; s: number } | null = null;
+// The point between the fingers when the pinch began stays between them: the fingers zoom and move the map together.
+let pinch: { d: number; s: number; x: number; y: number; cx: number; cy: number } | null = null;
 const spread = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; };
 canvas.addEventListener("pointerdown", (e) => {
-  if ((e.target as Element).closest(".tour-card, .legend, .peek")) return;
+  if ((e.target as Element).closest(".tour-card, .legend, .peek, .rec-bar")) return;
+  // A press is the start of a click or a drag, not a rest: a card about to show would land mid-pan.
+  cancelPeekWait();
   if (e.pointerType === "touch") {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size === 2 && !in3d) { pinch = { d: spread().d, s: zoom.s }; if (drag) drag.moved = true; return; }
+    if (touches.size === 2 && !in3d) {
+      const p = spread(), r = canvas.getBoundingClientRect();
+      pinch = { d: p.d, s: zoom.s, x: zoom.x, y: zoom.y, cx: p.cx - r.left, cy: p.cy - r.top };
+      if (drag) drag.moved = true;
+      return;
+    }
   }
   drag = { x: e.clientX, y: e.clientY, zx: zoom.x, zy: zoom.y, moved: false };
 });
@@ -429,7 +455,9 @@ window.addEventListener("pointermove", (e) => {
   if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && touches.size === 2) {
     const p = spread(), r = canvas.getBoundingClientRect();
-    zoomAt((pinch.s * (p.d / pinch.d)) / zoom.s, p.cx - r.left, p.cy - r.top);
+    const s = Math.min(4, Math.max(0.1, (pinch.s * p.d) / pinch.d)), k = s / pinch.s;
+    zoom = { s, x: p.cx - r.left - (pinch.cx - pinch.x) * k, y: p.cy - r.top - (pinch.cy - pinch.y) * k };
+    applyZoom();
     return;
   }
   if (!drag) return;
@@ -461,7 +489,9 @@ board.addEventListener("click", (e) => {
 function clickBox(b: Box | null) {
   if (!b) { if (selected) { selected = null; drawPanel(); markSelected(); } return; }
   hidePeek();
-  if (b.target && openable(b.target) && b.target !== view().key) { openKey(b.target); return; }
+  if (b.target && hasDiagram(b.target) && b.target !== view().key) { openKey(b.target); return; }
+  // Anything without a level of its own (a plain box, a file with no diagram, an ADR) is shown in the panel, and the
+  // box stays marked and named in the address.
   selected = b.target ?? `box:${b.box}`;
   if (panel.hidden) setPanel(true);
   drawPanel();
@@ -471,7 +501,7 @@ function clickBox(b: Box | null) {
 board.addEventListener("keydown", (e) => {
   const b = boxFromEvent(e);
   if (!b) return;
-  if (e.key === "Enter" && b.target && openable(b.target)) { e.preventDefault(); openKey(b.target); }
+  if (e.key === "Enter" && b.target && openable(b.target)) { e.preventDefault(); if (hasDiagram(b.target)) openKey(b.target); else clickBox(b); }
 })
 function markSelected(rid?: string) {
   current.svg?.querySelectorAll(".is-selected").forEach((x) => x.classList.remove("is-selected"));
@@ -482,29 +512,80 @@ function markSelected(rid?: string) {
 
 // ───────────── peek: hover a box to see what is inside ─────────────
 const peekCache = new Map<string, string>();
-let peekTimer = 0, peekFor = "";
-board.addEventListener("pointerover", (e) => {
-  // A preview on hover needs a mouse: on a touch screen the tap opens the block instead.
-  if ((e as PointerEvent).pointerType !== "mouse") return;
-  const b = boxFromEvent(e);
-  if (!b || !b.target || b.expanded || drag?.moved) return;
-  if (peekFor === b.rid) return;
+let peekTimer = 0, hideTimer = 0, peekFor = "", peekG: Element | null = null;
+let peekWait: { rid: string; x: number; y: number } | null = null; // the box a card is waiting to show for
+const PEEK_DELAY = 380;
+// Once the pointer is outside the bridge (below), it has this long to come back before the card goes.
+const PEEK_GRACE = 300;
+// The way from a box to its card's Open button can be long and need not be straight: it may cross empty canvas, edges
+// and other boxes. So while a card is shown, the whole region spanning the box and the card (their convex hull, with
+// some slack for a wobbly hand) is a bridge: anywhere on it keeps the card, and another box on it only takes over
+// once the pointer rests there.
+const BRIDGE_SLACK = 24;
+type Pt = { x: number; y: number };
+function hull(pts: Pt[]): Pt[] {
+  const p = [...pts].sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const half = (list: Pt[]) => {
+    const h: Pt[] = [];
+    for (const q of list) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q); }
+    h.pop();
+    return h;
+  };
+  return [...half(p), ...half([...p].reverse())];
+}
+function onBridge(x: number, y: number): boolean {
+  if (peek.hidden || !peekG?.isConnected) return false;
+  const corners = (r: DOMRect, m: number) => [{ x: r.left - m, y: r.top - m }, { x: r.right + m, y: r.top - m }, { x: r.right + m, y: r.bottom + m }, { x: r.left - m, y: r.bottom + m }];
+  const h = hull([...corners(peekG.getBoundingClientRect(), BRIDGE_SLACK), ...corners(peek.getBoundingClientRect(), BRIDGE_SLACK)]);
+  // The hull turns the same way at every corner, so a point inside is on the same side of every edge.
+  return h.every((a, i) => { const b = h[(i + 1) % h.length]; return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= 0; });
+}
+function cancelPeekWait() { clearTimeout(peekTimer); peekWait = null; }
+function waitToPeek(b: Box, g: Element, x: number, y: number) {
   clearTimeout(peekTimer);
-  const g = ridElement(e.target as Element)!;
-  peekTimer = window.setTimeout(() => showPeek(b, g), 380);
+  peekWait = { rid: b.rid, x, y };
+  peekTimer = window.setTimeout(() => { peekWait = null; showPeek(b, g); }, PEEK_DELAY);
+}
+board.addEventListener("pointerover", (e) => {
+  const pe = e as PointerEvent;
+  // A preview on hover needs a mouse: on a touch screen the tap opens the block instead. A pressed button is a drag.
+  if (pe.pointerType !== "mouse" || drag || pe.buttons) return;
+  const b = boxFromEvent(e);
+  if (!b || !b.target || b.expanded) return;
+  if (peekFor === b.rid) { keepPeek(); cancelPeekWait(); return; }
+  if (peekWait?.rid === b.rid) return;
+  waitToPeek(b, ridElement(e.target as Element)!, pe.clientX, pe.clientY);
 });
 board.addEventListener("pointerout", (e) => {
   const to = (e as PointerEvent).relatedTarget as Element | null;
-  if (to && (to.closest(".peek") || ridElement(to)?.dataset.rid === peekFor)) return;
-  clearTimeout(peekTimer);
-  hidePeek();
+  const next = to ? ridElement(to) : null;
+  if (peekWait && next?.dataset.rid !== peekWait.rid) cancelPeekWait();
 });
-peek.addEventListener("pointerleave", hidePeek);
-function hidePeek() { peek.hidden = true; peekFor = ""; }
+window.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse") return;
+  // Crossing another box on the way to the card is not resting on it: its card waits until the pointer stops.
+  if (peekWait && !peek.hidden && Math.hypot(e.clientX - peekWait.x, e.clientY - peekWait.y) > 3) {
+    const b = current.boxes.get(peekWait.rid), g = current.els.get(peekWait.rid);
+    if (b && g) waitToPeek(b, g, e.clientX, e.clientY);
+  }
+  if (peek.hidden) return;
+  if (onBridge(e.clientX, e.clientY)) keepPeek();
+  else if (!hideTimer) laterHidePeek();
+});
+// Out of the window: no more moves will come to say where the pointer went.
+document.documentElement.addEventListener("pointerleave", () => { if (!peek.hidden) laterHidePeek(); });
+function keepPeek() { clearTimeout(hideTimer); hideTimer = 0; }
+// The grace running out closes only the card: a box the pointer has moved on to may be waiting to show its own.
+function laterHidePeek() { clearTimeout(hideTimer); hideTimer = window.setTimeout(closePeek, PEEK_GRACE); }
+function closePeek() { keepPeek(); peek.hidden = true; peekFor = ""; peekG = null; }
+function hidePeek() { cancelPeekWait(); closePeek(); }
 
 async function showPeek(b: Box, g: Element) {
   const key = b.target!;
+  keepPeek();
   peekFor = b.rid;
+  peekG = g;
   logEvent({ kind: "point", rid: b.rid });
   const head = el("div", "peek-head", el("strong", null, b.title), chip(key));
   const body: HTMLElement[] = [];
@@ -513,7 +594,8 @@ async function showPeek(b: Box, g: Element) {
   const mini = el("div", "peek-mini");
   if (hasDiagram(key)) { mini.append(el("span", "muted", "…")); body.push(mini); }
   const actions = el("div", "peek-actions");
-  if (openable(key)) actions.append(button(hasDiagram(key) ? "Open ↘" : "Show", "btn small primary", () => { hidePeek(); openKey(key); }));
+  // Show does what a click on the box does: select it, so it is marked and named in the address.
+  if (openable(key)) actions.append(button(hasDiagram(key) ? "Open ↘" : "Show", "btn small primary", () => { hidePeek(); if (hasDiagram(key)) openKey(key); else clickBox(b); }));
   actions.append(el("span", "muted hint", "or click the box"));
   peek.replaceChildren(head, ...body, actions);
   peek.hidden = false;
@@ -533,13 +615,21 @@ async function showPeek(b: Box, g: Element) {
 }
 function placePeek(g: Element) {
   const r = g.getBoundingClientRect(), c = canvas.getBoundingClientRect();
-  const w = peek.offsetWidth, h = peek.offsetHeight;
-  let x = r.right - c.left + 12, y = r.top - c.top;
-  if (x + w > c.width - 8) x = r.left - c.left - w - 12;
-  if (x < 8) x = Math.max(8, Math.min(c.width - w - 8, r.left - c.left));
-  if (y + h > c.height - 8) y = Math.max(8, c.height - h - 8);
+  const w = peek.offsetWidth, h = peek.offsetHeight, gap = 12;
+  const box = { left: r.left - c.left, right: r.right - c.left, top: r.top - c.top, bottom: r.bottom - c.top };
+  const clampX = (x: number) => Math.max(8, Math.min(c.width - w - 8, x));
+  const clampY = (y: number) => Math.max(8, Math.min(c.height - h - 8, y));
+  // Beside the box if it fits, else below or above it; never on top of the box the pointer is on. Beside it, the
+  // card's foot (where Open is) lines up with the box's foot: Open is a short way from the box, and it stays put
+  // when the preview arrives and the card grows (upwards).
+  let x: number, y: number;
+  if (box.right + gap + w <= c.width - 8) { x = box.right + gap; y = clampY(box.bottom - h); }
+  else if (box.left - gap - w >= 8) { x = box.left - gap - w; y = clampY(box.bottom - h); }
+  else if (box.bottom + gap + h <= c.height - 8) { x = clampX(box.left); y = box.bottom + gap; }
+  else if (box.top - gap - h >= 8) { x = clampX(box.left); y = box.top - gap - h; }
+  else { x = clampX(box.right + gap); y = clampY(box.top); }
   peek.style.left = `${x}px`;
-  peek.style.top = `${Math.max(8, y)}px`;
+  peek.style.top = `${y}px`;
 }
 
 // ───────────── breadcrumbs ─────────────
@@ -547,6 +637,7 @@ function drawCrumbs() {
   crumbsEl.replaceChildren(...stack.map((v, i) => {
     const last = i === stack.length - 1;
     const li = el("li", last ? "here" : null);
+    li.dataset.testid = "fraktul-map-crumb";
     if (last) li.append(el("span", null, titleOf(v.key)));
     else li.append(button(titleOf(v.key), "crumb", () => { stack = stack.slice(0, i + 1); selected = null; syncHash(); draw(); }));
     return li;
@@ -580,8 +671,10 @@ function link(label: string, key: string, cls = "a"): HTMLElement {
 /** "Open on GitLab ↗" for a repo's source link; a private remote says so, since many readers cannot open it. */
 function sourceLink(repo: string, href: string): HTMLElement {
   const r = SITE.meta.repos[repo];
-  const p = el("p", null, ext(`Open on ${r?.host ?? "the repo host"} ↗`, href));
-  if (r?.restricted) p.append(el("span", "muted small", " 🔒 private repo: needs access"));
+  const a = ext(`Open on ${r?.host ?? "the repo host"} ↗`, href);
+  a.dataset.testid = "fraktul-map-source-link";
+  const p = el("p", null, a);
+  if (r?.restricted) { const note = el("span", "muted small", " 🔒 private repo: needs access"); note.dataset.testid = "fraktul-map-private-note"; p.append(note); }
   return p;
 }
 function ext(label: string, href: string): HTMLElement {
@@ -589,24 +682,37 @@ function ext(label: string, href: string): HTMLElement {
   a.href = href; a.target = "_blank"; a.rel = "noopener";
   return a;
 }
-function select(key: string) { selected = key; drawPanel(); }
+// Something picked from the panel or the search, not from a box: no box stays marked for it.
+function select(key: string) {
+  selected = key;
+  if (panel.hidden) setPanel(true);
+  drawPanel();
+  markSelected();
+}
 
 function drawPanel() {
   const key = selected ?? view().key;
   const parts: (HTMLElement | null)[] = [];
   const k = kindOf(key);
   const isView = !selected;
-  const top = el("div", "panel-top", el("span", "eyebrow", isView ? "You are looking at" : "Selected"), chip(key), button("⟩", "btn icon small panel-hide", () => setPanel(false), "Hide the details panel (\\)"));
-  parts.push(top);
+  const eyebrow = el("span", "eyebrow", isView ? "You are looking at" : "Selected"), kind = chip(key);
+  const hide = button("⟩", "btn icon small panel-hide", () => setPanel(false), "Hide the details panel (\\)");
+  eyebrow.dataset.testid = "fraktul-map-panel-eyebrow"; kind.dataset.testid = "fraktul-map-panel-chip"; hide.dataset.testid = "fraktul-map-panel-hide";
+  parts.push(el("div", "panel-top", eyebrow, kind, hide));
   if (k === "box") parts.push(el("h2", null, key.slice(4)), el("p", "muted", "A plain box: nothing is linked to it yet. Add a node with this id, or a %% @link line, to make it a block."));
   if (k === "node") parts.push(...nodePanel(SITE.nodes[key.slice(5)], isView));
   if (k === "file") parts.push(...filePanel(SITE.files[key]));
   if (k === "fn") parts.push(...fnPanel(SITE.fns[key]));
   if (k === "part" && SITE.parts?.[key]) parts.push(...partPanel(SITE.parts[key]));
   if (k === "adr") parts.push(...adrPanel(adrOf(key)));
-  if (!isView) parts.push(el("div", "panel-actions", button(`Back to ${titleOf(view().key)}`, "btn", () => { selected = null; selectedRid = null; drawPanel(); markSelected(); })));
+  if (!isView) {
+    const back = button(`Back to ${titleOf(view().key)}`, "btn", () => { selected = null; selectedRid = null; drawPanel(); markSelected(); });
+    back.dataset.testid = "fraktul-map-panel-back";
+    parts.push(el("div", "panel-actions", back));
+  }
   if (isView && stack.length === 1 && k === "node") parts.push(intro());
   panel.replaceChildren(...parts.filter(Boolean) as HTMLElement[]);
+  panel.querySelector(":scope > h2")?.setAttribute("data-testid", "fraktul-map-panel-title");
   (document.getElementById("main") as HTMLElement).classList.toggle("code-view", k === "fn");
   panel.scrollTop = 0;
 }
@@ -632,12 +738,13 @@ function intro(): HTMLElement {
       el("li", null, el("strong", null, "Tours"), " (top right) follow one piece of data through the system, with branches."),
       touchy ? el("li", null, "Drag to pan, pinch to zoom.") : el("li", null, "Drag to pan, scroll to zoom, ", el("kbd", null, "/"), " to search. ", el("kbd", null, "\\"), " hides this panel.")),
     meta()) as HTMLDetailsElement;
+  box.dataset.testid = "fraktul-map-intro";
   box.open = pref("fraktul-intro", "1") === "1";
   box.addEventListener("toggle", () => savePref("fraktul-intro", box.open ? "1" : "0"));
   return box;
 }
 function pref(k: string, d: string) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }
-function savePref(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private window */ } }
+function savePref(k: string, v: string) { if (EMBED) return; try { localStorage.setItem(k, v); } catch { /* private window */ } }
 function meta(): HTMLElement {
   const m = SITE.meta;
   const missing = Object.entries(m.repos).filter(([, r]) => !r.present).map(([k]) => k);
@@ -695,6 +802,7 @@ function fnPanel(f: FnInfo): HTMLElement[] {
 function codeView(f: FnInfo): HTMLElement {
   const callees = new Map(f.calls.map((c) => [SITE.fns[c].name, c]));
   const pre = el("pre", "code numbered");
+  pre.dataset.testid = "fraktul-map-source";
   const re = callees.size ? new RegExp(`\\b(${[...callees.keys()].map((n) => n.replace(/[$]/g, "\\$")).join("|")})(?=\\s*\\()`, "g") : null;
   f.code.split("\n").forEach((line, i) => {
     const row = el("span", "ln");
@@ -704,7 +812,9 @@ function codeView(f: FnInfo): HTMLElement {
       let last = 0;
       for (const m of line.matchAll(re)) {
         row.append(line.slice(last, m.index));
-        row.append(button(m[0], "call", () => openKey(callees.get(m[0])!), `Open ${m[0]}()`));
+        const call = button(m[0], "call", () => openKey(callees.get(m[0])!), `Open ${m[0]}()`);
+        call.dataset.testid = "fraktul-map-code-call";
+        row.append(call);
         last = (m.index ?? 0) + m[0].length;
       }
       row.append(line.slice(last));
@@ -759,6 +869,7 @@ function liveBlock(name: string): HTMLElement | null {
   const b = SITE.live.blocks?.[name];
   if (!b) return null;
   const box = el("div", "live", el("div", "live-head", b.title));
+  box.dataset.testid = "fraktul-map-live";
   if (b.bar?.length) {
     box.append(el("div", "runbar", ...b.bar.map((x: any) => { const s = el("span", `seg seg-${x.tone ?? "neutral"}`); s.style.flexGrow = String(x.value); s.title = `${x.label}: ${x.value}`; return s; })));
   }
@@ -785,20 +896,32 @@ const narrationOf = (t: Tour, s: Step): Narration | null => (SITE as any).voice?
 const voiced = (t: Tour) => t.steps.some((s) => narrationOf(t, s));
 const tourMinutes = (t: Tour) => Math.max(1, Math.round(t.steps.reduce((n, s) => n + (narrationOf(t, s)?.duration ?? 0), 0) / 60));
 const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+// A fresh MediaRecorder file reports its duration as Infinity until it has played through, and a file still loading
+// reports NaN: the length the data gives stands in until the browser knows a real one.
+const audioLength = (fallback: number) => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : fallback);
+/** Tests find the tour card's parts by data-testid, which Bascik leaves alone. */
+function testId<T extends HTMLElement>(e: T, id: string): T {
+  e.dataset.testid = `fraktul-map-${id}`;
+  return e;
+}
 
 function drawTourList() {
   const recs: any[] = (SITE as any).recordings ?? [];
   const list = document.getElementById("tour-list") as HTMLElement;
-  list.replaceChildren(...SITE.tours.map((t) => el("li", null,
-    el("h3", null, t.title), el("p", null, t.summary),
-    el("p", "muted small", `${t.steps.length} stops${t.steps.some((s) => s.branches?.length) ? ", with branches" : ""}${voiced(t) ? ` · narrated, about ${tourMinutes(t)} min` : ""}`),
-    el("div", "tour-buttons",
-      voiced(t) ? button("▶ Listen", "btn primary", () => { toursDlg.close(); startTour(t.id, undefined, true); }) : null,
-      button(voiced(t) ? "Read" : "Start →", voiced(t) ? "btn" : "btn primary", () => { toursDlg.close(); startTour(t.id); })))),
-    ...recs.map((r) => el("li", "rec-item",
+  list.replaceChildren(...SITE.tours.map((t) => {
+    const li = testId(el("li", null,
+      el("h3", null, t.title), el("p", null, t.summary),
+      el("p", "muted small", `${t.steps.length} stops${t.steps.some((s) => s.branches?.length) ? ", with branches" : ""}${voiced(t) ? ` · narrated, about ${tourMinutes(t)} min` : ""}`),
+      el("div", "tour-buttons",
+        voiced(t) ? testId(button("▶ Listen", "btn primary", () => { toursDlg.close(); startTour(t.id, undefined, true); }), "tour-listen") : null,
+        testId(button(voiced(t) ? "Read" : "Start →", voiced(t) ? "btn" : "btn primary", () => { toursDlg.close(); startTour(t.id); }), "tour-start"))), "tour-item");
+    li.dataset.tour = t.id;
+    return li;
+  }),
+    ...recs.map((r) => testId(el("li", "rec-item",
       el("span", "eyebrow", "Recorded walkthrough"), el("h3", null, r.title), r.summary ? el("p", null, r.summary) : null,
       el("p", "muted small", `${r.by ? `${r.by} · ` : ""}${fmt(r.duration)}${r.recorded ? ` · ${r.recorded.slice(0, 10)}` : ""}`),
-      el("div", "tour-buttons", button("▶ Play", "btn primary", () => { toursDlg.close(); playRecording(r); })))));
+      el("div", "tour-buttons", button("▶ Play", "btn primary", () => { toursDlg.close(); playRecording(r); }))), "recording-item")));
   const rec = document.getElementById("rec-start") as HTMLButtonElement;
   rec.hidden = !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined";
 }
@@ -839,22 +962,25 @@ async function showStep() {
   const listen = !!(tour as any).listen && !!nar;
   const focusBoxes = (s.focus ?? []).map((f) => f.replace("/", "__"));
   const dives = focusBoxes.map((r) => current.boxes.get(r)).filter((b): b is Box => !!b && !!b.target && hasDiagram(b.target!) && kindOf(b.target!) === "node");
-  const caption = el("p", "caption");
+  const caption = testId(el("p", "caption"), "tour-caption");
+  const end = testId(button("×", "btn icon", endTour, "End the tour"), "tour-end");
+  end.setAttribute("aria-label", "End the tour");
+  const prevBtn = testId(button("← Back", "btn", () => { const p = tour!.trail.pop(); if (p) { const f = findStep(p)!; tour = { t: f.t, step: f.s, trail: tour!.trail, listen: (tour as any).listen } as any; showStep(); } }), "tour-prev");
+  prevBtn.disabled = !tour.trail.length;
   tourCard.replaceChildren(...[
-    el("div", "tour-head", el("span", "eyebrow", `${t.title} · ${n} of ${t.steps.length}`), button("Back to the tour", "btn small resume", () => (view().key === `node:${tour!.step.view}` ? toggleCardMin() : showStep())), button("", "btn icon card-min", toggleCardMin, "Fold the tour card to its title bar (the voice keeps going)"), button("×", "btn icon", endTour, "End the tour")),
+    el("div", "tour-head", testId(el("span", "eyebrow", `${t.title} · ${n} of ${t.steps.length}`), "tour-step"), testId(button("Back to the tour", "btn small resume", () => (view().key === `node:${tour!.step.view}` ? toggleCardMin() : showStep())), "tour-resume"), testId(button("", "btn icon card-min", toggleCardMin, "Fold the tour card to its title bar (the voice keeps going)"), "tour-fold"), end),
     el("h3", null, s.title),
     el("p", null, s.text),
-    listen ? player(nar!, caption) : nar ? el("div", "listen-row", button("▶ Listen", "btn small primary", () => { (tour as any).listen = true; showStep(); }), el("span", "muted small", `${fmt(nar.duration)} narrated`)) : null,
+    listen ? player(nar!, caption) : nar ? el("div", "listen-row", testId(button("▶ Listen", "btn small primary", () => { (tour as any).listen = true; showStep(); }), "tour-card-listen"), el("span", "muted small", `${fmt(nar.duration)} narrated`)) : null,
     listen ? caption : null,
-    s.branches?.length ? el("div", "branches", el("span", "eyebrow", "Or branch"), ...s.branches.map((b) => button(`${b.label} →`, "btn branch", () => go(b.to)))) : null,
-    dives.length ? el("div", "dives", el("span", "eyebrow", "Dive in"), ...dives.slice(0, 4).map((b) => button(`${b.title} ↘`, "btn small", () => { audio.pause(); tourCard.classList.add("is-min"); openKey(b.target!); }))) : null,
-    el("div", "tour-nav",
-      button("← Back", "btn", () => { const p = tour!.trail.pop(); if (p) { const f = findStep(p)!; tour = { t: f.t, step: f.s, trail: tour!.trail, listen: (tour as any).listen } as any; showStep(); } }),
-      nx ? button("Next →", "btn primary", () => go(nx)) : button("Finish", "btn primary", endTour)),
+    s.branches?.length ? el("div", "branches", el("span", "eyebrow", "Or branch"), ...s.branches.map((b) => testId(button(`${b.label} →`, "btn branch", () => go(b.to)), "tour-branch"))) : null,
+    dives.length ? el("div", "dives", el("span", "eyebrow", "Dive in"), ...dives.slice(0, 4).map((b) => testId(button(`${b.title} ↘`, "btn small", () => { audio.pause(); tourCard.classList.add("is-min"); openKey(b.target!); }), "tour-dive"))) : null,
+    el("div", "tour-nav", prevBtn, nx ? testId(button("Next →", "btn primary", () => go(nx)), "tour-next") : button("Finish", "btn primary", endTour)),
   ].filter((x): x is HTMLElement => !!x));
-  ((tourCard.querySelector(".tour-nav") as HTMLElement).firstChild as HTMLButtonElement).disabled = !tour.trail.length;
   if (listen) {
     audio.src = nar!.file;
+    // Setting src resets the rate to the default, so the chosen speed goes on after it.
+    audio.playbackRate = speed;
     audio.currentTime = 0;
     audio.play().catch(() => { /* the browser wants a click first: the play button is there */ });
   }
@@ -864,13 +990,12 @@ async function showStep() {
 let playerBits: { btn: HTMLButtonElement; fill: HTMLElement; time: HTMLElement; caption: HTMLElement; nar: Narration } | null = null;
 let speed = 1;
 function player(nar: Narration, caption: HTMLElement): HTMLElement {
-  const btn = button("❚❚", "btn small play", () => (audio.paused ? audio.play() : audio.pause()), "Play or pause (Space)");
+  const btn = testId(button("❚❚", "btn small play", () => (audio.paused ? audio.play() : audio.pause()), "Play or pause (Space)"), "tour-play");
   const fill = el("span", "fill");
-  const bar = el("div", "progress", fill);
-  bar.addEventListener("click", (e) => { const r = bar.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * (audio.duration || nar.duration); });
-  const time = el("span", "muted small mono", `0:00 / ${fmt(nar.duration)}`);
-  const sp = button(`${speed}×`, "btn small", () => { speed = speed === 1 ? 1.25 : speed === 1.25 ? 1.5 : speed === 1.5 ? 0.85 : 1; audio.playbackRate = speed; sp.textContent = `${speed}×`; }, "Speed");
-  audio.playbackRate = speed;
+  const bar = testId(el("div", "progress", fill), "tour-progress");
+  bar.addEventListener("click", (e) => { const r = bar.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * audioLength(nar.duration); });
+  const time = testId(el("span", "muted small mono", `0:00 / ${fmt(nar.duration)}`), "tour-time");
+  const sp = testId(button(`${speed}×`, "btn small", () => { speed = speed === 1 ? 1.25 : speed === 1.25 ? 1.5 : speed === 1.5 ? 0.85 : 1; audio.playbackRate = speed; sp.textContent = `${speed}×`; }, "Speed"), "tour-speed");
   playerBits = { btn, fill, time, caption, nar };
   return el("div", "player", btn, bar, time, sp);
 }
@@ -896,7 +1021,7 @@ audio.addEventListener("timeupdate", () => {
   if (replay) { replayTick(); return; }
   if (!playerBits || !tour) return;
   const t = audio.currentTime, nar = playerBits.nar;
-  playerBits.fill.style.width = `${Math.min(100, (100 * t) / (audio.duration || nar.duration))}%`;
+  playerBits.fill.style.width = `${Math.min(100, (100 * t) / audioLength(nar.duration))}%`;
   playerBits.time.textContent = `${fmt(t)} / ${fmt(nar.duration)}`;
   const cue = [...nar.cues].reverse().find((c) => c.t <= t + 0.05);
   if (view().key === `node:${tour.step.view}`) setFocus(cue ? cue.focus : tour.step.focus ?? []);
@@ -904,7 +1029,9 @@ audio.addEventListener("timeupdate", () => {
   playerBits.caption.textContent = cap ? cap.text : "";
 });
 audio.addEventListener("ended", () => {
-  if (replay) { stopReplay(); return; }
+  // The recorded audio can end a little before the last moves' times: those moves are due now, and the replay stops
+  // once they are on screen.
+  if (replay) { replay.ended = true; replayTick(); return; }
   if (!tour || !(tour as any).listen) return;
   const nx = nextOf();
   if (!nx) { playerBits!.caption.textContent = "End of the tour."; return; }
@@ -933,11 +1060,11 @@ function applyTourFocus() {
 // ───────────── recorded walkthroughs: record (mic + clicks) and replay ─────────────
 type RecEvent = { t: number; kind: "view"; stack: View[] } | { t: number; kind: "point"; rid: string | null } | { t: number; kind: "select"; key: string | null };
 let recording: { mr: MediaRecorder; chunks: Blob[]; t0: number; events: RecEvent[]; timer: number; mime: string } | null = null;
-let replay: { rec: any; next: number; drawing: boolean } | null = null;
+let replay: { rec: any; next: number; drawing: boolean; ended: boolean } | null = null;
 let lastBlob: { blob: Blob; mime: string; events: RecEvent[]; duration: number } | null = null;
 const recBar = document.getElementById("rec-bar") as HTMLElement;
 const saveDlg = document.getElementById("rec-save") as HTMLDialogElement;
-const now = () => (recording ? (performance.now() - recording.t0) / 1000 : 0);
+const now = () => (recording ? Math.max(0, (performance.now() - recording.t0) / 1000) : 0);
 function logEvent(e: any) { if (recording) recording.events.push({ ...e, t: Number(now().toFixed(2)) }); }
 
 async function startRecording() {
@@ -950,6 +1077,10 @@ async function startRecording() {
   const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
   recording = { mr, chunks: [], t0: performance.now(), events: [], timer: 0, mime: mr.mimeType || mime };
   mr.ondataavailable = (e) => { if (e.data.size) recording?.chunks.push(e.data); };
+  // The audio begins when the recorder has started, a moment after start(): the moves' clock begins there too, so a
+  // move lands at the same second of the replay as the words said with it.
+  const r = recording;
+  mr.onstart = () => { r.t0 = performance.now(); };
   mr.start(1000);
   logEvent({ kind: "view", stack: JSON.parse(JSON.stringify(stack)) });
   recBar.hidden = false;
@@ -964,6 +1095,10 @@ function stopRecording() {
     r.mr.stream.getTracks().forEach((t) => t.stop());
     lastBlob = { blob: new Blob(r.chunks, { type: r.mime }), mime: r.mime, events: r.events, duration };
     (document.getElementById("rec-len") as HTMLElement).textContent = fmt(duration);
+    // The note says where the last save went; this recording has not been saved yet.
+    const done = document.getElementById("rec-done") as HTMLElement;
+    done.hidden = true;
+    done.textContent = "";
     saveDlg.showModal();
   };
   r.mr.stop();
@@ -1000,15 +1135,17 @@ function previewRecording() {
 
 function playRecording(rec: any) {
   endTour();
-  replay = { rec, next: 0, drawing: false };
+  replay = { rec, next: 0, drawing: false, ended: false };
   const fill = el("span", "fill");
-  const bar = el("div", "progress", fill);
-  const time = el("span", "muted small mono", `0:00 / ${fmt(rec.duration)}`);
-  const btn = button("❚❚", "btn small play", () => (audio.paused ? audio.play() : audio.pause()));
-  bar.addEventListener("click", (e) => { const r = bar.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * (audio.duration || rec.duration); replay!.next = 0; });
+  const bar = testId(el("div", "progress", fill), "tour-progress");
+  const time = testId(el("span", "muted small mono", `0:00 / ${fmt(rec.duration)}`), "tour-time");
+  const btn = testId(button("❚❚", "btn small play", () => (audio.paused ? audio.play() : audio.pause())), "tour-play");
+  bar.addEventListener("click", (e) => { const r = bar.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * audioLength(rec.duration); replay!.next = 0; });
   playerBits = { btn, fill, time, caption: el("p"), nar: { file: "", duration: rec.duration, cues: [], captions: [] } };
+  const stop = testId(button("×", "btn icon", stopReplay, "Stop"), "replay-stop");
+  stop.setAttribute("aria-label", "Stop");
   tourCard.replaceChildren(
-    el("div", "tour-head", el("span", "eyebrow", "Recorded walkthrough"), button("", "btn icon card-min", toggleCardMin, "Fold the card to its title bar"), button("×", "btn icon", stopReplay, "Stop")),
+    el("div", "tour-head", el("span", "eyebrow", "Recorded walkthrough"), testId(button("", "btn icon card-min", toggleCardMin, "Fold the card to its title bar"), "tour-fold"), stop),
     el("h3", null, rec.title), rec.summary ? el("p", null, rec.summary) : el("span"),
     el("div", "player", btn, bar, time));
   tourCard.hidden = false;
@@ -1018,26 +1155,33 @@ function playRecording(rec: any) {
   audio.play().catch(() => {});
 }
 async function replayTick() {
-  if (!replay || replay.drawing) return;
-  const t = audio.currentTime, rec = replay.rec;
-  if (playerBits) { playerBits.fill.style.width = `${Math.min(100, (100 * t) / rec.duration)}%`; playerBits.time.textContent = `${fmt(t)} / ${fmt(rec.duration)}`; }
-  // Apply every event up to now (from the start after a seek back).
-  const due: RecEvent[] = [];
-  while (replay.next < rec.events.length && rec.events[replay.next].t <= t) due.push(rec.events[replay.next++]);
-  if (!due.length) return;
-  const lastView = [...due].reverse().find((e) => e.kind === "view") as any;
-  if (lastView) {
-    replay.drawing = true;
-    stack = lastView.stack.map((v: View) => ({ key: v.key, expanded: [...v.expanded] }));
-    selected = null;
-    await draw();
-    if (replay) replay.drawing = false;
+  const r = replay;
+  if (!r || r.drawing) return;
+  const rec = r.rec;
+  if (playerBits) { const t = audio.currentTime; playerBits.fill.style.width = `${Math.min(100, (100 * t) / rec.duration)}%`; playerBits.time.textContent = `${fmt(t)} / ${fmt(rec.duration)}`; }
+  // Apply every event up to now (from the start after a seek back). Drawing a level takes a moment, and the audio
+  // may end meanwhile, so look again after each one.
+  for (;;) {
+    const t = r.ended ? Infinity : audio.currentTime;
+    const due: RecEvent[] = [];
+    while (r.next < rec.events.length && rec.events[r.next].t <= t) due.push(rec.events[r.next++]);
+    if (!due.length) break;
+    const lastView = [...due].reverse().find((e) => e.kind === "view") as any;
+    if (lastView) {
+      r.drawing = true;
+      stack = lastView.stack.map((v: View) => ({ key: v.key, expanded: [...v.expanded] }));
+      selected = null;
+      await draw();
+      r.drawing = false;
+      if (replay !== r) return;
+    }
+    const after = lastView ? due.slice(due.indexOf(lastView) + 1) : due;
+    for (const e of after as any[]) {
+      if (e.kind === "point") { current.svg?.querySelectorAll(".is-point").forEach((x) => x.classList.remove("is-point")); if (e.rid) current.els.get(e.rid)?.classList.add("is-point"); }
+      if (e.kind === "select") { selected = e.key; drawPanel(); }
+    }
   }
-  const after = lastView ? due.slice(due.indexOf(lastView) + 1) : due;
-  for (const e of after as any[]) {
-    if (e.kind === "point") { current.svg?.querySelectorAll(".is-point").forEach((x) => x.classList.remove("is-point")); if (e.rid) current.els.get(e.rid)?.classList.add("is-point"); }
-    if (e.kind === "select") { selected = e.key; drawPanel(); }
-  }
+  if (r.ended) stopReplay();
 }
 function stopReplay() {
   if (!replay) return;
@@ -1052,7 +1196,10 @@ function stopReplay() {
 (document.getElementById("rec-preview") as HTMLElement).addEventListener("click", previewRecording);
 (document.getElementById("rec-discard") as HTMLElement).addEventListener("click", () => { lastBlob = null; saveDlg.close(); });
 
-(document.getElementById("tours-btn") as HTMLElement).addEventListener("click", () => { drawTourList(); toursDlg.showModal(); });
+const toursBtn = document.getElementById("tours-btn") as HTMLElement;
+toursBtn.addEventListener("click", () => { drawTourList(); toursDlg.showModal(); toursBtn.setAttribute("aria-expanded", "true"); });
+// Every way the dialog closes (×, Escape, the backdrop, starting a tour) ends in its close event.
+toursDlg.addEventListener("close", () => toursBtn.setAttribute("aria-expanded", "false"));
 (document.getElementById("tours-close") as HTMLElement).addEventListener("click", () => toursDlg.close());
 toursDlg.addEventListener("click", (e) => { if (e.target === toursDlg) toursDlg.close(); });
 
@@ -1072,14 +1219,24 @@ function find(qs: string): Hit[] {
 }
 function drawHits() {
   results.hidden = !hits.length;
+  // A query that finds nothing says so, or it looks the same as one still being worked on.
+  noHits.hidden = !!hits.length || !search.value.trim() || document.activeElement !== search;
+  search.setAttribute("aria-expanded", String(!!hits.length));
   results.replaceChildren(...hits.map((h, i) => {
     const li = el("li", i === hitIndex ? "on" : null, el("span", null, h.label), el("span", "muted small", h.sub));
+    // From the list's own (scoped) id, so the box can name the highlighted one in aria-activedescendant.
+    li.setAttribute("id", `${results.id}-${i}`);
+    li.setAttribute("role", "option");
+    li.setAttribute("aria-selected", String(i === hitIndex));
+    li.dataset.testid = "fraktul-map-search-result";
     li.addEventListener("mousedown", (e) => { e.preventDefault(); pick(h); });
     return li;
   }));
+  if (hits[hitIndex]) search.setAttribute("aria-activedescendant", `${results.id}-${hitIndex}`);
+  else search.removeAttribute("aria-activedescendant");
 }
 function pick(h: Hit) {
-  hits = []; drawHits(); search.value = ""; search.blur();
+  search.value = ""; hits = []; drawHits(); search.blur();
   if (kindOf(h.key) === "node") goTo(h.key.slice(5)); else openKey(h.key);
 }
 search.addEventListener("input", () => { hits = find(search.value); hitIndex = 0; drawHits(); });
@@ -1087,7 +1244,7 @@ search.addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown") { hitIndex = Math.min(hits.length - 1, hitIndex + 1); drawHits(); e.preventDefault(); }
   if (e.key === "ArrowUp") { hitIndex = Math.max(0, hitIndex - 1); drawHits(); e.preventDefault(); }
   if (e.key === "Enter" && hits[hitIndex]) pick(hits[hitIndex]);
-  if (e.key === "Escape") { hits = []; drawHits(); search.blur(); }
+  if (e.key === "Escape") { search.blur(); hits = []; drawHits(); }
 });
 search.addEventListener("blur", () => setTimeout(() => { hits = []; drawHits(); }, 120));
 
@@ -1223,7 +1380,9 @@ async function set3d(on: boolean) {
       locked: (on: boolean) => { lockBtn.setAttribute("aria-pressed", String(on)); lockBtn.textContent = on ? "Unlock mouse (Esc)" : "Lock mouse"; },
     });
   } catch {
-    space.append(el("p", "space-error", "The 3D view could not load three.js (vendor/three.module.min.js beside this page). Rebuild the map and try again."));
+    const err = el("p", "space-error", "The 3D view could not load three.js (vendor/three.module.min.js beside this page). Rebuild the map and try again.");
+    err.dataset.testid = "fraktul-map-space-error";
+    space.append(err);
     return;
   }
   slowBtn.setAttribute("aria-pressed", String(F3D.slow));
@@ -1251,7 +1410,8 @@ function setPanel(open: boolean) {
   if (!in3d) requestAnimationFrame(() => fit());
 }
 panelBtn.addEventListener("click", () => setPanel(panel.hidden));
-setPanel(pref("fraktul-panel", "1") === "1");
+// Embedded, the map gets the room: the panel opens with its button, or from the start with &panel=1.
+setPanel(EMBED ? new URLSearchParams(location.search).get("panel") === "1" : pref("fraktul-panel", "1") === "1");
 
 // ───────────── tour card: drag it by its title bar, fold it to the bar ─────────────
 const narrowScreen = matchMedia("(max-width: 860px)");
@@ -1271,27 +1431,38 @@ function placeCard(x: number, y: number) {
   return { x, y };
 }
 {
-  let d: { x: number; y: number; ox: number; oy: number } | null = null;
+  let d: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
   tourCard.addEventListener("pointerdown", (e) => {
     const head = (e.target as Element).closest(".tour-head");
     if (narrowScreen.matches) return;
     if (!head || (e.target as Element).closest("button, a, input, select")) return;
     e.preventDefault();
-    d = { x: e.clientX, y: e.clientY, ox: tourCard.offsetLeft, oy: tourCard.offsetTop };
+    d = { x: e.clientX, y: e.clientY, ox: tourCard.offsetLeft, oy: tourCard.offsetTop, moved: false };
     tourCard.setPointerCapture(e.pointerId);
-    tourCard.classList.add("is-dragging");
   });
-  tourCard.addEventListener("pointermove", (e) => { if (d) placeCard(d.ox + e.clientX - d.x, d.oy + e.clientY - d.y); });
+  tourCard.addEventListener("pointermove", (e) => {
+    if (!d) return;
+    // A press that stays put is a click (or half of a double-click), not a drag: it must not pin the card.
+    if (!d.moved && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) <= 3) return;
+    if (!d.moved) { d.moved = true; tourCard.classList.add("is-dragging"); }
+    placeCard(d.ox + e.clientX - d.x, d.oy + e.clientY - d.y);
+  });
   const end = () => {
     if (!d) return;
+    const moved = d.moved;
     d = null;
+    if (!moved) return;
     tourCard.classList.remove("is-dragging");
     tourCard.classList.add("is-moved");
     savePref("fraktul-tour-pos", JSON.stringify([tourCard.offsetLeft, tourCard.offsetTop]));
   };
   tourCard.addEventListener("pointerup", end);
   tourCard.addEventListener("pointercancel", end);
-  tourCard.addEventListener("dblclick", (e) => { if ((e.target as Element).closest(".tour-head") && !(e.target as Element).closest("button")) toggleCardMin(); });
+  // The press captured the pointer, so the double-click is aimed at the card itself: look at what is under it.
+  tourCard.addEventListener("dblclick", (e) => {
+    const at = document.elementFromPoint(e.clientX, e.clientY);
+    if (at && tourCard.contains(at) && at.closest(".tour-head") && !at.closest("button")) toggleCardMin();
+  });
   try {
     const p = JSON.parse(pref("fraktul-tour-pos", "null"));
     if (Array.isArray(p)) { tourCard.style.left = `${p[0]}px`; tourCard.style.top = `${p[1]}px`; tourCard.classList.add("is-moved"); }
@@ -1307,13 +1478,17 @@ function toggleCardMin() {
 // ───────────── keys, hash, theme, start ─────────────
 document.addEventListener("keydown", (e) => {
   const t = e.target as HTMLElement;
-  if (t.matches("input, textarea") || toursDlg.open) return;
+  // A modal dialog (the tours, saving a recording) has the keys; the map behind it is out of reach.
+  if (t.matches("input, textarea") || document.querySelector("dialog:modal")) return;
   if (e.key === "/") { e.preventDefault(); search.focus(); }
   // Up a level: Backspace or U. With the mouse locked in 3D, Esc belongs to the browser (it gives the mouse back),
   // so these are the keys that climb out of a level there.
   if (e.key === "Backspace" || ((e.key === "u" || e.key === "U") && !e.metaKey && !e.ctrlKey && !e.altKey)) { e.preventDefault(); back(); }
   if (e.key === "Escape") { if (!peek.hidden) hidePeek(); else if (selected) { selected = null; drawPanel(); markSelected(); } else back(); }
   if (e.key === "0" && !in3d) fit();
+  // With Ctrl or Cmd, + and - are the browser's own page zoom.
+  if ((e.key === "+" || e.key === "=") && !in3d && !e.metaKey && !e.ctrlKey && !e.altKey) zoomAt(1.25);
+  if (e.key === "-" && !in3d && !e.metaKey && !e.ctrlKey && !e.altKey) zoomAt(0.8);
   if (e.key === "3") set3d(!in3d);
   if (e.key === "\\") setPanel(panel.hidden);
   if (e.key === " " && (tour || replay) && audio.src) { e.preventDefault(); if (audio.paused) audio.play(); else audio.pause(); }
@@ -1323,7 +1498,8 @@ document.addEventListener("keydown", (e) => {
 // The logo goes to the project's home page when the model names one (fraktul.dev's map: the fraktul.dev home page),
 // else to the top of the map.
 const homeLink = document.getElementById("home") as HTMLAnchorElement;
-if (SITE.meta.home) homeLink.href = SITE.meta.home;
+if (EMBED) { homeLink.target = "_blank"; homeLink.rel = "noopener"; homeLink.title = "Open this fraktul in a new tab"; }
+else if (SITE.meta.home) homeLink.href = webHref(SITE.meta.home);
 else homeLink.addEventListener("click", (e) => { e.preventDefault(); endTour(); goTo(SITE.meta.root); });
 function fromHash() {
   const [path, query = ""] = location.hash.slice(1).split("?");
@@ -1392,7 +1568,7 @@ stylePick.addEventListener("change", () => {
 
 function start() {
   const brand = document.getElementById("brand-text") as HTMLElement;
-  brand.textContent = SITE.meta.brand;
+  brand.textContent = EMBED ? `${SITE.meta.brand} ↗` : SITE.meta.brand;
   document.title = SITE.meta.title;
   // A page that carries Mermaid itself (a claude.ai Artifact, where nothing can be served beside it) draws at once.
   if (typeof mermaid !== "undefined") { fromHash(); return; }

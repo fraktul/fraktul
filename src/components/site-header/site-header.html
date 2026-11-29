@@ -35,8 +35,10 @@ fraktul.dev navigation: the bar (liquid chrome in y2k), the foil star, page link
   /* A phone: the links sit closer so the theme switch stays on screen. */
   @media (max-width: 640px) { .links a.hide-sm { display: none; } .nav { gap: 8px; } .logo { gap: 8px; font-size: 16px; } .links { gap: 0; } .links a, .menu summary { padding: 8px 7px; } .switch, .gh { width: 32px; } .gh { margin-right: -4px; } }
   /* The narrowest phones: GitHub is in the footer too. */
-  /* On a phone the menu spans the screen under the bar, instead of hanging off the link. */
-  @media (max-width: 640px) { .drop { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 58px); width: auto; } }
+  /* On a phone the menu spans the screen under the bar, instead of hanging off the link. It is placed against the bar
+     itself (the sticky .nav, once .menu stops being the containing block), so it clears the bar's real height, border
+     included, however tall the bar turns out. */
+  @media (max-width: 640px) { .menu { position: static; } .drop { left: 12px; right: 12px; top: calc(100% + 1px + 6px); width: auto; } }
   @media (max-width: 350px) { .gh, .menu summary svg { display: none; } .logo { letter-spacing: 0; } .links a, .menu summary { padding: 8px 4px; } .nav { padding-left: 12px; padding-right: 12px; } }
   @media (max-width: 400px) { .nav { gap: 4px; } .logo { font-size: 15px; letter-spacing: 0.04em; } .links a, .menu summary { padding: 8px 5px; font-size: 13.5px; } }
 </style>
@@ -45,8 +47,8 @@ fraktul.dev navigation: the bar (liquid chrome in y2k), the foil star, page link
   <nav class="links" aria-label="Main">
     <a href="/features" data-testid="site-header-features">Features</a>
     <details class="menu" data-testid="site-header-demos">
-      <summary>Demos<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg></summary>
-      <ul class="drop">
+      <summary data-testid="site-header-demos-button">Demos<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg></summary>
+      <ul class="drop" data-testid="site-header-demos-list">
         <li><a href="/fraktuls/shop/" data-testid="site-header-demo-shop"><strong>Shop</strong><span>An online shop of twenty services, with its traces</span></a></li>
         <li><a href="/fraktuls/fraktul/" data-testid="site-header-demo-fraktul"><strong>fraktul</strong><span>The tool itself, down to its source</span></a></li>
         <li class="all"><a href="/fraktuls" data-testid="site-header-demo-all">About the demos</a></li>

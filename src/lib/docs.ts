@@ -3,12 +3,14 @@
 //
 // On top of plain Markdown:
 //   - h2 and h3 get ids and a # anchor, and the page lists them as "On this page";
-//   - code blocks get a bar with their language and a copy button (wired by the docs-enhance component);
+//   - code blocks get a bar with their language and a copy button (wired by the docs-enhance component), and are
+//     coloured at build time by Shiki; a Mermaid diagram inside YAML (`diagram: |`) is coloured as Mermaid;
 //   - a blockquote starting with [!NOTE], [!TIP] or [!WARNING] is a callout.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { html, raw, type SafeHtml } from "@bascik/bascik/html";
 import { Marked, type Tokens } from "marked";
+import { createCssVariablesTheme, createHighlighter } from "shiki";
 import { FRAKTUL } from "./model.ts";
 
 export type Heading = { depth: number; id: string; text: string };
@@ -40,17 +42,83 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const plainText = (h: string) => h.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 const slugify = (s: string) => s.toLowerCase().replace(/[`'"]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section";
 
-/** Light colouring for the examples: comments, and keys in YAML. Works on escaped text, one line at a time. */
-function tint(code: string, lang: string): string {
+// Colours come from CSS variables (--hl-*, in site.css), so the code blocks follow the site's palette.
+const THEME = createCssVariablesTheme({ name: "fraktul", variablePrefix: "--hl-", variableDefaults: {}, fontStyle: true });
+const SHIKI_LANG: Record<string, string> = { yaml: "yaml", bash: "bash", sh: "bash", shell: "bash", ts: "typescript", typescript: "typescript", js: "javascript", javascript: "javascript", json: "json", mermaid: "mermaid", py: "python", python: "python", html: "html", css: "css" };
+const shiki = await createHighlighter({ themes: [THEME], langs: [...new Set(Object.values(SHIKI_LANG))] });
+
+/** Shiki's tokens as spans with inline colours; plain text where a token has the default colour. */
+function tokens(code: string, lang: string): string {
+  return shiki.codeToTokensBase(code, { lang: lang as any, theme: "fraktul" }).map((line) => line.map((t) => {
+    const style = [t.color && t.color !== "var(--hl-foreground)" ? `color:${t.color}` : "", t.fontStyle === 1 ? "font-style:italic" : ""].filter(Boolean).join(";");
+    return style ? `<span style="${style}">${esc(t.content)}</span>` : esc(t.content);
+  }).join("")).join("\n");
+}
+
+// Shiki's Mermaid grammar reads `a --> b --> c` as a labelled edge, so flowcharts (all the docs draw) get their own
+// small colouring: comments, strings, edge labels, arrows, keywords and the brackets of shapes.
+const FLOW: [RegExp, string | null][] = [
+  [/^%%.*/, "comment"],
+  [/^"[^"]*"/, "string"],
+  [/^\|[^|]*\|/, "string"],
+  [/^(?:--|==|-\.)\s+[^-=.|>"][^|>]*?\s+(?=-->|==>|\.->|---)/, "label"],
+  [/^(?:<|o|x)?(?:-{2,}|={2,}|-\.+-?|\.-+)(?:>|o\b|x\b)?/, "arrow"],
+  [/^:::[\w-]+/, "keyword"],
+  [/^(?:flowchart|graph|subgraph|end|direction|classDef|class|click|style|linkStyle)\b/, "keyword"],
+  [/^(?:LR|RL|TD|TB|BT)\b/, "constant"],
+  [/^[[\](){}>\/\\]+/, "punctuation"],
+  [/^[\w.-]+/, null],
+  [/^\s+/, null],
+  [/^./, null],
+];
+const FLOW_VAR: Record<string, string> = { comment: "comment", string: "string", label: "string", arrow: "function", keyword: "keyword", constant: "constant", punctuation: "punctuation" };
+function flowchart(code: string): string {
   return code.split("\n").map((line) => {
-    let l = esc(line);
-    const hash = lang === "yaml" || lang === "bash" || lang === "sh" || lang === "text";
-    const cm = hash ? l.match(/(^|\s)(#(?:\s.*)?)$/) : lang === "ts" || lang === "js" ? l.match(/(^|\s)(\/\/.*)$/) : null;
-    let comment = "";
-    if (cm && cm.index !== undefined) { comment = `<span class="c">${cm[2]}</span>`; l = l.slice(0, cm.index + cm[1].length); }
-    if (lang === "yaml") l = l.replace(/^(\s*(?:-\s+)?)([A-Za-z_"*][\w"*-]*)(:)(?=\s|$)/, '$1<span class="k">$2</span>$3');
-    return l + comment;
+    let out = "", rest = line;
+    while (rest) {
+      for (const [re, kind] of FLOW) {
+        const m = rest.match(re);
+        if (!m) continue;
+        const text = kind === "label" ? m[0].replace(/^\S+/, "") : m[0];
+        if (kind === "label") out += `<span style="color:var(--hl-token-function)">${esc(m[0].match(/^\S+/)![0])}</span>`;
+        out += kind ? `<span style="color:var(--hl-token-${FLOW_VAR[kind]})${kind === "comment" ? ";font-style:italic" : ""}">${esc(text)}</span>` : esc(text);
+        rest = rest.slice(m[0].length);
+        break;
+      }
+    }
+    return out;
   }).join("\n");
+}
+const mermaid = (code: string) => (/^\s*(?:flowchart|graph)\b/.test(code.split("\n").find((x) => x.trim()) ?? "") ? flowchart(code) : tokens(code, "mermaid"));
+
+// A YAML block scalar whose first line starts a Mermaid diagram (`diagram: |` then `flowchart LR`).
+const BLOCK = /^(\s*)(?:-\s+)?[\w"'-]+:\s*[|>][-+]?\s*(?:#.*)?$/;
+const MERMAID = /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(-v2)?|erDiagram|journey|gantt|pie|mindmap|timeline|gitGraph|C4\w+|block-beta|architecture-beta)\b/;
+
+/** Colours one example. YAML is cut into runs of YAML and of Mermaid, so the diagrams in a model are coloured too. */
+function colour(code: string, lang: string): string {
+  const l = SHIKI_LANG[lang];
+  if (!l) return esc(code);
+  if (l === "mermaid") return mermaid(code);
+  if (l !== "yaml") return tokens(code, l);
+  const lines = code.split("\n");
+  const out: string[] = [];
+  let from = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(BLOCK);
+    if (!m) continue;
+    const base = m[1].length;
+    let j = i + 1;
+    while (j < lines.length && (!lines[j].trim() || lines[j].search(/\S/) > base)) j++;
+    while (j > i + 1 && !lines[j - 1].trim()) j--;
+    const first = lines.slice(i + 1, j).find((x) => x.trim());
+    if (!first || !MERMAID.test(first.trim())) continue;
+    out.push(tokens(lines.slice(from, i + 1).join("\n"), "yaml"), mermaid(lines.slice(i + 1, j).join("\n")));
+    from = j;
+    i = j - 1;
+  }
+  if (from < lines.length) out.push(tokens(lines.slice(from).join("\n"), "yaml"));
+  return out.join("\n");
 }
 
 const LANG: Record<string, string> = { yaml: "YAML", bash: "Shell", sh: "Shell", ts: "TypeScript", js: "JavaScript", json: "JSON", text: "Text", mermaid: "Mermaid" };
@@ -68,11 +136,11 @@ function render(body: string): { html: string; headings: Heading[] } {
         for (let n = 2; used.has(id); n++) id = `${slugify(plainText(inner))}-${n}`;
         used.add(id);
         if (depth >= 2) headings.push({ depth, id, text: plainText(inner) });
-        return `<h${depth} id="${id}"><a class="anchor" href="#${id}" aria-label="Link to this section">#</a>${inner}</h${depth}>\n`;
+        return `<h${depth} id="${id}"><a class="anchor" href="#${id}" aria-label="Link to this section" data-testid="docs-anchor">#</a>${inner}</h${depth}>\n`;
       },
       code({ text, lang }: Tokens.Code) {
         const l = (lang ?? "").trim().split(/\s/)[0];
-        return `<div class="code-block"><div class="code-bar"><span>${esc(LANG[l] ?? l ?? "")}</span><button class="copy" type="button" aria-label="Copy code">Copy</button></div><pre><code${l ? ` class="language-${esc(l)}"` : ""}>${tint(text, l)}</code></pre></div>\n`;
+        return `<div class="code-block"><div class="code-bar"><span>${esc(LANG[l] ?? l ?? "")}</span><button class="copy" type="button" aria-label="Copy code" data-testid="code-copy">Copy</button></div><pre><code${l ? ` class="language-${esc(l)}"` : ""}>${colour(text, l)}</code></pre></div>\n`;
       },
       blockquote(this: any, { tokens }: Tokens.Blockquote) {
         const inner: string = this.parser.parse(tokens);
@@ -101,8 +169,8 @@ const arrow = (dir: "l" | "r") => raw(`<svg viewBox="0 0 16 16" aria-hidden="tru
 /** The sidebar: pages grouped by section. Inside a <details> so it folds into one row on a phone. */
 function sidebar(docs: Doc[], slug: string): SafeHtml {
   const current = docs.find((d) => d.slug === slug);
-  return html`<nav class="docs-nav" aria-label="Documentation">
-    <details class="docs-nav-fold" open>
+  return html`<nav class="docs-nav" aria-label="Documentation" data-testid="docs-nav">
+    <details class="docs-nav-fold" open data-testid="docs-nav-fold">
       <summary><span>Documentation</span><small>${current?.title ?? ""}</small></summary>
       <ol class="docs-overview"><li><a href="/docs">Overview</a></li></ol>
       ${SECTIONS.filter((s) => docs.some((d) => d.section === s)).map((s) => html`<p class="docs-nav-head">${s}</p>
@@ -131,11 +199,11 @@ export function docPage(slug: string): SafeHtml {
       </header>
       ${raw(body)}
       <nav class="docs-pager" aria-label="Previous and next">
-        ${prev ? html`<a class="pg prev" href="/docs/${prev.slug}">${arrow("l")}<span><small>Previous</small>${prev.title}</span></a>` : html`<span></span>`}
-        ${next ? html`<a class="pg next" href="/docs/${next.slug}"><span><small>Next</small>${next.title}</span>${arrow("r")}</a>` : html`<span></span>`}
+        ${prev ? html`<a class="pg prev" href="/docs/${prev.slug}" data-testid="docs-pager-prev">${arrow("l")}<span><small>Previous</small>${prev.title}</span></a>` : html`<span></span>`}
+        ${next ? html`<a class="pg next" href="/docs/${next.slug}" data-testid="docs-pager-next"><span><small>Next</small>${next.title}</span>${arrow("r")}</a>` : html`<span></span>`}
       </nav>
     </article>
-    ${hasToc ? html`<aside class="docs-toc" aria-label="On this page">
+    ${hasToc ? html`<aside class="docs-toc" aria-label="On this page" data-testid="docs-toc">
       <p class="docs-nav-head">On this page</p>
       <ol>${toc.map((h) => html`<li><a href="#${h.id}" data-level="${h.depth}">${h.text}</a></li>`)}</ol>
     </aside>` : ""}
@@ -151,6 +219,6 @@ export function docsIndex(): SafeHtml {
       <h2 class="y2k-head" id="sec-${s.toLowerCase()}">${s}</h2>
       <p>${BLURB[s] ?? ""}</p>
     </div>
-    <ol class="docs-cards">${docs.filter((d) => d.section === s).map((d) => html`<li><a class="docs-card" href="/docs/${d.slug}"><span class="docs-num">${String(++n).padStart(2, "0")}</span><strong>${d.title}</strong><span class="docs-sum">${d.summary}</span></a></li>`)}</ol>
+    <ol class="docs-cards">${docs.filter((d) => d.section === s).map((d) => html`<li><a class="docs-card" href="/docs/${d.slug}" data-testid="docs-card-${d.slug}"><span class="docs-num">${String(++n).padStart(2, "0")}</span><strong>${d.title}</strong><span class="docs-sum">${d.summary}</span></a></li>`)}</ol>
   </section>`)}`;
 }

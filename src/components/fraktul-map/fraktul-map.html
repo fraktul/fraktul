@@ -10,8 +10,9 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
     </a>
     <div class="search">
       <label class="sr" for="search">Find a block, file or function</label>
-      <input id="search" type="search" placeholder="Find a block, file or function  ( / )" autocomplete="off" data-testid="fraktul-map-search" />
-      <ol class="results" id="results" hidden></ol>
+      <input id="search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results" placeholder="Find a block, file or function  ( / )" autocomplete="off" data-testid="fraktul-map-search" />
+      <ol class="results" id="results" role="listbox" aria-label="Results" hidden data-testid="fraktul-map-search-results"></ol>
+      <p class="no-hits" id="no-hits" role="status" hidden data-testid="fraktul-map-search-empty">No matches</p>
     </div>
     <label class="sr" for="style-pick">Style</label>
     <select class="style-pick" id="style-pick" data-testid="fraktul-map-style">
@@ -24,29 +25,29 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
 
   <nav class="crumbs" aria-label="Where you are" data-testid="fraktul-map-nav">
     <button class="btn up" id="back" type="button" title="Up one level (U, Backspace or Esc)" data-testid="fraktul-map-back">↑ Up</button>
-    <ol id="crumbs"></ol>
+    <ol id="crumbs" data-testid="fraktul-map-crumbs"></ol>
     <button class="btn mode-3d" id="view-3d" type="button" aria-pressed="false" title="Fly through this level in 3D (3)" data-testid="fraktul-map-3d">3D</button>
     <div class="view-tools">
-      <button class="btn icon" id="zoom-out" type="button" title="Zoom out" data-testid="fraktul-map-zoom-out">−</button>
+      <button class="btn icon" id="zoom-out" type="button" title="Zoom out (-)" data-testid="fraktul-map-zoom-out">−</button>
       <button class="btn icon" id="zoom-fit" type="button" title="Fit to screen (0)" data-testid="fraktul-map-zoom-fit">Fit</button>
-      <button class="btn icon" id="zoom-in" type="button" title="Zoom in" data-testid="fraktul-map-zoom-in">+</button>
+      <button class="btn icon" id="zoom-in" type="button" title="Zoom in (+)" data-testid="fraktul-map-zoom-in">+</button>
       <button class="btn icon panel-btn" id="panel-btn" type="button" aria-pressed="true" aria-controls="panel" title="Hide the details panel (\)" data-testid="fraktul-map-panel-toggle"><span class="panel-glyph" aria-hidden="true"></span><span class="sr-only">Details panel</span></button>
     </div>
   </nav>
 
   <main class="stage" id="main" data-testid="fraktul-map-main">
     <section class="canvas" id="canvas" aria-label="Diagram" tabindex="0" data-testid="fraktul-map-canvas">
-      <div class="board" id="board"><p class="loading">Drawing the fraktul…</p></div>
+      <div class="board" id="board" data-testid="fraktul-map-board"><p class="loading">Drawing the fraktul…</p></div>
       <div class="space" id="space" hidden data-testid="fraktul-map-space">
         <div class="space-tools">
         <button class="btn small bird-btn" id="bird-btn" type="button" aria-pressed="false" title="See the level from above instead of from the ground (B)" data-testid="fraktul-map-bird">Bird's eye</button>
         <button class="btn small slow-btn" id="slow-btn" type="button" aria-pressed="false" title="Move slowly for fine positioning (Z; hold Shift for a moment)" data-testid="fraktul-map-slow">Slow</button>
         <button class="btn small lock-btn" id="lock-btn" type="button" aria-pressed="false" title="Lock the mouse: move it to look, no dragging (L; Esc unlocks)" data-testid="fraktul-map-mouse-lock">Lock mouse</button>
         </div>
-        <p class="space-hint touch-hint">Drag to look · pinch to move · tap a block to fly in</p>
-        <p class="space-hint" id="space-hint"><kbd>L</kbd> lock the mouse · Drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move · <kbd>Q</kbd><kbd>E</kbd> down, up · <kbd>Shift</kbd> or <kbd>Z</kbd> slow · <kbd>B</kbd> bird's eye · click to open · <kbd>U</kbd> up a level · <kbd>0</kbd> replay</p>
+        <p class="space-hint touch-hint" data-testid="fraktul-map-space-touch-hint">Drag to look · pinch to move · tap a block to fly in</p>
+        <p class="space-hint" id="space-hint" data-testid="fraktul-map-space-hint"><kbd>L</kbd> lock the mouse · Drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move · <kbd>Q</kbd><kbd>E</kbd> down, up · <kbd>Shift</kbd> or <kbd>Z</kbd> slow · <kbd>B</kbd> bird's eye · click to open · <kbd>U</kbd> up a level · <kbd>0</kbd> replay</p>
       </div>
-      <div class="legend" id="legend" aria-label="Legend">
+      <div class="legend" id="legend" aria-label="Legend" data-testid="fraktul-map-legend">
         <span><i class="sw sw-model"></i>a model does it</span>
         <span><i class="sw sw-code"></i>code</span>
         <span><i class="sw sw-human"></i>a person</span>
@@ -55,7 +56,12 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
         <span><i class="sw sw-drill"></i>click to open · hover to peek</span>
       </div>
       <aside class="tour-card" id="tour-card" hidden data-testid="fraktul-map-tour-card"></aside>
-      <div class="peek" id="peek" hidden role="tooltip"></div>
+      <div class="peek" id="peek" hidden role="tooltip" data-testid="fraktul-map-peek"></div>
+      <div class="rec-bar" id="rec-bar" hidden data-testid="fraktul-map-rec-bar">
+        <span class="rec-dot" aria-hidden="true"></span><strong>Recording</strong> <span class="mono" id="rec-time" data-testid="fraktul-map-rec-time">0:00</span>
+        <span class="muted small rec-hint">Talk and click through the fraktul.</span>
+        <button class="btn small" id="rec-stop" type="button" data-testid="fraktul-map-rec-stop">Stop</button>
+      </div>
     </section>
     <aside class="panel" id="panel" aria-label="Details" data-testid="fraktul-map-panel"></aside>
   </main>
@@ -65,29 +71,23 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
       <h2>Tours: follow the data</h2>
       <button class="btn icon" id="tours-close" type="button" title="Close" data-testid="fraktul-map-tours-close">×</button>
     </div>
-    <ol class="tour-list" id="tour-list"></ol>
+    <ol class="tour-list" id="tour-list" data-testid="fraktul-map-tour-list"></ol>
     <div class="tours-foot">
       <button class="btn rec" id="rec-start" type="button" data-testid="fraktul-map-record">● Record a walkthrough</button>
       <span class="muted small">Talk while you click through the fraktul; your voice and every step you take are saved together.</span>
     </div>
   </dialog>
 
-  <div class="rec-bar" id="rec-bar" hidden data-testid="fraktul-map-rec-bar">
-    <span class="rec-dot" aria-hidden="true"></span><strong>Recording</strong> <span class="mono" id="rec-time">0:00</span>
-    <span class="muted small">Talk and click through the fraktul.</span>
-    <button class="btn small" id="rec-stop" type="button" data-testid="fraktul-map-rec-stop">Stop</button>
-  </div>
-
   <dialog class="tours rec-save" id="rec-save" data-testid="fraktul-map-rec-save">
     <form method="dialog" class="rec-form">
-      <h2>Save the walkthrough (<span id="rec-len">0:00</span>)</h2>
+      <h2>Save the walkthrough (<span id="rec-len" data-testid="fraktul-map-rec-len">0:00</span>)</h2>
       <label for="rec-title">Title</label>
       <input id="rec-title" type="text" placeholder="How a question gets answered" data-testid="fraktul-map-rec-title" />
       <label for="rec-summary">One line about it</label>
       <input id="rec-summary" type="text" placeholder="What someone will learn from it" data-testid="fraktul-map-rec-summary" />
       <label for="rec-by">Your name</label>
       <input id="rec-by" type="text" data-testid="fraktul-map-rec-by" />
-      <p class="muted small" id="rec-done" hidden></p>
+      <p class="muted small" id="rec-done" hidden data-testid="fraktul-map-rec-done"></p>
       <div class="rec-actions">
         <button class="btn" id="rec-preview" type="button" data-testid="fraktul-map-rec-preview">Play it back</button>
         <button class="btn" id="rec-discard" type="button" data-testid="fraktul-map-rec-discard">Discard</button>

@@ -35,9 +35,9 @@ The fraktul is a stack of levels. You go down by clicking a box and up with Esc.
 | A file | its functions and the calls between them | generated |
 | A function | its callers, its callees and its source | generated |
 
-[Levels](/docs/levels) describes the usual ladder: system, service, feature, file, function. The top levels explain
-intent, which code can't. The bottom levels are read from the code on every build, so they
-are never out of date. A box in a diagram becomes a door to the next level when its id is another block's id.
+[Levels](/docs/levels) describes the usual ladder: system, service, feature, file, function. You draw as many levels
+as you want to document; they explain intent, which code can't. Linking a block to code is optional, and where you do,
+the file and function levels are read from the code on every build, so they are never out of date. A box in a diagram becomes a door to the next level when its id is another block's id.
 
 ## Anchors
 

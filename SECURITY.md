@@ -28,5 +28,7 @@ ship in the published package.
 ## What fraktul does with your code
 
 It runs on your machine and sends nothing anywhere. The check, the build and the voice are local; the built map is a
-static page that loads no code from a CDN. `fraktul traces` reads from the address or files you give it and keeps
+static folder that loads no code from a CDN: Mermaid, three.js and the fonts are served beside the page. The one
+exception is `fraktul artifact`'s single page, which has no folder beside it: its 3D view loads three.js from
+cdn.jsdelivr.net. `fraktul traces` reads from the address or files you give it and keeps
 only service names, call counts, error counts and latency.

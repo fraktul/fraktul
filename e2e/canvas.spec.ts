@@ -1,0 +1,640 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { box, centre, glideTo, openMap } from "./map.ts";
+
+// The canvas and the controls around it: zoom (buttons, keys, wheel and trackpad), drag to pan, the theme and style
+// switches, the legend, the details panel toggle, refitting when the window changes, and touch.
+
+/** The diagram on the canvas (the board's svg, not a card's preview). */
+const diagram = (page: Page) => page.locator('[data-testid="fraktul-map-canvas"] > div:first-child > svg');
+const canvasBox = async (page: Page) => (await page.getByTestId("fraktul-map-canvas").boundingBox())!;
+
+/** Where the diagram sits: its translate (in canvas pixels) and scale, as the map applied them. */
+async function zoomOf(page: Page): Promise<{ x: number; y: number; s: number }> {
+  const t = await diagram(page).evaluate((s) => (s as SVGSVGElement).style.transform);
+  const m = t.match(/translate\(([-\d.e]+)px(?:,\s*([-\d.e]+)px)?\)\s*scale\(([-\d.e]+)\)/);
+  expect(m, `transform "${t}"`).not.toBeNull();
+  return { x: Number(m![1]), y: Number(m![2] ?? 0), s: Number(m![3]) };
+}
+
+/** The diagram point (in its own units) under a page point: what zooming around that point must keep in place. */
+async function under(page: Page, p: { x: number; y: number }) {
+  const z = await zoomOf(page), c = await canvasBox(page);
+  return { u: (p.x - c.x - z.x) / z.s, v: (p.y - c.y - z.y) / z.s };
+}
+
+/** The whole diagram is inside the canvas, and centred across it. */
+async function expectFitted(page: Page) {
+  await expect.poll(async () => {
+    const d = (await diagram(page).boundingBox())!, c = await canvasBox(page);
+    const inside = d.x >= c.x - 1 && d.y >= c.y - 1 && d.x + d.width <= c.x + c.width + 1 && d.y + d.height <= c.y + c.height + 1;
+    const centred = Math.abs(d.x + d.width / 2 - (c.x + c.width / 2)) <= 2;
+    return inside && centred;
+  }, { message: "the diagram fits the canvas" }).toBe(true);
+}
+
+/** A point on the canvas with no box under it (the top-left corner, clear of the legend). */
+async function emptySpot(page: Page) {
+  const c = await canvasBox(page);
+  return { x: c.x + 40, y: c.y + 40 };
+}
+
+async function drag(page: Page, from: { x: number; y: number }, by: { x: number; y: number }, steps = 12) {
+  await page.mouse.move(from.x, from.y, { steps: 5 });
+  await page.mouse.down();
+  await page.mouse.move(from.x + by.x, from.y + by.y, { steps });
+  await page.mouse.up();
+}
+
+async function reloadMap(page: Page) {
+  await page.reload();
+  await expect(page.getByTestId("fraktul-map-canvas").locator("svg g.node").first()).toBeVisible();
+}
+
+/** The fill a box is drawn with, which follows the theme and style. */
+const boxFill = (page: Page, label: string) =>
+  box(page, label).evaluate((g) => getComputedStyle(g.querySelector(".label-container, rect, polygon, path")!).fill);
+const canvasBg = (page: Page) => page.getByTestId("fraktul-map-canvas").evaluate((c) => getComputedStyle(c).backgroundColor);
+
+test.describe("zoom", () => {
+  test("+ zooms in and − zooms out around the middle of the canvas; Fit puts the whole diagram back", async ({ page }) => {
+    await openMap(page);
+    await expectFitted(page);
+    const fitted = await zoomOf(page), c = await canvasBox(page);
+    const mid = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+    const before = await under(page, mid);
+    await page.getByTestId("fraktul-map-zoom-in").click();
+    const z1 = await zoomOf(page);
+    expect(z1.s).toBeCloseTo(fitted.s * 1.25, 4);
+    const after = await under(page, mid);
+    expect(after.u).toBeCloseTo(before.u, 1);
+    expect(after.v).toBeCloseTo(before.v, 1);
+    await page.getByTestId("fraktul-map-zoom-in").click();
+    expect((await zoomOf(page)).s).toBeCloseTo(fitted.s * 1.25 * 1.25, 4);
+    await page.getByTestId("fraktul-map-zoom-out").click();
+    expect((await zoomOf(page)).s).toBeCloseTo(fitted.s * 1.25, 4);
+    await page.getByTestId("fraktul-map-zoom-out").click();
+    await page.getByTestId("fraktul-map-zoom-out").click();
+    expect((await zoomOf(page)).s).toBeCloseTo(fitted.s * 0.8, 4);
+    await page.getByTestId("fraktul-map-zoom-fit").click();
+    expect(await zoomOf(page)).toEqual(fitted);
+    await expectFitted(page);
+  });
+
+  test("zoom stops at 4x in and 0.1x out", async ({ page }) => {
+    await openMap(page);
+    for (let i = 0; i < 12; i++) await page.getByTestId("fraktul-map-zoom-in").click();
+    expect((await zoomOf(page)).s).toBeCloseTo(4, 5);
+    for (let i = 0; i < 30; i++) await page.getByTestId("fraktul-map-zoom-out").click();
+    expect((await zoomOf(page)).s).toBeCloseTo(0.1, 5);
+  });
+
+  test("the 0 key fits the diagram, as the Fit button's title says", async ({ page }) => {
+    await openMap(page);
+    await expect(page.getByTestId("fraktul-map-zoom-fit")).toHaveAttribute("title", /\(0\)/);
+    const fitted = await zoomOf(page);
+    await page.getByTestId("fraktul-map-zoom-in").click();
+    await drag(page, await emptySpot(page), { x: 80, y: 50 });
+    expect(await zoomOf(page)).not.toEqual(fitted);
+    await page.keyboard.press("0");
+    expect(await zoomOf(page)).toEqual(fitted);
+  });
+
+  test("typing 0 in the search box types it and leaves the zoom alone", async ({ page }) => {
+    await openMap(page);
+    await page.getByTestId("fraktul-map-zoom-in").click();
+    const zoomed = await zoomOf(page);
+    const search = page.getByTestId("fraktul-map-search");
+    await search.click();
+    await page.keyboard.type("0");
+    await expect(search).toHaveValue("0");
+    expect(await zoomOf(page)).toEqual(zoomed);
+  });
+
+  test("the + and - keys zoom in and out", async ({ page }) => {
+    await openMap(page);
+    const s = (await zoomOf(page)).s;
+    await page.keyboard.press("+");
+    await expect.poll(async () => (await zoomOf(page)).s).toBeGreaterThan(s);
+    await page.keyboard.press("-");
+    await page.keyboard.press("-");
+    await expect.poll(async () => (await zoomOf(page)).s).toBeLessThan(s);
+  });
+});
+
+test.describe("wheel and trackpad", () => {
+  test("scrolling up zooms in and scrolling down zooms out, around the pointer", async ({ page }) => {
+    await openMap(page);
+    const c = await canvasBox(page);
+    const p = { x: c.x + 220, y: c.y + 160 };
+    await page.mouse.move(p.x, p.y, { steps: 5 });
+    const s0 = (await zoomOf(page)).s, before = await under(page, p);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(async () => (await zoomOf(page)).s).toBeCloseTo(s0 * Math.exp(0.22), 3);
+    const after = await under(page, p);
+    expect(after.u).toBeCloseTo(before.u, 1);
+    expect(after.v).toBeCloseTo(before.v, 1);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(async () => (await zoomOf(page)).s).toBeCloseTo(s0 * Math.exp(-0.22), 3);
+    const back = await under(page, p);
+    expect(back.u).toBeCloseTo(before.u, 1);
+    expect(back.v).toBeCloseTo(before.v, 1);
+    // The page itself never scrolls: the wheel belongs to the map.
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
+  });
+
+  test("a sideways or two-finger diagonal scroll pans the diagram without zooming", async ({ page }) => {
+    await openMap(page);
+    const c = await canvasBox(page);
+    await page.mouse.move(c.x + 220, c.y + 160, { steps: 5 });
+    const z0 = await zoomOf(page);
+    await page.mouse.wheel(60, 0);
+    await expect.poll(async () => (await zoomOf(page)).x).toBeCloseTo(z0.x - 60, 3);
+    expect((await zoomOf(page)).s).toBe(z0.s);
+    await page.mouse.wheel(30, 40);
+    await expect.poll(async () => (await zoomOf(page)).y).toBeCloseTo(z0.y - 40, 3);
+    const z = await zoomOf(page);
+    expect(z.x).toBeCloseTo(z0.x - 90, 3);
+    expect(z.s).toBe(z0.s);
+  });
+
+  test("Shift with the wheel pans up and down instead of zooming", async ({ page }) => {
+    await openMap(page);
+    const c = await canvasBox(page);
+    await page.mouse.move(c.x + 220, c.y + 160, { steps: 5 });
+    const z0 = await zoomOf(page);
+    await page.keyboard.down("Shift");
+    await page.mouse.wheel(0, 50);
+    await page.keyboard.up("Shift");
+    await expect.poll(async () => (await zoomOf(page)).y).toBeCloseTo(z0.y - 50, 3);
+    expect((await zoomOf(page)).s).toBe(z0.s);
+  });
+
+  for (const key of ["Control", "Meta"]) {
+    test(`a trackpad pinch (the wheel with ${key}) zooms, even when it is mostly sideways`, async ({ page }) => {
+      await openMap(page);
+      const c = await canvasBox(page);
+      const p = { x: c.x + 300, y: c.y + 200 };
+      await page.mouse.move(p.x, p.y, { steps: 5 });
+      const z0 = await zoomOf(page), before = await under(page, p);
+      await page.keyboard.down(key);
+      await page.mouse.wheel(40, -50);
+      await page.keyboard.up(key);
+      await expect.poll(async () => (await zoomOf(page)).s).toBeCloseTo(z0.s * Math.exp(0.11), 3);
+      const after = await under(page, p);
+      expect(after.u).toBeCloseTo(before.u, 1);
+      expect(after.v).toBeCloseTo(before.v, 1);
+    });
+  }
+
+  // The card is placed beside the box as it was; as the box grows it could end up on top of it.
+  test("zooming with the wheel while a card is open never leaves the card over its box", async ({ page }) => {
+    await openMap(page);
+    const peek = page.getByTestId("fraktul-map-peek");
+    const target = box(page, "Model file");
+    await glideTo(page, target);
+    await expect(peek).toBeVisible();
+    await page.mouse.wheel(0, -300);
+    await expect.poll(async () => {
+      if (!(await peek.isVisible())) return 0;
+      const b = (await target.boundingBox())!, p = (await peek.boundingBox())!;
+      return Math.max(0, Math.min(b.x + b.width, p.x + p.width) - Math.max(b.x, p.x)) * Math.max(0, Math.min(b.y + b.height, p.y + p.height) - Math.max(b.y, p.y));
+    }, { message: "card area over its box" }).toBe(0);
+  });
+});
+
+test.describe("drag to pan", () => {
+  test("dragging empty canvas moves the diagram with the pointer, with a grabbing cursor while it moves", async ({ page }) => {
+    await openMap(page);
+    const canvas = page.getByTestId("fraktul-map-canvas");
+    await expect(canvas).toHaveCSS("cursor", "grab");
+    const z0 = await zoomOf(page), from = await emptySpot(page);
+    await page.mouse.move(from.x, from.y, { steps: 5 });
+    await page.mouse.down();
+    await page.mouse.move(from.x + 120, from.y + 70, { steps: 15 });
+    await expect(canvas).toHaveCSS("cursor", "grabbing");
+    let z = await zoomOf(page);
+    expect(z.x).toBeCloseTo(z0.x + 120, 3);
+    expect(z.y).toBeCloseTo(z0.y + 70, 3);
+    expect(z.s).toBe(z0.s);
+    await page.mouse.up();
+    await expect(canvas).toHaveCSS("cursor", "grab");
+    // Once the button is up, moving the mouse no longer drags.
+    await page.mouse.move(from.x, from.y, { steps: 10 });
+    z = await zoomOf(page);
+    expect(z.x).toBeCloseTo(z0.x + 120, 3);
+    expect(z.y).toBeCloseTo(z0.y + 70, 3);
+  });
+
+  test("a drag released outside the canvas ends there", async ({ page }) => {
+    await openMap(page);
+    const z0 = await zoomOf(page), from = await emptySpot(page), c = await canvasBox(page);
+    await page.mouse.move(from.x, from.y, { steps: 5 });
+    await page.mouse.down();
+    // Up into the top bar, and let go there.
+    await page.mouse.move(from.x + 60, c.y - 30, { steps: 15 });
+    await page.mouse.up();
+    const z = await zoomOf(page);
+    expect(z.x).toBeCloseTo(z0.x + 60, 3);
+    await page.mouse.move(from.x + 200, from.y + 200, { steps: 10 });
+    expect(await zoomOf(page)).toEqual(z);
+  });
+
+  test("a drag that starts on a box pans the map and does not open the box", async ({ page }) => {
+    await openMap(page);
+    const url = page.url(), z0 = await zoomOf(page);
+    await drag(page, await centre(box(page, "Model file")), { x: 90, y: 0 });
+    expect((await zoomOf(page)).x).toBeCloseTo(z0.x + 90, 3);
+    await page.waitForTimeout(100);
+    expect(page.url()).toBe(url);
+    await expect(page.getByTestId("fraktul-map-back")).toBeDisabled();
+    // A plain click on the same box still opens it.
+    await box(page, "Model file").click();
+    await expect(page).toHaveURL(/#model-file$/);
+  });
+
+  test("a click that wobbles a few pixels is still a click", async ({ page }) => {
+    await openMap(page);
+    await drag(page, await centre(box(page, "Model file")), { x: 2, y: 2 }, 3);
+    await expect(page).toHaveURL(/#model-file$/);
+  });
+
+  test("dragging hides the hover card, and it does not come back when the drag ends on the box", async ({ page }) => {
+    await openMap(page);
+    const peek = page.getByTestId("fraktul-map-peek");
+    const target = box(page, "Model file");
+    await glideTo(page, target);
+    await expect(peek).toBeVisible();
+    const p = await centre(target);
+    await page.mouse.down();
+    await page.mouse.move(p.x + 40, p.y + 25, { steps: 10 });
+    await expect(peek).toBeHidden();
+    await page.mouse.up();
+    // The box moved with the pointer, so the pointer is still on it; the card's show delay (380 ms) must not
+    // bring it back.
+    await page.waitForTimeout(700);
+    await expect(peek).toBeHidden();
+  });
+
+  // The box moves along under the pointer, so a card still waiting to show would appear mid-drag.
+  test("a drag started on a box before its card appears never shows the card", async ({ page }) => {
+    await openMap(page);
+    const peek = page.getByTestId("fraktul-map-peek");
+    const target = box(page, "Model file");
+    await glideTo(page, target, 4);
+    const p = await centre(target);
+    await page.mouse.down();
+    await page.mouse.move(p.x + 40, p.y + 20, { steps: 10 });
+    await page.waitForTimeout(700);
+    await expect(peek).toBeHidden();
+    await page.mouse.up();
+  });
+
+  test("dragging on the legend does not pan the map", async ({ page }) => {
+    await openMap(page);
+    const z0 = await zoomOf(page);
+    await drag(page, await centre(page.getByTestId("fraktul-map-canvas").getByLabel("Legend")), { x: 100, y: -60 });
+    expect(await zoomOf(page)).toEqual(z0);
+  });
+});
+
+test.describe("theme", () => {
+  test("the theme button switches to dark and back, kept for the session and redrawing the diagram", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await openMap(page);
+    const html = page.locator("html"), btn = page.getByTestId("fraktul-map-theme");
+    await expect(html).not.toHaveAttribute("data-theme", /.*/);
+    await expect(btn).toHaveText("☀");
+    await expect(btn).toHaveAttribute("title", "Switch to dark");
+    const lightFill = await boxFill(page, "Model file"), lightBg = await canvasBg(page);
+
+    await btn.click();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await expect(btn).toHaveText("☾");
+    await expect(btn).toHaveAttribute("title", "Switch to light");
+    expect(await page.evaluate(() => sessionStorage.getItem("fraktul-theme"))).toBe("dark");
+    await expect.poll(() => canvasBg(page)).not.toBe(lightBg);
+    // Mermaid draws with colours read at render time, so the diagram is redrawn in the dark ones.
+    await expect.poll(() => boxFill(page, "Model file")).not.toBe(lightFill);
+    const darkFill = await boxFill(page, "Model file");
+
+    await reloadMap(page);
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await expect(btn).toHaveText("☾");
+    expect(await boxFill(page, "Model file")).toBe(darkFill);
+
+    // Back to what the system says: the choice goes back to the system, nothing is kept.
+    await btn.click();
+    await expect(html).not.toHaveAttribute("data-theme", /.*/);
+    await expect(btn).toHaveText("☀");
+    expect(await page.evaluate(() => sessionStorage.getItem("fraktul-theme"))).toBeNull();
+    await expect.poll(() => boxFill(page, "Model file")).toBe(lightFill);
+  });
+
+  test("the choice is for this tab's session only: a new tab follows the system", async ({ page, context }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await openMap(page);
+    await page.getByTestId("fraktul-map-theme").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const other = await context.newPage();
+    await other.emulateMedia({ colorScheme: "light" });
+    await openMap(other);
+    await expect(other.locator("html")).not.toHaveAttribute("data-theme", /.*/);
+    await expect(other.getByTestId("fraktul-map-theme")).toHaveText("☀");
+    await other.close();
+  });
+
+  test("on a dark system it starts dark and the button switches to light", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await openMap(page);
+    const html = page.locator("html"), btn = page.getByTestId("fraktul-map-theme");
+    await expect(btn).toHaveText("☾");
+    await expect(btn).toHaveAttribute("title", "Switch to light");
+    await btn.click();
+    await expect(html).toHaveAttribute("data-theme", "light");
+    await expect(btn).toHaveText("☀");
+    expect(await page.evaluate(() => sessionStorage.getItem("fraktul-theme"))).toBe("light");
+  });
+
+  test("with no choice made, the map follows the system as it changes; a choice made stays", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await openMap(page);
+    const btn = page.getByTestId("fraktul-map-theme");
+    const lightFill = await boxFill(page, "Model file");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(btn).toHaveText("☾");
+    await expect.poll(() => boxFill(page, "Model file")).not.toBe(lightFill);
+    // Choose light while the system is dark, then the system goes light and dark again: light stays.
+    await btn.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(btn).toHaveText("☀");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect.poll(() => boxFill(page, "Model file")).toBe(lightFill);
+  });
+});
+
+test.describe("style", () => {
+  const metalShapes = (page: Page) => diagram(page).evaluate((svg) =>
+    [...svg.querySelectorAll("g.node *")].filter((s) => /url\(["']?#fk-metal/.test((s as SVGElement).style.fill)).length);
+
+  test("the style picker switches between Flat and Y2K, redraws the diagram, and is remembered", async ({ page }) => {
+    await openMap(page);
+    const html = page.locator("html"), pick = page.getByTestId("fraktul-map-style");
+    await expect(pick).toHaveValue("flat");
+    await expect(html).toHaveAttribute("data-style", "flat");
+    expect(await metalShapes(page)).toBe(0);
+    await pick.selectOption({ label: "Y2K" });
+    await expect(html).toHaveAttribute("data-style", "y2k");
+    expect(await page.evaluate(() => localStorage.getItem("fraktul-style"))).toBe("y2k");
+    // y2k gives district and plain boxes a brushed-metal fill when the diagram is redrawn.
+    await expect.poll(() => metalShapes(page)).toBeGreaterThan(0);
+    await expect(box(page, "Model file")).toBeVisible();
+
+    await reloadMap(page);
+    await expect(html).toHaveAttribute("data-style", "y2k");
+    await expect(pick).toHaveValue("y2k");
+    await expect.poll(() => metalShapes(page)).toBeGreaterThan(0);
+
+    await pick.selectOption({ label: "Flat" });
+    await expect(html).toHaveAttribute("data-style", "flat");
+    expect(await page.evaluate(() => localStorage.getItem("fraktul-style"))).toBe("flat");
+    await expect.poll(() => metalShapes(page)).toBe(0);
+  });
+
+  test("a saved style from before y2k was named (chrome) opens as Y2K", async ({ page }) => {
+    await page.addInitScript(() => { try { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("fraktul-style", "chrome"); sessionStorage.setItem("seeded", "1"); } } catch { /* */ } });
+    await openMap(page);
+    await expect(page.locator("html")).toHaveAttribute("data-style", "y2k");
+    await expect(page.getByTestId("fraktul-map-style")).toHaveValue("y2k");
+  });
+
+  for (const scheme of ["light", "dark"] as const) {
+    for (const style of ["flat", "y2k"]) {
+      test(`${style} in ${scheme} draws every box, and the zoom keeps working`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.addInitScript((s) => localStorage.setItem("fraktul-style", s), style);
+        await openMap(page);
+        await expect(page.locator("html")).toHaveAttribute("data-style", style);
+        for (const label of ["Model file", "Check", "Build the map", "Voice tours", "The map page", "Publish"]) await expect(box(page, label)).toBeVisible();
+        await expectFitted(page);
+        const s = (await zoomOf(page)).s;
+        await page.getByTestId("fraktul-map-zoom-out").click();
+        expect((await zoomOf(page)).s).toBeCloseTo(s * 0.8, 4);
+      });
+    }
+  }
+});
+
+test.describe("legend", () => {
+  const legend = (page: Page) => page.getByTestId("fraktul-map-canvas").getByLabel("Legend");
+
+  test("the legend names every kind of box and sits in the canvas's bottom-left corner", async ({ page }) => {
+    await openMap(page);
+    const l = legend(page);
+    await expect(l).toBeVisible();
+    for (const t of ["a model does it", "code", "a person", "data", "planned", "click to open · hover to peek"]) await expect(l.getByText(t, { exact: true })).toBeVisible();
+    const b = (await l.boundingBox())!, c = await canvasBox(page);
+    expect(b.x - c.x).toBeCloseTo(12, 0);
+    expect(c.y + c.height - (b.y + b.height)).toBeCloseTo(12, 0);
+  });
+
+  for (const [name, hash] of [["the top level", ""], ["a file's functions", encodeURIComponent("file:fraktul:src/lib/build.ts")]]) {
+    test(`after a fit, the legend covers no box (${name})`, async ({ page }) => {
+      await openMap(page, hash);
+      await expectFitted(page);
+      const l = (await legend(page).boundingBox())!;
+      const boxes = page.getByTestId("fraktul-map-canvas").locator(":scope > div:first-child > svg g.node");
+      for (const b of await boxes.all()) {
+        const r = (await b.boundingBox())!;
+        const overlap = Math.max(0, Math.min(l.x + l.width, r.x + r.width) - Math.max(l.x, r.x)) * Math.max(0, Math.min(l.y + l.height, r.y + r.height) - Math.max(l.y, r.y));
+        expect(overlap, `legend over "${(await b.textContent())?.trim()}"`).toBe(0);
+      }
+    });
+  }
+
+  test("hovering or clicking the legend does nothing to the map", async ({ page }) => {
+    await openMap(page);
+    const url = page.url(), z0 = await zoomOf(page);
+    await glideTo(page, legend(page));
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.getByTestId("fraktul-map-peek")).toBeHidden();
+    expect(page.url()).toBe(url);
+    expect(await zoomOf(page)).toEqual(z0);
+  });
+});
+
+test.describe("details panel toggle", () => {
+  test("the panel button hides and shows the panel, and the diagram refits into the room", async ({ page }) => {
+    await openMap(page);
+    const btn = page.getByTestId("fraktul-map-panel-toggle"), panel = page.getByTestId("fraktul-map-panel");
+    await expect(btn).toHaveAccessibleName("Details panel");
+    await expect(btn).toHaveAttribute("aria-pressed", "true");
+    await expect(btn).toHaveAttribute("title", "Hide the details panel (\\)");
+    await expect(panel).toBeVisible();
+    const narrow = (await canvasBox(page)).width;
+    await expectFitted(page);
+
+    await btn.click();
+    await expect(panel).toBeHidden();
+    await expect(btn).toHaveAttribute("aria-pressed", "false");
+    await expect(btn).toHaveAttribute("title", "Show the details panel (\\)");
+    await expect.poll(async () => (await canvasBox(page)).width).toBeGreaterThan(narrow + 200);
+    await expectFitted(page);
+
+    await btn.click();
+    await expect(panel).toBeVisible();
+    await expect(btn).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await canvasBox(page)).width).toBe(narrow);
+    await expectFitted(page);
+  });
+
+  test("the \\ key toggles the panel, but not while typing in the search box", async ({ page }) => {
+    await openMap(page);
+    const btn = page.getByTestId("fraktul-map-panel-toggle"), panel = page.getByTestId("fraktul-map-panel");
+    await page.keyboard.press("\\");
+    await expect(panel).toBeHidden();
+    await expect(btn).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("\\");
+    await expect(panel).toBeVisible();
+    await page.getByTestId("fraktul-map-search").click();
+    await page.keyboard.press("\\");
+    await expect(panel).toBeVisible();
+    await expect(page.getByTestId("fraktul-map-search")).toHaveValue("\\");
+  });
+
+  test("a hidden panel stays hidden after a reload", async ({ page }) => {
+    await openMap(page);
+    await page.getByTestId("fraktul-map-panel-toggle").click();
+    await expect(page.getByTestId("fraktul-map-panel")).toBeHidden();
+    await reloadMap(page);
+    await expect(page.getByTestId("fraktul-map-panel")).toBeHidden();
+    await expect(page.getByTestId("fraktul-map-panel-toggle")).toHaveAttribute("aria-pressed", "false");
+    await expectFitted(page);
+  });
+
+  test("clicking a plain box while the panel is hidden brings the panel back to show it", async ({ page }) => {
+    await openMap(page);
+    await page.getByTestId("fraktul-map-panel-toggle").click();
+    const panel = page.getByTestId("fraktul-map-panel");
+    await expect(panel).toBeHidden();
+    await box(page, "You write model.yaml").click();
+    await expect(panel).toBeVisible();
+    await expect(page.getByTestId("fraktul-map-panel-toggle")).toHaveAttribute("aria-pressed", "true");
+    await expect(panel).toContainText("A plain box");
+  });
+
+  test("the panel's own hide button hides it, and the top bar's button brings it back", async ({ page }) => {
+    await openMap(page);
+    const panel = page.getByTestId("fraktul-map-panel"), toggle = page.getByTestId("fraktul-map-panel-toggle");
+    await panel.getByTitle("Hide the details panel (\\)").click();
+    await expect(panel).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expectFitted(page);
+    await toggle.click();
+    await expect(panel).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+test.describe("window size", () => {
+  test("resizing the window refits the diagram, even after zooming and panning", async ({ page }) => {
+    await openMap(page);
+    await page.getByTestId("fraktul-map-zoom-in").click();
+    await page.getByTestId("fraktul-map-zoom-in").click();
+    await drag(page, await emptySpot(page), { x: 150, y: 90 });
+    const zoomed = await zoomOf(page);
+    await page.setViewportSize({ width: 1100, height: 640 });
+    await expect.poll(async () => (await zoomOf(page)).s).not.toBe(zoomed.s);
+    await expectFitted(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expectFitted(page);
+  });
+
+  test("on a narrow window the legend, zoom buttons and panel button give way; the diagram still fits", async ({ page }) => {
+    await openMap(page);
+    await expect(page.getByTestId("fraktul-map-canvas").getByLabel("Legend")).toBeVisible();
+    await page.setViewportSize({ width: 600, height: 800 });
+    await expect(page.getByTestId("fraktul-map-canvas").getByLabel("Legend")).toBeHidden();
+    for (const id of ["zoom-in", "zoom-out", "zoom-fit", "panel-toggle"]) await expect(page.getByTestId(`fraktul-map-${id}`)).toBeHidden();
+    await expectFitted(page);
+    // The keys still work.
+    const fitted = await zoomOf(page);
+    await page.mouse.move(100, 300);
+    await page.mouse.wheel(0, -150);
+    await expect.poll(async () => (await zoomOf(page)).s).toBeGreaterThan(fitted.s);
+    await page.keyboard.press("0");
+    expect(await zoomOf(page)).toEqual(fitted);
+  });
+});
+
+test.describe("touch", () => {
+  type Pt = { x: number; y: number };
+  async function phone(browser: import("@playwright/test").Browser): Promise<{ ctx: BrowserContext; page: Page }> {
+    const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await openMap(page);
+    return { ctx, page };
+  }
+  /** Moves one or two fingers through a series of positions, as a phone reports them. */
+  async function touchPath(ctx: BrowserContext, page: Page, frames: Pt[][]) {
+    const cdp = await ctx.newCDPSession(page);
+    const pts = (f: Pt[]) => f.map((p, i) => ({ x: p.x, y: p.y, id: i + 1 }));
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pts(frames[0]) });
+    for (const f of frames.slice(1)) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pts(f) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+  }
+  const steps = (n: number, f: (t: number) => Pt[]) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+
+  // The browser would take a one-finger drag for scrolling (pointercancel after the first moves) and the diagram
+  // would stop following the finger after a few pixels.
+  test("one finger drags the diagram along", async ({ browser }) => {
+    const { ctx, page } = await phone(browser);
+    const z0 = await zoomOf(page), s = await emptySpot(page);
+    await touchPath(ctx, page, steps(12, (t) => [{ x: s.x + 60 * t, y: s.y + 90 * t }]));
+    const z = await zoomOf(page);
+    expect(z.x).toBeCloseTo(z0.x + 60, 0);
+    expect(z.y).toBeCloseTo(z0.y + 90, 0);
+    expect(z.s).toBe(z0.s);
+    await ctx.close();
+  });
+
+  // As above: the browser must not cancel the pointers part way through a pinch.
+  test("two fingers pinch to zoom around the point between them", async ({ browser }) => {
+    const { ctx, page } = await phone(browser);
+    const c = await canvasBox(page);
+    const mid = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+    const z0 = await zoomOf(page), before = await under(page, mid);
+    // From 40 px apart to 120 px apart: three times the zoom.
+    await touchPath(ctx, page, steps(12, (t) => [{ x: mid.x - 20 - 40 * t, y: mid.y }, { x: mid.x + 20 + 40 * t, y: mid.y }]));
+    const z = await zoomOf(page);
+    expect(z.s / z0.s).toBeCloseTo(3, 1);
+    const after = await under(page, mid);
+    expect(after.u).toBeCloseTo(before.u, 0);
+    expect(after.v).toBeCloseTo(before.v, 0);
+    await ctx.close();
+  });
+
+  test("a finger drag that starts on a box does not open it", async ({ browser }) => {
+    const { ctx, page } = await phone(browser);
+    const url = page.url(), p = await centre(box(page, "Model file"));
+    await touchPath(ctx, page, steps(10, (t) => [{ x: p.x + 70 * t, y: p.y + 40 * t }]));
+    await page.waitForTimeout(150);
+    expect(page.url()).toBe(url);
+    await expect(page.getByTestId("fraktul-map-peek")).toBeHidden();
+    await ctx.close();
+  });
+
+  test("a pinch never zooms the page itself, only the map", async ({ browser }) => {
+    const { ctx, page } = await phone(browser);
+    const c = await canvasBox(page);
+    const mid = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+    const s0 = (await zoomOf(page)).s;
+    await touchPath(ctx, page, steps(8, (t) => [{ x: mid.x - 20 - 30 * t, y: mid.y }, { x: mid.x + 20 + 30 * t, y: mid.y }]));
+    expect((await zoomOf(page)).s).toBeGreaterThan(s0);
+    expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+    await ctx.close();
+  });
+});

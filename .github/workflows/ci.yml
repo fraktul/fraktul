@@ -43,6 +43,13 @@ jobs:
         run: npm run shop:setup
       - name: Unit tests and the example model's check
         run: npm test
+      # The map and the site in Chromium, driven like a reader drives them: hover, click, keys, tours (e2e/).
+      - name: Install Chromium for the e2e tests
+        # A runner now and then comes up without Ubuntu's package mirror, so apt fails; its image already has
+        # Chromium's libraries, so the browser alone is enough then.
+        run: npx playwright install --with-deps chromium || npx playwright install chromium
+      - name: End-to-end tests
+        run: npm run e2e
       - name: Build fraktul.dev
         run: npm run site:build:preview
       # Every internal link and #fragment must lead somewhere, and every page needs its head tags.
@@ -166,7 +173,9 @@ jobs:
       # Status codes pass a page whose script fails; this opens the pages in Chromium and waits for the map to draw.
       - name: Install Chromium for the render test
         if: steps.newest.outputs.newest == 'true'
-        run: npx playwright install --with-deps chromium
+        # A runner now and then comes up without Ubuntu's package mirror, so apt fails; its image already has
+        # Chromium's libraries, so the browser alone is enough then.
+        run: npx playwright install --with-deps chromium || npx playwright install chromium
 
       - name: Render-test the Preview
         if: github.ref != 'refs/heads/main' && steps.newest.outputs.newest == 'true'

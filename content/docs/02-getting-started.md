@@ -56,7 +56,7 @@ repos:
 nodes:
   shop:
     title: Shop
-    kind: district
+    kind: system
     summary: Customers browse, pay and get their order.
     diagram: |
       flowchart LR

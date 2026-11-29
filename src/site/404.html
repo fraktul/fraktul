@@ -6,11 +6,11 @@
   <body class="site">
     <site-header />
     <main id="main" class="docs-main">
-      <div class="docs-hub lost">
+      <div class="docs-hub lost" data-testid="not-found">
         <p class="docs-eyebrow">404</p>
         <h1 class="y2k-head">Not on the map</h1>
         <p class="docs-lede">You zoomed into a box that isn't there. Head back up a level.</p>
-        <p><a href="/">Home</a> · <a href="/docs">Documentation</a> · <a href="/fraktuls/fraktul/">The live map</a></p>
+        <p><a href="/" data-testid="not-found-home">Home</a> · <a href="/docs" data-testid="not-found-docs">Documentation</a> · <a href="/fraktuls/fraktul/" data-testid="not-found-map">The live map</a></p>
       </div>
     </main>
     <site-footer />

@@ -11,7 +11,7 @@ The fraktul is live at [fraktul.dev/fraktuls/shop](https://fraktul.dev/fraktuls/
   often and how fast, and `fraktul check` compares those calls with the arrows in the diagrams.
 - **Tours.** "The shop in two minutes" explains the system to someone who has never seen the code; "Follow one
   order" walks a purchase through the services. Two more cover how a page is built and what keeps the shop
-  running. All four are narrated: press **Listen**.
+  running. All four are narrated on fraktul.dev: press **Listen**. Locally, `fraktul voice` speaks them.
 
 | File | What it is |
 |---|---|
