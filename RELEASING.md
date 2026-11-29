@@ -3,47 +3,46 @@
 The package on npm is JavaScript: `scripts/build-package.ts` writes it to `package/` (Node does not strip TypeScript
 inside node_modules). CI installs that package into an empty project and maps the example with it on every branch.
 
-1. In a pull request, bump `version` in `package.json` (a prerelease is `1.1.0-rc.1`). CI must be green.
-2. Merge it into `main`.
-3. `npm run release` tags `origin/main` with `v<version>` and pushes the tag (`-- --dry-run` prints what it would do).
-4. `release.yml` checks the tag is on main, runs the tests, builds the package and publishes it: a stable version under
-   `latest`, a prerelease under the dist-tag named by its identifier (`rc`), never `latest`. It also creates the GitHub
-   release. A version already on npm is skipped, so a rerun is safe.
-
-## Trusted publishing (no npm token)
-
-`release.yml` publishes with npm's OIDC trusted publishing, like Bascik's packages. npm only lets a package that
-exists trust a workflow, and a new trust setting expires if no publish uses it within two days. So the first release
-goes in this order, all on the same day if possible:
-
-1. Publish a placeholder by hand, from a clean checkout of `main` (npm 11.15 or later, two-factor auth on the account):
+1. In a pull request, bump `version` in `package.json` (a prerelease is `1.1.0-rc.1`) and add its section to
+   `CHANGELOG.md`. Merge it into `main` once CI is green.
+2. Run:
 
    ```bash
-   git worktree add /tmp/fraktul-first origin/main && cd /tmp/fraktul-first
-   npm ci && npm test
-   node --no-warnings scripts/build-package.ts
-   cd package && npm version 0.1.0-rc.0 --no-git-tag-version && npm login && npm publish --access public --tag rc
+   npm run release
    ```
 
-2. Trust the release workflow:
+That's all. It checks that CI passed on `origin/main`, pushes the tag `v<version>`, waits for `release.yml` to
+publish it and for npm to serve it, and prints the link. `npm run release -- --dry-run` shows the steps and does
+nothing. It needs `gh` logged in and permission to push `v*` tags (admins only).
 
-   ```bash
-   npm trust github fraktul --repo fraktul/fraktul --file release.yml --allow-publish --yes
-   ```
+`release.yml` checks the tag is on main, runs the tests, builds the package and publishes it: a stable version under
+`latest`, a prerelease under the dist-tag named by its identifier (`rc`), never `latest`. It also creates the GitHub
+release. A version already on npm is skipped, so a rerun of the job is safe.
 
-3. Release 0.1.0 as usual (`npm run release`, below). CI publishes it with provenance under `latest`, which also
-   proves the trust setting works. Then mark the placeholder: `npm deprecate fraktul@0.1.0-rc.0 "Use 0.1.0 or later."`
+## The first release
 
-If more than two days pass between steps 2 and 3, the trust setting expires: `npm trust list fraktul` shows it,
-`npm trust revoke --id <id> fraktul` removes it, and step 2 adds it again.
+`release.yml` publishes with npm's OIDC trusted publishing, like Bascik's packages, so there is no npm token. But npm
+lets only a package that exists trust a workflow. When `fraktul` is not on npm yet, `npm run release` does that setup
+first, in the same run:
 
-After that, every tag publishes from CI, and nobody needs an npm token. Versions published from CI carry provenance
-(the repository is public); the placeholder, published by hand, does not.
+1. It asks you to log in to npm (`npm login`; npm 11.15 or later, two-factor auth on the account) unless you are.
+2. It builds the package from `origin/main` in a temporary worktree and publishes it by hand as
+   `0.0.0-placeholder`, under the dist-tag `placeholder`. npm asks for a one-time code.
+3. It runs `npm trust github fraktul --repo fraktul/fraktul --file release.yml --allow-publish`, which trusts the
+   release workflow. npm may ask for a code again.
+4. It pushes the tag and waits, as for any release. CI publishes the real version with provenance.
+5. It deprecates the placeholder and removes its dist-tag.
+
+A trust setting expires if no publish uses it within two days; the steps run minutes apart, so that only matters if
+a run stops in the middle. Running `npm run release` again picks up where it stopped: with only the placeholder on
+npm, it skips the publish, trusts the workflow if `npm trust list fraktul` doesn't show it, and reuses a tag that is
+already pushed. An expired setting shows in `npm trust list fraktul`; `npm trust revoke --id <id> fraktul` removes
+it, and the next run adds it again.
 
 ## Before a release
 
 - `CHANGELOG.md` has a section for the version.
-- `npm test` and `npm run package` pass; CI installs the package into an empty project and builds a map with it.
+- CI is green on `main`: it runs the tests, installs the package into an empty project and builds a map with it.
 - fraktul.dev's install instructions name the package, so publish soon after the site deploys.
 
 ## Making the repository public
