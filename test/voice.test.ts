@@ -9,7 +9,7 @@ import { join, relative } from "node:path";
 import { parse, stringify } from "yaml";
 import { buildSite } from "../src/lib/build.ts";
 import { checkModel } from "../src/lib/check.ts";
-import { loadModel } from "../src/lib/model.ts";
+import { loadModel, tourIdErrors } from "../src/lib/model.ts";
 import { linesOf, spoken, updateVoice, voiceDir, type RenderJob, type StepAudio } from "../src/lib/voice.ts";
 
 const EXAMPLE = join(import.meta.dirname, "..", "example", "model.yaml");
@@ -170,4 +170,48 @@ test("voice: a manifest without words hashes gets them without speaking anything
   writeFileSync(path, JSON.stringify(old, null, 1) + "\n");
   assert.deepEqual(run(dir).asked, []);
   assert.deepEqual(manifest(dir), words);
+});
+
+test("check: tour and step ids must be plain names, and a tour id is used once", () => {
+  const dir = project([
+    { id: "../..", title: "Up", summary: "Up", steps: [step("fine", "Hi.")] },
+    { id: "a", title: "A", summary: "A", steps: [step("a/b", "Hi.")] },
+    { id: "a", title: "A again", summary: "A", steps: [step("c", "Hi.")] },
+  ]);
+  const errors = checkModel(loadModel(join(dir, "model.yaml"))).errors;
+  assert.ok(errors.some((e) => e.startsWith('tour "../..": a tour id must use only')), errors.join("\n"));
+  assert.ok(errors.some((e) => e.startsWith('tour a step "a/b": a step id must use only')), errors.join("\n"));
+  assert.ok(errors.includes("tour id a used twice"), errors.join("\n"));
+  for (const p of [EXAMPLE, join(import.meta.dirname, "..", "example", "shop", "model.yaml")]) {
+    assert.deepEqual(tourIdErrors(loadModel(p)), [], p);
+  }
+});
+
+test("voice: a tour or step id that is not a plain name, or is used twice, stops the run before anything is spoken", () => {
+  for (const tours of [
+    [{ id: "../..", title: "Up", summary: "Up", steps: [step("fine", "Hi.")] }],
+    [{ id: "a", title: "A", summary: "A", steps: [step("../b", "Hi.")] }],
+    [TOURS[1], TOURS[1]],
+    [{ id: "a", title: "A", summary: "A", steps: [step("x", "Hi."), step("x", "Again.")] }],
+  ]) {
+    const dir = project(tours);
+    const asked: string[] = [];
+    assert.throws(() => updateVoice(loadModel(join(dir, "model.yaml")), { render: (job) => { asked.push(...job.steps.map((s) => s.step)); return {}; } }), /fix the model first/);
+    assert.deepEqual(asked, []);
+  }
+});
+
+test("voice: a voice.json tour that names a folder outside the voice folder is left alone, not pruned", () => {
+  const dir = project(TOURS);
+  run(dir);
+  const outside = join(dir, "victim");
+  mkdirSync(outside);
+  writeFileSync(join(outside, "keep.mp3"), "not fraktul's");
+  const path = join(voiceDir(loadModel(join(dir, "model.yaml"))), "voice.json");
+  const m = manifest(dir);
+  m.tours["../../victim"] = { voice: "x", model: "x", steps: {} };
+  writeFileSync(path, JSON.stringify(m));
+  const r = updateVoice(loadModel(join(dir, "model.yaml")), { render: () => ({}) });
+  assert.ok(existsSync(join(outside, "keep.mp3")), "the file outside the voice folder is still there");
+  assert.deepEqual([r.removed, r.skipped], [[], ["../../victim"]]);
 });

@@ -5,7 +5,7 @@ import { compareTraces, loadObserved, type TraceReport } from "./traces.ts";
 import { readCode } from "./code.ts";
 import { readAdrs } from "./live.ts";
 import { parseFlowchart } from "./mermaid.ts";
-import { anchorsOf, filesOf, matches, parseRef, positional, remoteOf, repoRoot, type Model, type Ref, KINDS } from "./model.ts";
+import { anchorsOf, filesOf, matches, parseRef, positional, remoteOf, repoRoot, tourIdErrors, type Model, type Ref, KINDS } from "./model.ts";
 import { HOST_KINDS, redact } from "./remote.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -110,6 +110,7 @@ export function checkModel(model: Model): Report {
   }
 
   // Tours.
+  errors.push(...tourIdErrors(model));
   const stepIds = new Set<string>();
   for (const t of model.tours) for (const s of t.steps) { if (stepIds.has(s.id!)) errors.push(`tour ${t.id}: step id ${s.id} used twice`); stepIds.add(s.id!); }
   const tourIds = new Set(model.tours.map((t) => t.id));

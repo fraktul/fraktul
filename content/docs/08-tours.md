@@ -52,7 +52,7 @@ branch jumps into the second tour, whose step goes back to `pay` with `next`.
 | `title`, `text` | Required. The card's heading and text. |
 | `focus` | Boxes to highlight. `block/inner` highlights a box inside an expanded block. |
 | `expand` | Blocks to draw open in this step, so `focus` can reach inside them. |
-| `id` | Needed when something jumps to this step, and on a step with `say:`, whose audio file is named after it. Default: `<tour id>-<n>`. Unique across all tours. |
+| `id` | Needed when something jumps to this step, and on a step with `say:`, whose audio file is named after it. Default: `<tour id>-<n>`. Unique across all tours. Letters, digits, `-` and `_`, starting with a letter or digit, like a tour's `id`. |
 | `next` | The step that follows. Default: the next one in the list. |
 | `branches` | Other ways on: `{ label, to }`, where `to` is a step id or `tour:<id>`. |
 | `say` | Narration to speak (below). |

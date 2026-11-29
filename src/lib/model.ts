@@ -121,6 +121,22 @@ export function loadModel(path = MODEL_PATH): Model {
 /** Steps whose id the model left out, so it was made from the step's position. */
 export const positional = new WeakSet<TourStep>();
 
+/** Tour and step ids name folders and files under .fraktul/voice/, so they must be plain names: no `/`, no `..`. */
+export const PLAIN_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+/** Tour and step ids that cannot name a file, and tour ids used twice. */
+export function tourIdErrors(m: Model): string[] {
+  const errors: string[] = [], seen = new Set<string>();
+  const rule = "use only letters, digits, - and _, starting with a letter or digit";
+  for (const t of m.tours) {
+    if (!PLAIN_ID.test(String(t.id))) errors.push(`tour "${t.id}": a tour id must ${rule}`);
+    if (seen.has(t.id)) errors.push(`tour id ${t.id} used twice`);
+    seen.add(t.id);
+    for (const s of t.steps) if (!positional.has(s) && !PLAIN_ID.test(String(s.id))) errors.push(`tour ${t.id} step "${s.id}": a step id must ${rule}`);
+  }
+  return errors;
+}
+
 function gitTop(dir: string): string | null {
   try { return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; }
 }

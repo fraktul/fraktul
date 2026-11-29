@@ -3,8 +3,8 @@
 // the renderer is given.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import type { Model, Tour, TourStep } from "./model.ts";
+import { join, resolve, sep } from "node:path";
+import { PLAIN_ID, tourIdErrors, type Model, type Tour, type TourStep } from "./model.ts";
 
 /** How the renderer mixes and encodes a step. Part of every step's hash: change one and every step is spoken again. */
 export const RENDER = {
@@ -104,12 +104,17 @@ export const voiceDir = (m: Model) => join(m.dir, ".fraktul", "voice");
  */
 export function updateVoice(m: Model, opts: { tour?: string; voice?: string; render: (job: RenderJob) => Record<string, StepAudio>; log?: (s: string) => void }) {
   const log = opts.log ?? (() => {});
-  const out = voiceDir(m);
+  // Ids become paths, and pruning deletes MP3s: a tour id like `../..` would reach outside the voice folder.
+  const bad = [...tourIdErrors(m), ...m.tours.flatMap((t) => t.steps.map((s) => s.id).filter((id, i, all) => all.indexOf(id) !== i).map((id) => `tour ${t.id}: step id ${id} used twice`))];
+  if (bad.length) throw new Error(`fraktul voice: fix the model first (fraktul check):\n  ${bad.join("\n  ")}`);
+  const out = resolve(voiceDir(m));
   mkdirSync(out, { recursive: true });
   const path = join(out, "voice.json");
   const manifest: Manifest = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : { tours: {} };
   manifest.tours ??= {};
-  const spokenSteps: string[] = [], removed: string[] = [];
+  const spokenSteps: string[] = [], removed: string[] = [], skipped: string[] = [];
+  // voice.json can be edited by hand or come from anywhere; a key that is not a plain name inside the folder is left be.
+  const plain = (tid: string) => PLAIN_ID.test(tid) && resolve(out, tid).startsWith(out + sep);
 
   // Audio in a tour's folder that `keep` does not list is fraktul's leftover: a step that was renamed or removed.
   const prune = (tid: string, keep: Set<string>) => {
@@ -146,8 +151,13 @@ export function updateVoice(m: Model, opts: { tour?: string; voice?: string; ren
   // Tours that left the model. With --tour only that one tour is looked at, so nothing else is removed.
   if (!opts.tour) {
     const live = new Set(m.tours.map((t) => t.id));
-    for (const tid of Object.keys(manifest.tours)) if (!live.has(tid)) { prune(tid, new Set()); delete manifest.tours[tid]; }
+    for (const tid of Object.keys(manifest.tours)) {
+      if (live.has(tid)) continue;
+      if (!plain(tid)) { skipped.push(tid); log(`voice.json: left tour "${tid}" alone, its name is not a folder in ${out}`); continue; }
+      prune(tid, new Set());
+      delete manifest.tours[tid];
+    }
   }
   writeFileSync(path, JSON.stringify(manifest, null, 1) + "\n");
-  return { path, spoken: spokenSteps, removed };
+  return { path, spoken: spokenSteps, removed, skipped };
 }
