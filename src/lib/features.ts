@@ -18,7 +18,7 @@ type Feature = { id: string; eyebrow: string; title: string; body: string[]; poi
 const FEATURES: Feature[] = [
   {
     id: "dive", eyebrow: "The fraktul", title: "Click from the whole system down to a line of code",
-    body: ["Every level is a diagram. A box with a badge is a door: click it and you are inside, looking at the next diagram down. Blocks open into components, components into files, files into functions, and a function shows its source with every call as a link.", "The top levels are yours, written as plain Mermaid. Everything below a block is read from the code on every build, so the deep levels cannot go stale."],
+    body: ["Every level is a diagram. A box with a badge is a door: click it and you are inside, looking at the next diagram down. Blocks open into components, components into files, files into functions, and a function shows its source with every call as a link.", "You draw the diagrams in plain Mermaid: every system, how they interact, and as many levels down as you want to document. Linking to the code is optional. Point a block at its repositories and files, and its boxes open into those files, their functions and the source, read from the code on every build."],
     points: ["Breadcrumbs and one key take you back up", "Search jumps to any block, file or function", "Works with a mouse, a keyboard or a phone"],
     shots: ["top", "inside"], doc: ["Core concepts", "/docs/concepts"],
   },

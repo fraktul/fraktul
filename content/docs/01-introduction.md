@@ -4,8 +4,9 @@ summary: What fraktul is, what problem it solves, and what you get from one mode
 section: Start
 ---
 fraktul draws a map of a software system that you can click down through, from the whole system to a single line of
-source. You describe the big pieces once, in one YAML file kept in your project. fraktul reads everything below them
-from the code itself.
+source. You draw how your systems fit together and interact, as many levels deep as you want to document, in one YAML
+file kept in your project. Any part of it can point at the repositories it describes, and then opens into their files
+and functions.
 
 A map made this way is called a **fraktul**. These docs use that word for the thing you build and publish.
 
@@ -20,9 +21,10 @@ the code instead shows you every detail but not how the pieces fit together.
 
 fraktul keeps both in one place and ties them together:
 
-- **You write the top.** Blocks, what they do, and how they connect, as plain Mermaid flowcharts.
-- **The code writes the bottom.** Files, functions, who calls whom and the source are read from the repo on every
-  build, so the deepest levels can't go out of date.
+- **You draw the diagrams.** Your systems, what they do and how they interact, as plain Mermaid flowcharts, at
+  whatever depth you want to document.
+- **Linking to the code is optional.** Point a block at its repositories and files, and it opens into those files,
+  their functions, who calls whom and the source, read from the repo on every build.
 - **A check ties them together.** When the model names a file or function that no longer exists, the check fails,
   so the fraktul breaks in CI instead of quietly lying.
 
@@ -57,7 +59,7 @@ fraktul only reads files that git tracks, so anything ignored, licensed or local
 
 ## What it is not
 
-fraktul is not a diagram editor and does not guess your architecture. The top levels are what you write: they say what
+fraktul is not a diagram editor and does not guess your architecture. The diagrams are what you draw: they say what
 the system is for and how its parts relate, which code can't tell you. fraktul makes sure what you wrote stays true.
 
 ## Where to go next
