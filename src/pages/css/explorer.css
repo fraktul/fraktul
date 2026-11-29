@@ -201,7 +201,9 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .progress .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); }
 .caption { min-height: 2.8em; margin: 6px 0 4px !important; padding: 8px 10px; border-radius: 8px; background: var(--paper); font-size: 14px !important; line-height: 1.45; }
 .board g.node.is-point .label-container, .board g.node.is-point .label-container > *, .board g.node.is-point > rect, .board g.node.is-point > polygon { stroke: var(--wrong) !important; stroke-width: 4px !important; }
-.rec-bar { position: fixed; z-index: 40; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--sheet); border: 1px solid var(--wrong); border-radius: 999px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); }
+/* At the foot of the window: the top bar's search and buttons stay in reach while recording, and fit() keeps the
+   bottom of the canvas clear of the diagram. */
+.rec-bar { position: fixed; z-index: 40; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--sheet); border: 1px solid var(--wrong); border-radius: 999px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--wrong); }
 @media (prefers-reduced-motion: no-preference) { .rec-dot { animation: blink 1.2s steps(2) infinite; } @keyframes blink { 50% { opacity: 0.2; } } }
 .rec-form { display: grid; gap: 6px; padding: 18px 20px 20px; }

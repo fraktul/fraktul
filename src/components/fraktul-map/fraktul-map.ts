@@ -395,9 +395,13 @@ function fit() {
   svg.style.maxWidth = "none";
   const r = canvas.getBoundingClientRect();
   const pad = r.width < 600 ? 14 : 40;
-  // While a tour card is open on a wide screen, fit the diagram into the space beside it.
-  const left = !tourCard.hidden && !tourCard.classList.contains("is-min") && !tourCard.classList.contains("is-moved") && r.width > 900 ? tourCard.offsetWidth + 24 : 0;
-  const s = Math.max(0.15, Math.min(1.25, (r.width - left - pad * 2) / w, (r.height - pad * 2 - 40) / h));
+  const scale = (left: number) => Math.max(0.15, Math.min(1.25, (r.width - left - pad * 2) / w, (r.height - pad * 2 - 40) / h));
+  // While the tour card sits open over the canvas, fit the diagram into the space beside it whenever the diagram
+  // would reach under the card and that space is wide enough to read in. The card's height is not known yet here
+  // (its text for the new stop comes after the level is drawn), so only the sides are compared.
+  const beside = !tourCard.hidden && tourCard.parentElement === canvas && !tourCard.classList.contains("is-min") && !tourCard.classList.contains("is-moved") ? tourCard.offsetWidth + 24 : 0;
+  const left = beside && (r.width - w * scale(0)) / 2 < beside && r.width - beside - pad * 2 >= 240 ? beside : 0;
+  const s = scale(left);
   zoom = { s, x: left + (r.width - left - w * s) / 2, y: Math.max(pad / 2, (r.height - 40 - h * s) / 2) };
   applyZoom();
 }
@@ -806,20 +810,32 @@ const narrationOf = (t: Tour, s: Step): Narration | null => (SITE as any).voice?
 const voiced = (t: Tour) => t.steps.some((s) => narrationOf(t, s));
 const tourMinutes = (t: Tour) => Math.max(1, Math.round(t.steps.reduce((n, s) => n + (narrationOf(t, s)?.duration ?? 0), 0) / 60));
 const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+// A fresh MediaRecorder file reports its duration as Infinity until it has played through, and a file still loading
+// reports NaN: the length the data gives stands in until the browser knows a real one.
+const audioLength = (fallback: number) => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : fallback);
+/** Tests find the tour card's parts by data-testid, which Bascik leaves alone. */
+function testId<T extends HTMLElement>(e: T, id: string): T {
+  e.dataset.testid = `fraktul-map-${id}`;
+  return e;
+}
 
 function drawTourList() {
   const recs: any[] = (SITE as any).recordings ?? [];
   const list = document.getElementById("tour-list") as HTMLElement;
-  list.replaceChildren(...SITE.tours.map((t) => el("li", null,
-    el("h3", null, t.title), el("p", null, t.summary),
-    el("p", "muted small", `${t.steps.length} stops${t.steps.some((s) => s.branches?.length) ? ", with branches" : ""}${voiced(t) ? ` · narrated, about ${tourMinutes(t)} min` : ""}`),
-    el("div", "tour-buttons",
-      voiced(t) ? button("▶ Listen", "btn primary", () => { toursDlg.close(); startTour(t.id, undefined, true); }) : null,
-      button(voiced(t) ? "Read" : "Start →", voiced(t) ? "btn" : "btn primary", () => { toursDlg.close(); startTour(t.id); })))),
-    ...recs.map((r) => el("li", "rec-item",
+  list.replaceChildren(...SITE.tours.map((t) => {
+    const li = testId(el("li", null,
+      el("h3", null, t.title), el("p", null, t.summary),
+      el("p", "muted small", `${t.steps.length} stops${t.steps.some((s) => s.branches?.length) ? ", with branches" : ""}${voiced(t) ? ` · narrated, about ${tourMinutes(t)} min` : ""}`),
+      el("div", "tour-buttons",
+        voiced(t) ? testId(button("▶ Listen", "btn primary", () => { toursDlg.close(); startTour(t.id, undefined, true); }), "tour-listen") : null,
+        testId(button(voiced(t) ? "Read" : "Start →", voiced(t) ? "btn" : "btn primary", () => { toursDlg.close(); startTour(t.id); }), "tour-start"))), "tour-item");
+    li.dataset.tour = t.id;
+    return li;
+  }),
+    ...recs.map((r) => testId(el("li", "rec-item",
       el("span", "eyebrow", "Recorded walkthrough"), el("h3", null, r.title), r.summary ? el("p", null, r.summary) : null,
       el("p", "muted small", `${r.by ? `${r.by} · ` : ""}${fmt(r.duration)}${r.recorded ? ` · ${r.recorded.slice(0, 10)}` : ""}`),
-      el("div", "tour-buttons", button("▶ Play", "btn primary", () => { toursDlg.close(); playRecording(r); })))));
+      el("div", "tour-buttons", button("▶ Play", "btn primary", () => { toursDlg.close(); playRecording(r); }))), "recording-item")));
   const rec = document.getElementById("rec-start") as HTMLButtonElement;
   rec.hidden = !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined";
 }
@@ -860,22 +876,25 @@ async function showStep() {
   const listen = !!(tour as any).listen && !!nar;
   const focusBoxes = (s.focus ?? []).map((f) => f.replace("/", "__"));
   const dives = focusBoxes.map((r) => current.boxes.get(r)).filter((b): b is Box => !!b && !!b.target && hasDiagram(b.target!) && kindOf(b.target!) === "node");
-  const caption = el("p", "caption");
+  const caption = testId(el("p", "caption"), "tour-caption");
+  const end = testId(button("×", "btn icon", endTour, "End the tour"), "tour-end");
+  end.setAttribute("aria-label", "End the tour");
+  const prevBtn = testId(button("← Back", "btn", () => { const p = tour!.trail.pop(); if (p) { const f = findStep(p)!; tour = { t: f.t, step: f.s, trail: tour!.trail, listen: (tour as any).listen } as any; showStep(); } }), "tour-prev");
+  prevBtn.disabled = !tour.trail.length;
   tourCard.replaceChildren(...[
-    el("div", "tour-head", el("span", "eyebrow", `${t.title} · ${n} of ${t.steps.length}`), button("Back to the tour", "btn small resume", () => (view().key === `node:${tour!.step.view}` ? toggleCardMin() : showStep())), button("", "btn icon card-min", toggleCardMin, "Fold the tour card to its title bar (the voice keeps going)"), button("×", "btn icon", endTour, "End the tour")),
+    el("div", "tour-head", testId(el("span", "eyebrow", `${t.title} · ${n} of ${t.steps.length}`), "tour-step"), testId(button("Back to the tour", "btn small resume", () => (view().key === `node:${tour!.step.view}` ? toggleCardMin() : showStep())), "tour-resume"), testId(button("", "btn icon card-min", toggleCardMin, "Fold the tour card to its title bar (the voice keeps going)"), "tour-fold"), end),
     el("h3", null, s.title),
     el("p", null, s.text),
-    listen ? player(nar!, caption) : nar ? el("div", "listen-row", button("▶ Listen", "btn small primary", () => { (tour as any).listen = true; showStep(); }), el("span", "muted small", `${fmt(nar.duration)} narrated`)) : null,
+    listen ? player(nar!, caption) : nar ? el("div", "listen-row", testId(button("▶ Listen", "btn small primary", () => { (tour as any).listen = true; showStep(); }), "tour-card-listen"), el("span", "muted small", `${fmt(nar.duration)} narrated`)) : null,
     listen ? caption : null,
-    s.branches?.length ? el("div", "branches", el("span", "eyebrow", "Or branch"), ...s.branches.map((b) => button(`${b.label} →`, "btn branch", () => go(b.to)))) : null,
-    dives.length ? el("div", "dives", el("span", "eyebrow", "Dive in"), ...dives.slice(0, 4).map((b) => button(`${b.title} ↘`, "btn small", () => { audio.pause(); tourCard.classList.add("is-min"); openKey(b.target!); }))) : null,
-    el("div", "tour-nav",
-      button("← Back", "btn", () => { const p = tour!.trail.pop(); if (p) { const f = findStep(p)!; tour = { t: f.t, step: f.s, trail: tour!.trail, listen: (tour as any).listen } as any; showStep(); } }),
-      nx ? button("Next →", "btn primary", () => go(nx)) : button("Finish", "btn primary", endTour)),
+    s.branches?.length ? el("div", "branches", el("span", "eyebrow", "Or branch"), ...s.branches.map((b) => testId(button(`${b.label} →`, "btn branch", () => go(b.to)), "tour-branch"))) : null,
+    dives.length ? el("div", "dives", el("span", "eyebrow", "Dive in"), ...dives.slice(0, 4).map((b) => testId(button(`${b.title} ↘`, "btn small", () => { audio.pause(); tourCard.classList.add("is-min"); openKey(b.target!); }), "tour-dive"))) : null,
+    el("div", "tour-nav", prevBtn, nx ? testId(button("Next →", "btn primary", () => go(nx)), "tour-next") : button("Finish", "btn primary", endTour)),
   ].filter((x): x is HTMLElement => !!x));
-  ((tourCard.querySelector(".tour-nav") as HTMLElement).firstChild as HTMLButtonElement).disabled = !tour.trail.length;
   if (listen) {
     audio.src = nar!.file;
+    // Setting src resets the rate to the default, so the chosen speed goes on after it.
+    audio.playbackRate = speed;
     audio.currentTime = 0;
     audio.play().catch(() => { /* the browser wants a click first: the play button is there */ });
   }
@@ -885,13 +904,12 @@ async function showStep() {
 let playerBits: { btn: HTMLButtonElement; fill: HTMLElement; time: HTMLElement; caption: HTMLElement; nar: Narration } | null = null;
 let speed = 1;
 function player(nar: Narration, caption: HTMLElement): HTMLElement {
-  const btn = button("❚❚", "btn small play", () => (audio.paused ? audio.play() : audio.pause()), "Play or pause (Space)");
+  const btn = testId(button("❚❚", "btn small play", () => (audio.paused ? audio.play() : audio.pause()), "Play or pause (Space)"), "tour-play");
   const fill = el("span", "fill");
-  const bar = el("div", "progress", fill);
-  bar.addEventListener("click", (e) => { const r = bar.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * (audio.duration || nar.duration); });
-  const time = el("span", "muted small mono", `0:00 / ${fmt(nar.duration)}`);
-  const sp = button(`${speed}×`, "btn small", () => { speed = speed === 1 ? 1.25 : speed === 1.25 ? 1.5 : speed === 1.5 ? 0.85 : 1; audio.playbackRate = speed; sp.textContent = `${speed}×`; }, "Speed");
-  audio.playbackRate = speed;
+  const bar = testId(el("div", "progress", fill), "tour-progress");
+  bar.addEventListener("click", (e) => { const r = bar.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * audioLength(nar.duration); });
+  const time = testId(el("span", "muted small mono", `0:00 / ${fmt(nar.duration)}`), "tour-time");
+  const sp = testId(button(`${speed}×`, "btn small", () => { speed = speed === 1 ? 1.25 : speed === 1.25 ? 1.5 : speed === 1.5 ? 0.85 : 1; audio.playbackRate = speed; sp.textContent = `${speed}×`; }, "Speed"), "tour-speed");
   playerBits = { btn, fill, time, caption, nar };
   return el("div", "player", btn, bar, time, sp);
 }
@@ -917,7 +935,7 @@ audio.addEventListener("timeupdate", () => {
   if (replay) { replayTick(); return; }
   if (!playerBits || !tour) return;
   const t = audio.currentTime, nar = playerBits.nar;
-  playerBits.fill.style.width = `${Math.min(100, (100 * t) / (audio.duration || nar.duration))}%`;
+  playerBits.fill.style.width = `${Math.min(100, (100 * t) / audioLength(nar.duration))}%`;
   playerBits.time.textContent = `${fmt(t)} / ${fmt(nar.duration)}`;
   const cue = [...nar.cues].reverse().find((c) => c.t <= t + 0.05);
   if (view().key === `node:${tour.step.view}`) setFocus(cue ? cue.focus : tour.step.focus ?? []);
@@ -925,7 +943,9 @@ audio.addEventListener("timeupdate", () => {
   playerBits.caption.textContent = cap ? cap.text : "";
 });
 audio.addEventListener("ended", () => {
-  if (replay) { stopReplay(); return; }
+  // The recorded audio can end a little before the last moves' times: those moves are due now, and the replay stops
+  // once they are on screen.
+  if (replay) { replay.ended = true; replayTick(); return; }
   if (!tour || !(tour as any).listen) return;
   const nx = nextOf();
   if (!nx) { playerBits!.caption.textContent = "End of the tour."; return; }
@@ -954,11 +974,11 @@ function applyTourFocus() {
 // ───────────── recorded walkthroughs: record (mic + clicks) and replay ─────────────
 type RecEvent = { t: number; kind: "view"; stack: View[] } | { t: number; kind: "point"; rid: string | null } | { t: number; kind: "select"; key: string | null };
 let recording: { mr: MediaRecorder; chunks: Blob[]; t0: number; events: RecEvent[]; timer: number; mime: string } | null = null;
-let replay: { rec: any; next: number; drawing: boolean } | null = null;
+let replay: { rec: any; next: number; drawing: boolean; ended: boolean } | null = null;
 let lastBlob: { blob: Blob; mime: string; events: RecEvent[]; duration: number } | null = null;
 const recBar = document.getElementById("rec-bar") as HTMLElement;
 const saveDlg = document.getElementById("rec-save") as HTMLDialogElement;
-const now = () => (recording ? (performance.now() - recording.t0) / 1000 : 0);
+const now = () => (recording ? Math.max(0, (performance.now() - recording.t0) / 1000) : 0);
 function logEvent(e: any) { if (recording) recording.events.push({ ...e, t: Number(now().toFixed(2)) }); }
 
 async function startRecording() {
@@ -971,6 +991,10 @@ async function startRecording() {
   const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
   recording = { mr, chunks: [], t0: performance.now(), events: [], timer: 0, mime: mr.mimeType || mime };
   mr.ondataavailable = (e) => { if (e.data.size) recording?.chunks.push(e.data); };
+  // The audio begins when the recorder has started, a moment after start(): the moves' clock begins there too, so a
+  // move lands at the same second of the replay as the words said with it.
+  const r = recording;
+  mr.onstart = () => { r.t0 = performance.now(); };
   mr.start(1000);
   logEvent({ kind: "view", stack: JSON.parse(JSON.stringify(stack)) });
   recBar.hidden = false;
@@ -985,6 +1009,10 @@ function stopRecording() {
     r.mr.stream.getTracks().forEach((t) => t.stop());
     lastBlob = { blob: new Blob(r.chunks, { type: r.mime }), mime: r.mime, events: r.events, duration };
     (document.getElementById("rec-len") as HTMLElement).textContent = fmt(duration);
+    // The note says where the last save went; this recording has not been saved yet.
+    const done = document.getElementById("rec-done") as HTMLElement;
+    done.hidden = true;
+    done.textContent = "";
     saveDlg.showModal();
   };
   r.mr.stop();
@@ -1021,15 +1049,17 @@ function previewRecording() {
 
 function playRecording(rec: any) {
   endTour();
-  replay = { rec, next: 0, drawing: false };
+  replay = { rec, next: 0, drawing: false, ended: false };
   const fill = el("span", "fill");
-  const bar = el("div", "progress", fill);
-  const time = el("span", "muted small mono", `0:00 / ${fmt(rec.duration)}`);
-  const btn = button("❚❚", "btn small play", () => (audio.paused ? audio.play() : audio.pause()));
-  bar.addEventListener("click", (e) => { const r = bar.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * (audio.duration || rec.duration); replay!.next = 0; });
+  const bar = testId(el("div", "progress", fill), "tour-progress");
+  const time = testId(el("span", "muted small mono", `0:00 / ${fmt(rec.duration)}`), "tour-time");
+  const btn = testId(button("❚❚", "btn small play", () => (audio.paused ? audio.play() : audio.pause())), "tour-play");
+  bar.addEventListener("click", (e) => { const r = bar.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * audioLength(rec.duration); replay!.next = 0; });
   playerBits = { btn, fill, time, caption: el("p"), nar: { file: "", duration: rec.duration, cues: [], captions: [] } };
+  const stop = testId(button("×", "btn icon", stopReplay, "Stop"), "replay-stop");
+  stop.setAttribute("aria-label", "Stop");
   tourCard.replaceChildren(
-    el("div", "tour-head", el("span", "eyebrow", "Recorded walkthrough"), button("", "btn icon card-min", toggleCardMin, "Fold the card to its title bar"), button("×", "btn icon", stopReplay, "Stop")),
+    el("div", "tour-head", el("span", "eyebrow", "Recorded walkthrough"), testId(button("", "btn icon card-min", toggleCardMin, "Fold the card to its title bar"), "tour-fold"), stop),
     el("h3", null, rec.title), rec.summary ? el("p", null, rec.summary) : el("span"),
     el("div", "player", btn, bar, time));
   tourCard.hidden = false;
@@ -1039,26 +1069,33 @@ function playRecording(rec: any) {
   audio.play().catch(() => {});
 }
 async function replayTick() {
-  if (!replay || replay.drawing) return;
-  const t = audio.currentTime, rec = replay.rec;
-  if (playerBits) { playerBits.fill.style.width = `${Math.min(100, (100 * t) / rec.duration)}%`; playerBits.time.textContent = `${fmt(t)} / ${fmt(rec.duration)}`; }
-  // Apply every event up to now (from the start after a seek back).
-  const due: RecEvent[] = [];
-  while (replay.next < rec.events.length && rec.events[replay.next].t <= t) due.push(rec.events[replay.next++]);
-  if (!due.length) return;
-  const lastView = [...due].reverse().find((e) => e.kind === "view") as any;
-  if (lastView) {
-    replay.drawing = true;
-    stack = lastView.stack.map((v: View) => ({ key: v.key, expanded: [...v.expanded] }));
-    selected = null;
-    await draw();
-    if (replay) replay.drawing = false;
+  const r = replay;
+  if (!r || r.drawing) return;
+  const rec = r.rec;
+  if (playerBits) { const t = audio.currentTime; playerBits.fill.style.width = `${Math.min(100, (100 * t) / rec.duration)}%`; playerBits.time.textContent = `${fmt(t)} / ${fmt(rec.duration)}`; }
+  // Apply every event up to now (from the start after a seek back). Drawing a level takes a moment, and the audio
+  // may end meanwhile, so look again after each one.
+  for (;;) {
+    const t = r.ended ? Infinity : audio.currentTime;
+    const due: RecEvent[] = [];
+    while (r.next < rec.events.length && rec.events[r.next].t <= t) due.push(rec.events[r.next++]);
+    if (!due.length) break;
+    const lastView = [...due].reverse().find((e) => e.kind === "view") as any;
+    if (lastView) {
+      r.drawing = true;
+      stack = lastView.stack.map((v: View) => ({ key: v.key, expanded: [...v.expanded] }));
+      selected = null;
+      await draw();
+      r.drawing = false;
+      if (replay !== r) return;
+    }
+    const after = lastView ? due.slice(due.indexOf(lastView) + 1) : due;
+    for (const e of after as any[]) {
+      if (e.kind === "point") { current.svg?.querySelectorAll(".is-point").forEach((x) => x.classList.remove("is-point")); if (e.rid) current.els.get(e.rid)?.classList.add("is-point"); }
+      if (e.kind === "select") { selected = e.key; drawPanel(); }
+    }
   }
-  const after = lastView ? due.slice(due.indexOf(lastView) + 1) : due;
-  for (const e of after as any[]) {
-    if (e.kind === "point") { current.svg?.querySelectorAll(".is-point").forEach((x) => x.classList.remove("is-point")); if (e.rid) current.els.get(e.rid)?.classList.add("is-point"); }
-    if (e.kind === "select") { selected = e.key; drawPanel(); }
-  }
+  if (r.ended) stopReplay();
 }
 function stopReplay() {
   if (!replay) return;
@@ -1073,7 +1110,10 @@ function stopReplay() {
 (document.getElementById("rec-preview") as HTMLElement).addEventListener("click", previewRecording);
 (document.getElementById("rec-discard") as HTMLElement).addEventListener("click", () => { lastBlob = null; saveDlg.close(); });
 
-(document.getElementById("tours-btn") as HTMLElement).addEventListener("click", () => { drawTourList(); toursDlg.showModal(); });
+const toursBtn = document.getElementById("tours-btn") as HTMLElement;
+toursBtn.addEventListener("click", () => { drawTourList(); toursDlg.showModal(); toursBtn.setAttribute("aria-expanded", "true"); });
+// Every way the dialog closes (×, Escape, the backdrop, starting a tour) ends in its close event.
+toursDlg.addEventListener("close", () => toursBtn.setAttribute("aria-expanded", "false"));
 (document.getElementById("tours-close") as HTMLElement).addEventListener("click", () => toursDlg.close());
 toursDlg.addEventListener("click", (e) => { if (e.target === toursDlg) toursDlg.close(); });
 
@@ -1293,27 +1333,38 @@ function placeCard(x: number, y: number) {
   return { x, y };
 }
 {
-  let d: { x: number; y: number; ox: number; oy: number } | null = null;
+  let d: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
   tourCard.addEventListener("pointerdown", (e) => {
     const head = (e.target as Element).closest(".tour-head");
     if (narrowScreen.matches) return;
     if (!head || (e.target as Element).closest("button, a, input, select")) return;
     e.preventDefault();
-    d = { x: e.clientX, y: e.clientY, ox: tourCard.offsetLeft, oy: tourCard.offsetTop };
+    d = { x: e.clientX, y: e.clientY, ox: tourCard.offsetLeft, oy: tourCard.offsetTop, moved: false };
     tourCard.setPointerCapture(e.pointerId);
-    tourCard.classList.add("is-dragging");
   });
-  tourCard.addEventListener("pointermove", (e) => { if (d) placeCard(d.ox + e.clientX - d.x, d.oy + e.clientY - d.y); });
+  tourCard.addEventListener("pointermove", (e) => {
+    if (!d) return;
+    // A press that stays put is a click (or half of a double-click), not a drag: it must not pin the card.
+    if (!d.moved && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) <= 3) return;
+    if (!d.moved) { d.moved = true; tourCard.classList.add("is-dragging"); }
+    placeCard(d.ox + e.clientX - d.x, d.oy + e.clientY - d.y);
+  });
   const end = () => {
     if (!d) return;
+    const moved = d.moved;
     d = null;
+    if (!moved) return;
     tourCard.classList.remove("is-dragging");
     tourCard.classList.add("is-moved");
     savePref("fraktul-tour-pos", JSON.stringify([tourCard.offsetLeft, tourCard.offsetTop]));
   };
   tourCard.addEventListener("pointerup", end);
   tourCard.addEventListener("pointercancel", end);
-  tourCard.addEventListener("dblclick", (e) => { if ((e.target as Element).closest(".tour-head") && !(e.target as Element).closest("button")) toggleCardMin(); });
+  // The press captured the pointer, so the double-click is aimed at the card itself: look at what is under it.
+  tourCard.addEventListener("dblclick", (e) => {
+    const at = document.elementFromPoint(e.clientX, e.clientY);
+    if (at && tourCard.contains(at) && at.closest(".tour-head") && !at.closest("button")) toggleCardMin();
+  });
   try {
     const p = JSON.parse(pref("fraktul-tour-pos", "null"));
     if (Array.isArray(p)) { tourCard.style.left = `${p[0]}px`; tourCard.style.top = `${p[1]}px`; tourCard.classList.add("is-moved"); }
@@ -1329,7 +1380,8 @@ function toggleCardMin() {
 // ───────────── keys, hash, theme, start ─────────────
 document.addEventListener("keydown", (e) => {
   const t = e.target as HTMLElement;
-  if (t.matches("input, textarea") || toursDlg.open) return;
+  // A modal dialog (the tours, saving a recording) has the keys; the map behind it is out of reach.
+  if (t.matches("input, textarea") || document.querySelector("dialog:modal")) return;
   if (e.key === "/") { e.preventDefault(); search.focus(); }
   // Up a level: Backspace or U. With the mouse locked in 3D, Esc belongs to the browser (it gives the mouse back),
   // so these are the keys that climb out of a level there.
