@@ -42,6 +42,8 @@
     "build": "node bin/fraktul.ts build example/model.yaml --out example-dist",
     "check": "node bin/fraktul.ts check example/model.yaml",
     "test": "node --test test/*.test.ts && node bin/fraktul.ts check example/model.yaml && node bin/fraktul.ts check example/shop/model.yaml",
+    "e2e": "playwright test",
+    "e2e:build": "rm -rf e2e-dist && FRAKTUL_SITE=1 node bin/fraktul.ts build example/model.yaml --out e2e-dist && FRAKTUL_HOME=/fraktuls node bin/fraktul.ts build example/model.yaml --out e2e-dist/fraktuls/fraktul",
     "site:dev": "FRAKTUL_SITE=1 node bin/fraktul.ts dev example/model.yaml --port 8095",
     "site:build": "FRAKTUL_SITE=1 BASCIK_SITE_URL=https://fraktul.dev node bin/fraktul.ts build example/model.yaml --out site-dist && npm run fraktuls:build",
     "site:build:preview": "FRAKTUL_SITE=1 FRAKTUL_PREVIEW=1 node bin/fraktul.ts build example/model.yaml --out site-dist && npm run fraktuls:build",

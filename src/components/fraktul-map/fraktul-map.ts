@@ -482,13 +482,16 @@ function markSelected(rid?: string) {
 
 // ───────────── peek: hover a box to see what is inside ─────────────
 const peekCache = new Map<string, string>();
-let peekTimer = 0, peekFor = "";
+let peekTimer = 0, hideTimer = 0, peekFor = "";
+// Leaving the box only starts the hide: the pointer has to cross the gap (and any edges in it) to reach the card's
+// Open button. Reaching the card or coming back to the box within the grace time keeps it.
+const PEEK_GRACE = 300;
 board.addEventListener("pointerover", (e) => {
   // A preview on hover needs a mouse: on a touch screen the tap opens the block instead.
   if ((e as PointerEvent).pointerType !== "mouse") return;
   const b = boxFromEvent(e);
   if (!b || !b.target || b.expanded || drag?.moved) return;
-  if (peekFor === b.rid) return;
+  if (peekFor === b.rid) { clearTimeout(hideTimer); return; }
   clearTimeout(peekTimer);
   const g = ridElement(e.target as Element)!;
   peekTimer = window.setTimeout(() => showPeek(b, g), 380);
@@ -497,13 +500,20 @@ board.addEventListener("pointerout", (e) => {
   const to = (e as PointerEvent).relatedTarget as Element | null;
   if (to && (to.closest(".peek") || ridElement(to)?.dataset.rid === peekFor)) return;
   clearTimeout(peekTimer);
-  hidePeek();
+  if (!peek.hidden) laterHidePeek();
 });
-peek.addEventListener("pointerleave", hidePeek);
-function hidePeek() { peek.hidden = true; peekFor = ""; }
+peek.addEventListener("pointerenter", () => clearTimeout(hideTimer));
+peek.addEventListener("pointerleave", (e) => {
+  const to = e.relatedTarget as Element | null;
+  if (to && ridElement(to)?.dataset.rid === peekFor) return;
+  laterHidePeek();
+});
+function laterHidePeek() { clearTimeout(hideTimer); hideTimer = window.setTimeout(hidePeek, PEEK_GRACE); }
+function hidePeek() { clearTimeout(hideTimer); peek.hidden = true; peekFor = ""; }
 
 async function showPeek(b: Box, g: Element) {
   const key = b.target!;
+  clearTimeout(hideTimer);
   peekFor = b.rid;
   logEvent({ kind: "point", rid: b.rid });
   const head = el("div", "peek-head", el("strong", null, b.title), chip(key));
@@ -533,13 +543,19 @@ async function showPeek(b: Box, g: Element) {
 }
 function placePeek(g: Element) {
   const r = g.getBoundingClientRect(), c = canvas.getBoundingClientRect();
-  const w = peek.offsetWidth, h = peek.offsetHeight;
-  let x = r.right - c.left + 12, y = r.top - c.top;
-  if (x + w > c.width - 8) x = r.left - c.left - w - 12;
-  if (x < 8) x = Math.max(8, Math.min(c.width - w - 8, r.left - c.left));
-  if (y + h > c.height - 8) y = Math.max(8, c.height - h - 8);
+  const w = peek.offsetWidth, h = peek.offsetHeight, gap = 12;
+  const box = { left: r.left - c.left, right: r.right - c.left, top: r.top - c.top, bottom: r.bottom - c.top };
+  const clampX = (x: number) => Math.max(8, Math.min(c.width - w - 8, x));
+  const clampY = (y: number) => Math.max(8, Math.min(c.height - h - 8, y));
+  // Beside the box if it fits, else below or above it; never on top of the box the pointer is on.
+  let x: number, y: number;
+  if (box.right + gap + w <= c.width - 8) { x = box.right + gap; y = clampY(box.top); }
+  else if (box.left - gap - w >= 8) { x = box.left - gap - w; y = clampY(box.top); }
+  else if (box.bottom + gap + h <= c.height - 8) { x = clampX(box.left); y = box.bottom + gap; }
+  else if (box.top - gap - h >= 8) { x = clampX(box.left); y = box.top - gap - h; }
+  else { x = clampX(box.right + gap); y = clampY(box.top); }
   peek.style.left = `${x}px`;
-  peek.style.top = `${Math.max(8, y)}px`;
+  peek.style.top = `${y}px`;
 }
 
 // ───────────── breadcrumbs ─────────────

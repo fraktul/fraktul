@@ -43,6 +43,11 @@ jobs:
         run: npm run shop:setup
       - name: Unit tests and the example model's check
         run: npm test
+      # The map and the site in Chromium, driven like a reader drives them: hover, click, keys, tours (e2e/).
+      - name: Install Chromium for the e2e tests
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: npm run e2e
       - name: Build fraktul.dev
         run: npm run site:build:preview
       # Every internal link and #fragment must lead somewhere, and every page needs its head tags.
