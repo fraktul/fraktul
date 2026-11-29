@@ -125,7 +125,8 @@ tours:
     title: Follow one order
     summary: From the customer's click to the money arriving.
     steps:
-      - view: shop                 # whose diagram is on screen (a node with a diagram)
+      - id: order-starts           # names the step's audio file; letters, digits, - and _
+        view: shop                 # whose diagram is on screen (a node with a diagram)
         focus: [web, checkout]     # boxes in that diagram to light up
         title: It starts in the browser
         text: The web app sends the cart to checkout.
