@@ -24,7 +24,7 @@ html:has(body.site) { height: auto; scroll-padding-top: var(--anchor-scroll-offs
 /* Documentation: a pearl sidebar beside readable prose on a flat surface; code is a dark glass screen with a chrome rim;
    primary moves (prev / next, the hub's calls to action) are liquid-chrome pills. No foil here: that is the logo's. */
 .docs-main { background: linear-gradient(180deg, var(--paper) 0%, var(--paper-2) 100%); min-height: 70vh; }
-.docs-eyebrow { display: block; font: 400 11px/1 var(--display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 14px; }
+.docs-eyebrow { display: block; font: 400 11px/1.5 var(--display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 14px; }
 .docs-lede { font: 500 18px/1.55 var(--body); color: var(--ink-2); margin: 0; max-width: 60ch; }
 
 /* Page layout: sidebar | article | on this page. */
