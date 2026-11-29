@@ -187,7 +187,7 @@ test.describe("search", () => {
     await expect(items(page)).toHaveCount(1);
     await expect(items(page).first()).toContainText("buildSite()");
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(new RegExp(`#${encodeURIComponent("fn:fraktul:src/lib/build.ts#buildSite").replace(/[.]/g, "\\.")}$`));
+    await expect(page).toHaveURL(new RegExp(`#${encodeURIComponent("fn:fraktul:src/lib/build.ts#buildSite").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
     await expect(crumbs(page).last()).toHaveText("buildSite()");
     await expect(crumbs(page).filter({ hasText: "build.ts" })).toHaveCount(1);
     await expect(panel(page)).toContainText("buildSite");
@@ -198,7 +198,7 @@ test.describe("search", () => {
     await searchFor(page, "fraktul-map.ts");
     await expect(items(page).first()).toContainText("src/components/fraktul-map/fraktul-map.ts");
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(new RegExp(`#${encodeURIComponent("file:fraktul:src/components/fraktul-map/fraktul-map.ts").replace(/[.]/g, "\\.")}$`));
+    await expect(page).toHaveURL(new RegExp(`#${encodeURIComponent("file:fraktul:src/components/fraktul-map/fraktul-map.ts").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
     await expect(crumbs(page).last()).toHaveText("fraktul-map.ts");
     await expect(page.getByTestId("fraktul-map-canvas").locator("svg g.node").first()).toBeVisible();
   });
@@ -244,7 +244,7 @@ test.describe("search", () => {
     await glideTo(page, fn);
     await page.mouse.down();
     await page.mouse.up();
-    await expect(page).toHaveURL(new RegExp(`#${encodeURIComponent("fn:fraktul:src/lib/check.ts#checkModel").replace(/[.]/g, "\\.")}$`));
+    await expect(page).toHaveURL(new RegExp(`#${encodeURIComponent("fn:fraktul:src/lib/check.ts#checkModel").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
     await expect(crumbs(page).last()).toHaveText("checkModel()");
   });
 
@@ -338,7 +338,7 @@ test.describe("search", () => {
     await expect(crumbs(page).last()).toHaveText("build.ts");
     await searchFor(page, "checkModel");
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(new RegExp(`#${encodeURIComponent("fn:fraktul:src/lib/check.ts#checkModel").replace(/[.]/g, "\\.")}$`));
+    await expect(page).toHaveURL(new RegExp(`#${encodeURIComponent("fn:fraktul:src/lib/check.ts#checkModel").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
     await expect(crumbs(page).last()).toHaveText("checkModel()");
     await expect(crumbs(page).filter({ hasText: "check.ts" })).toHaveCount(1);
     await expect(crumbs(page).filter({ hasText: /^build\.ts$/ })).toHaveCount(0);

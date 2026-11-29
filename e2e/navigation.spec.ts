@@ -298,7 +298,8 @@ test.describe("the brand", () => {
     await openMap(page, "model-file");
     const home = page.getByTestId("fraktul-map-home");
     await expect(home).toHaveText("fraktul");
-    await expect(home).toHaveAttribute("href", "/fraktuls");
+    // The page writes the link out in full (only http and https addresses are let through).
+    await expect(home).toHaveAttribute("href", new URL("/fraktuls", page.url()).href);
     await home.click();
     await expect(page).toHaveURL(/\/fraktuls$/);
     await expect(page).toHaveTitle(/Fraktuls/);

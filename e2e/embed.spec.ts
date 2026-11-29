@@ -24,7 +24,7 @@ test.describe("embedded in another page", () => {
     const f = page.frameLocator('[data-testid="embed"]');
     const home = f.getByTestId("fraktul-map-home");
     await expect(home).toHaveAttribute("target", "_blank");
-    await expect(home).toHaveAttribute("href", `${MAP}#build`);
+    await expect(home).toHaveAttribute("href", new URL(`${MAP}#build`, page.url()).href);
     await f.locator("svg g.node").filter({ hasText: "Read the code" }).first().click();
     await expect(home).toHaveAttribute("href", /#read-the-code|#[^/]*code/);
     const [tab] = await Promise.all([page.context().waitForEvent("page"), home.click()]);
