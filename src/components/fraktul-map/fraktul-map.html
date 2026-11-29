@@ -57,6 +57,11 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
       </div>
       <aside class="tour-card" id="tour-card" hidden data-testid="fraktul-map-tour-card"></aside>
       <div class="peek" id="peek" hidden role="tooltip" data-testid="fraktul-map-peek"></div>
+      <div class="rec-bar" id="rec-bar" hidden data-testid="fraktul-map-rec-bar">
+        <span class="rec-dot" aria-hidden="true"></span><strong>Recording</strong> <span class="mono" id="rec-time" data-testid="fraktul-map-rec-time">0:00</span>
+        <span class="muted small rec-hint">Talk and click through the fraktul.</span>
+        <button class="btn small" id="rec-stop" type="button" data-testid="fraktul-map-rec-stop">Stop</button>
+      </div>
     </section>
     <aside class="panel" id="panel" aria-label="Details" data-testid="fraktul-map-panel"></aside>
   </main>
@@ -66,29 +71,23 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
       <h2>Tours: follow the data</h2>
       <button class="btn icon" id="tours-close" type="button" title="Close" data-testid="fraktul-map-tours-close">×</button>
     </div>
-    <ol class="tour-list" id="tour-list"></ol>
+    <ol class="tour-list" id="tour-list" data-testid="fraktul-map-tour-list"></ol>
     <div class="tours-foot">
       <button class="btn rec" id="rec-start" type="button" data-testid="fraktul-map-record">● Record a walkthrough</button>
       <span class="muted small">Talk while you click through the fraktul; your voice and every step you take are saved together.</span>
     </div>
   </dialog>
 
-  <div class="rec-bar" id="rec-bar" hidden data-testid="fraktul-map-rec-bar">
-    <span class="rec-dot" aria-hidden="true"></span><strong>Recording</strong> <span class="mono" id="rec-time">0:00</span>
-    <span class="muted small">Talk and click through the fraktul.</span>
-    <button class="btn small" id="rec-stop" type="button" data-testid="fraktul-map-rec-stop">Stop</button>
-  </div>
-
   <dialog class="tours rec-save" id="rec-save" data-testid="fraktul-map-rec-save">
     <form method="dialog" class="rec-form">
-      <h2>Save the walkthrough (<span id="rec-len">0:00</span>)</h2>
+      <h2>Save the walkthrough (<span id="rec-len" data-testid="fraktul-map-rec-len">0:00</span>)</h2>
       <label for="rec-title">Title</label>
       <input id="rec-title" type="text" placeholder="How a question gets answered" data-testid="fraktul-map-rec-title" />
       <label for="rec-summary">One line about it</label>
       <input id="rec-summary" type="text" placeholder="What someone will learn from it" data-testid="fraktul-map-rec-summary" />
       <label for="rec-by">Your name</label>
       <input id="rec-by" type="text" data-testid="fraktul-map-rec-by" />
-      <p class="muted small" id="rec-done" hidden></p>
+      <p class="muted small" id="rec-done" hidden data-testid="fraktul-map-rec-done"></p>
       <div class="rec-actions">
         <button class="btn" id="rec-preview" type="button" data-testid="fraktul-map-rec-preview">Play it back</button>
         <button class="btn" id="rec-discard" type="button" data-testid="fraktul-map-rec-discard">Discard</button>

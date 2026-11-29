@@ -23,7 +23,7 @@ async function startRecording(page: Page): Promise<void> {
 }
 
 /** The recording bar's clock; waiting for it to reach a second paces the moves, so each lands at its own time. */
-const clock = (page: Page) => page.getByTestId(ids.bar).locator(".mono");
+const clock = (page: Page) => page.getByTestId("fraktul-map-rec-time");
 async function waitSecond(page: Page, s: number): Promise<void> {
   await expect(clock(page)).toHaveText(`0:${String(s).padStart(2, "0")}`, { timeout: 5000 });
 }
@@ -31,8 +31,7 @@ async function waitSecond(page: Page, s: number): Promise<void> {
 /**
  * Records: select the plain box "You write model.yaml" (second 1), point at "Check" by hovering until its card shows
  * (second 2), open "Model file" (second 3), then Stop at `stopAt` seconds. The save dialog is open afterwards.
- * The default leaves time after the last move: the recorded audio starts a little after the clock (see the fixme test
- * on the last move), and the replay ends with the audio.
+ * The default leaves time after the last move, so the replay plays on for a while after it.
  */
 async function recordWalk(page: Page, stopAt = 5): Promise<void> {
   await startRecording(page);
@@ -83,14 +82,28 @@ test.describe("recording a walkthrough", () => {
     await waitSecond(page, 2);
   });
 
-  // BUG: the bar is centred over the top bar, on top of the search field, so a recorder cannot see or click search.
-  test.fixme("the recording bar does not cover the top bar's search field", async ({ page }) => {
+  test("the recording bar does not cover the top bar's search field, the legend or the details panel", async ({ page }) => {
     await openMap(page);
     await startRecording(page);
     const bar = (await page.getByTestId(ids.bar).boundingBox())!;
-    const search = (await page.getByTestId("fraktul-map-search").boundingBox())!;
-    const overlap = Math.max(0, Math.min(bar.x + bar.width, search.x + search.width) - Math.max(bar.x, search.x)) * Math.max(0, Math.min(bar.y + bar.height, search.y + search.height) - Math.max(bar.y, search.y));
-    expect(overlap).toBe(0);
+    for (const id of ["fraktul-map-search", "fraktul-map-legend", ids.panel]) {
+      const o = (await page.getByTestId(id).boundingBox())!;
+      const overlap = Math.max(0, Math.min(bar.x + bar.width, o.x + o.width) - Math.max(bar.x, o.x)) * Math.max(0, Math.min(bar.y + bar.height, o.y + o.height) - Math.max(bar.y, o.y));
+      expect(overlap, `the bar over ${id}`).toBe(0);
+    }
+  });
+
+  test("on a phone the recording bar is one line, over the diagram and not the details under it", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openMap(page);
+    await startRecording(page);
+    const bar = (await page.getByTestId(ids.bar).boundingBox())!;
+    const canvas = (await page.getByTestId("fraktul-map-canvas").boundingBox())!;
+    expect(bar.height).toBeLessThan(50);
+    expect(bar.x).toBeGreaterThanOrEqual(canvas.x);
+    expect(bar.x + bar.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+    expect(bar.y + bar.height).toBeLessThanOrEqual(canvas.y + canvas.height);
+    await expect(page.getByTestId(ids.stop)).toBeInViewport();
   });
 
   test("Stop hides the bar and opens the save dialog with the length, empty fields and focus in Title", async ({ page }) => {
@@ -132,9 +145,8 @@ test.describe("recording a walkthrough", () => {
     await expect(card).toBeHidden({ timeout: 10_000 });
   });
 
-  // BUG: the recorded audio starts about half a second after the recording's clock, so it ends before the last
-  // moves' times; the replay stops when the audio ends and drops them (here: opening "Model file").
-  test.fixme("Play it back replays every move, including one made just before Stop", async ({ page }) => {
+  // The recorded audio can end a little before the time of a move made just before Stop: the replay still makes it.
+  test("Play it back replays every move, including one made just before Stop", async ({ page }) => {
     await openMap(page);
     await recordWalk(page, 3);
     await page.getByTestId(ids.preview).click();
@@ -147,7 +159,7 @@ test.describe("recording a walkthrough", () => {
     await recordWalk(page);
     await page.getByTestId(ids.preview).click();
     const card = page.getByTestId(ids.card);
-    const play = card.locator(".player button");
+    const play = card.getByTestId("fraktul-map-tour-play");
     await expect(play).toHaveText("❚❚");
     await expect(page).toHaveURL(/#fraktul$/);
     await page.locator("body").press(" ");
@@ -167,24 +179,23 @@ test.describe("recording a walkthrough", () => {
     // Stop once "Check" is pointed at, before the recording reaches "Model file": the card and the pointer mark go,
     // and the map stays where it is.
     await expect(box(page, "Check")).toHaveClass(/is-point/);
-    await card.getByTitle("Stop").click();
+    await card.getByTestId("fraktul-map-replay-stop").click();
     await expect(card).toBeHidden();
     await expect(page.locator(".is-point")).toHaveCount(0);
     await page.waitForTimeout(5000); // longer than the rest of the recording: no move may land after Stop
     await expect(page).toHaveURL(/#fraktul$/);
   });
 
-  // BUG: until it has played most of the way, a fresh recording's audio (MediaRecorder WebM) has duration Infinity,
-  // and the bar's click handler multiplies by it: "Failed to set the 'currentTime' property ... non-finite", so
-  // nothing seeks. (A shipped recording seeks fine: see "recordings shipped with the map".)
-  test.fixme("clicking early in the progress bar seeks back, and the moves after that point are undone", async ({ page }) => {
+  // Until it has played through, a fresh recording's audio (MediaRecorder WebM) says its duration is Infinity: the
+  // bar seeks by the recording's own length instead.
+  test("clicking early in the progress bar seeks back, and the moves after that point are undone", async ({ page }) => {
     await openMap(page);
     await recordWalk(page);
     await page.getByTestId(ids.preview).click();
     const card = page.getByTestId(ids.card), panel = page.getByTestId(ids.panel);
     await expect(panel).toContainText("A plain box"); // the selection, a second in
-    await card.locator(".player button").click(); // pause, so time stays where the click puts it
-    const bar = (await card.locator(".progress").boundingBox())!;
+    await card.getByTestId("fraktul-map-tour-play").click(); // pause, so time stays where the click puts it
+    const bar = (await card.getByTestId("fraktul-map-tour-progress").boundingBox())!;
     await page.mouse.click(bar.x + 2, bar.y + bar.height / 2);
     await expect(card).toContainText(/0:00 \/ 0:0[56]/);
     await expect(panel).not.toContainText("A plain box");
@@ -224,7 +235,7 @@ test.describe("recording a walkthrough", () => {
     expect(ts[3]).toBeLessThanOrEqual(rec.duration);
     // The dialog stays, and says where the file went and how to add it to the map.
     await expect(save).toBeVisible();
-    await expect(save).toContainText(`Saved ${name} to your downloads`);
+    await expect(page.getByTestId("fraktul-map-rec-done")).toContainText(`Saved ${name} to your downloads`);
     await expect(save).toContainText(`fraktul import-recording ~/Downloads/${name}`);
   });
 
@@ -266,9 +277,8 @@ test.describe("recording a walkthrough", () => {
     await expect(page).toHaveURL(/#model-file$/);
   });
 
-  // BUG: the page's keydown handler skips only the Tours dialog, so with the save dialog open and focus off its
-  // fields (a click on its heading), U or Backspace climbs the map behind the modal.
-  test.fixme("the map's keys do nothing behind the open save dialog", async ({ page }) => {
+  // Focus off the dialog's fields (a click on its heading): U or Backspace must not climb the map behind the modal.
+  test("the map's keys do nothing behind the open save dialog", async ({ page }) => {
     await openMap(page);
     await recordWalk(page);
     await page.getByTestId(ids.save).getByRole("heading").click();
@@ -279,8 +289,7 @@ test.describe("recording a walkthrough", () => {
     await expect(page).toHaveURL(/#model-file$/);
   });
 
-  // BUG: Stop opens the save dialog without hiding the "Saved ….json" note from the previous save.
-  test.fixme("a second recording's save dialog does not still say the first was saved", async ({ page }) => {
+  test("a second recording's save dialog does not still say the first was saved", async ({ page }) => {
     await openMap(page);
     await startRecording(page);
     await page.getByTestId(ids.stop).click();
@@ -294,6 +303,7 @@ test.describe("recording a walkthrough", () => {
     await startRecording(page);
     await page.getByTestId(ids.stop).click();
     await expect(save).toBeVisible();
+    await expect(page.getByTestId("fraktul-map-rec-done")).toBeHidden();
     await expect(save).not.toContainText("Saved ");
   });
 
@@ -355,7 +365,7 @@ test.describe("recordings shipped with the map", () => {
   test("a shipped recording is listed with the tours, with who made it, its length and date", async ({ page }) => {
     await openMap(page);
     await page.getByTestId(ids.tours).click();
-    const item = page.getByTestId(ids.dialog).getByRole("listitem").filter({ hasText: "How it is checked" });
+    const item = page.getByTestId(ids.dialog).getByTestId("fraktul-map-recording-item").filter({ hasText: "How it is checked" });
     await expect(item).toBeVisible();
     await expect(item).toContainText("Recorded walkthrough");
     await expect(item).toContainText("From the YAML file to a checked map");
@@ -368,7 +378,7 @@ test.describe("recordings shipped with the map", () => {
   test("Play closes the dialog and replays the recording's moves in time with its audio", async ({ page }) => {
     await openMap(page, "model-file");
     await page.getByTestId(ids.tours).click();
-    const item = page.getByTestId(ids.dialog).getByRole("listitem").filter({ hasText: "How it is checked" });
+    const item = page.getByTestId(ids.dialog).getByTestId("fraktul-map-recording-item").filter({ hasText: "How it is checked" });
     await item.getByRole("button", { name: "▶ Play" }).click();
     await expect(page.getByTestId(ids.dialog)).toBeHidden();
     const card = page.getByTestId(ids.card);
@@ -385,18 +395,18 @@ test.describe("recordings shipped with the map", () => {
   test("clicking the start of the progress bar replays the moves again from the beginning", async ({ page }) => {
     await openMap(page);
     await page.getByTestId(ids.tours).click();
-    await page.getByTestId(ids.dialog).getByRole("listitem").filter({ hasText: "How it is checked" }).getByRole("button", { name: "▶ Play" }).click();
+    await page.getByTestId(ids.dialog).getByTestId("fraktul-map-recording-item").filter({ hasText: "How it is checked" }).getByRole("button", { name: "▶ Play" }).click();
     const card = page.getByTestId(ids.card), panel = page.getByTestId(ids.panel);
     await expect(page).toHaveURL(/#model-file$/);
-    await card.locator(".player button").click(); // pause, so the end does not close the card
-    await expect(card.locator(".player button")).toHaveText("▶");
-    const bar = (await card.locator(".progress").boundingBox())!;
+    await card.getByTestId("fraktul-map-tour-play").click(); // pause, so the end does not close the card
+    await expect(card.getByTestId("fraktul-map-tour-play")).toHaveText("▶");
+    const bar = (await card.getByTestId("fraktul-map-tour-progress").boundingBox())!;
     await page.mouse.click(bar.x + 2, bar.y + bar.height / 2);
     await expect(page).toHaveURL(/#fraktul$/);
     await expect(panel).not.toContainText("A plain box");
     await expect(card).toContainText("0:00 / 0:03");
     // Played on from there, the moves come again.
-    await card.locator(".player button").click();
+    await card.getByTestId("fraktul-map-tour-play").click();
     await expect(panel).toContainText("A plain box");
     await expect(page).toHaveURL(/#model-file$/);
   });

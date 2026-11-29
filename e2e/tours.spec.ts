@@ -49,10 +49,12 @@ const card = (page: Page) => page.getByTestId("fraktul-map-tour-card");
 const dialog = (page: Page) => page.getByTestId("fraktul-map-tours-dialog");
 const toursBtn = (page: Page) => page.getByTestId("fraktul-map-tours");
 /** A tour's entry in the Tours dialog, by its title. */
-const entry = (page: Page, title: string) => dialog(page).getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-const next = (page: Page) => card(page).getByRole("button", { name: "Next →" });
-const prev = (page: Page) => card(page).getByRole("button", { name: "← Back" });
-const counter = (page: Page, text: string) => expect(card(page).locator(".tour-head")).toContainText(text);
+const entry = (page: Page, title: string) => dialog(page).getByTestId("fraktul-map-tour-item").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+const next = (page: Page) => card(page).getByTestId("fraktul-map-tour-next");
+const prev = (page: Page) => card(page).getByTestId("fraktul-map-tour-prev");
+/** The card's title bar: the tour and which stop of it. */
+const stepLabel = (page: Page) => card(page).getByTestId("fraktul-map-tour-step");
+const counter = (page: Page, text: string) => expect(stepLabel(page)).toContainText(text);
 
 /** The ids of the boxes the tour has lit on the level on screen, sorted. */
 const lit = (page: Page) => page.getByTestId("fraktul-map-canvas").locator("svg g.node.is-focus")
@@ -143,8 +145,7 @@ test.describe("the Tours dialog", () => {
     await expect(dialog(page)).toBeVisible();
   });
 
-  // BUG: the Tours button is shipped with aria-expanded="false" and nothing ever sets it to "true".
-  test.fixme("the Tours button says whether the dialog is open (aria-expanded)", async ({ page }) => {
+  test("the Tours button says whether the dialog is open (aria-expanded)", async ({ page }) => {
     await openStubbed(page);
     await expect(toursBtn(page)).toHaveAttribute("aria-expanded", "false");
     await toursBtn(page).click();
@@ -216,7 +217,7 @@ test.describe("reading a tour", () => {
     await startFromDialog(page, "How fraktul works", "Read");
     await next(page).click();
     await counter(page, "2 of 6");
-    await card(page).getByTitle("End the tour").click();
+    await card(page).getByRole("button", { name: "End the tour" }).click();
     await expect(card(page)).toBeHidden();
     await expect(page).toHaveURL(/#fraktul$/);
     await expect.poll(() => lit(page)).toEqual([]);
@@ -313,7 +314,7 @@ test.describe("reading a tour", () => {
     await fold.click();
     await expect.poll(() => folded(page)).toBe(true);
     await expect(next(page)).toBeHidden();
-    await expect(card(page).locator(".tour-head")).toBeVisible();
+    await expect(stepLabel(page)).toBeVisible();
     // On the tour's own level, Back to the tour just unfolds it.
     await card(page).getByRole("button", { name: "Back to the tour" }).click();
     await expect.poll(() => folded(page)).toBe(false);
@@ -326,21 +327,20 @@ test.describe("reading a tour", () => {
     await expect(next(page)).toBeVisible();
   });
 
-  // BUG: a press on the title bar starts a drag with setPointerCapture, so the dblclick is retargeted to the card
-  // itself and its `closest(".tour-head")` check fails: double-clicking the bar never folds the card.
-  test.fixme("a double-click on the title bar folds the card and unfolds it", async ({ page }) => {
+  // A press on the title bar captures the pointer for a drag, so the double-click is aimed at the card itself.
+  test("a double-click on the title bar folds the card and unfolds it", async ({ page }) => {
     await openStubbed(page);
     await startFromDialog(page, "How fraktul works", "Read");
-    await card(page).locator(".tour-head .eyebrow").dblclick();
+    await stepLabel(page).dblclick();
     await expect.poll(() => folded(page)).toBe(true);
-    await card(page).locator(".tour-head .eyebrow").dblclick();
+    await stepLabel(page).dblclick();
     await expect.poll(() => folded(page)).toBe(false);
   });
 
   test("the card can be dragged by its title bar, stays inside the map, and keeps its place after a reload", async ({ page }) => {
     await openStubbed(page);
     await startFromDialog(page, "How fraktul works", "Read");
-    const head = card(page).locator(".tour-head .eyebrow");
+    const head = stepLabel(page);
     const before = (await card(page).boundingBox())!, h = (await head.boundingBox())!;
     await page.mouse.move(h.x + 20, h.y + h.height / 2, { steps: 5 });
     await page.mouse.down();
@@ -392,20 +392,18 @@ test.describe("reading a tour", () => {
     await noLitBoxUnderCard(page, [1, 2, 3, 4, 5, 6]);
   });
 
-  // BUG: fit() leaves room beside the card only when the canvas is wider than 900px; at 1280x800 with the details
-  // panel open the canvas is 896px, so stop 1's lit boxes (Author, Model file) are drawn under the card.
-  test.fixme("at 1280x800 with the panel open, the card covers no lit box either", async ({ page }) => {
+  // With the details panel open the canvas is under 900px wide here: the diagram still makes room for the card.
+  test("at 1280x800 with the panel open, the card covers no lit box either", async ({ page }) => {
     await openStubbed(page);
     await noLitBoxUnderCard(page, [1, 2, 3, 4, 5, 6]);
   });
 
-  // BUG: the drag's pointerup marks the card as moved and saves a position even when the pointer never moved, so one
-  // click on the title bar pins the card for good and fit() stops leaving room for it.
-  test.fixme("a click on the title bar is not a drag: the diagram still leaves room for the card", async ({ page }) => {
+  // A card that was dragged keeps its place and the diagram stops making room for it, so a plain click must not pin it.
+  test("a click on the title bar is not a drag: the diagram still leaves room for the card", async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await openStubbed(page);
     await startFromDialog(page, "How fraktul works", "Read");
-    await card(page).locator(".tour-head .eyebrow").click();
+    await stepLabel(page).click();
     // Nothing was dragged, so nothing is remembered as the card's place.
     expect(await page.evaluate(() => localStorage.getItem("fraktul-tour-pos"))).toBeNull();
     await noLitBoxUnderCard(page, [1, 2, 3, 4, 5, 6]);
@@ -528,7 +526,7 @@ test.describe("narration", () => {
   test("captions follow the voice, and the time and progress bar move with it", async ({ page }) => {
     await openStubbed(page);
     await startFromDialog(page, "How fraktul works", "▶ Listen");
-    const caption = card(page).locator(".caption");
+    const caption = card(page).getByTestId("fraktul-map-tour-caption");
     await expect(caption).toBeVisible();
     await playTo(page, 1);
     await expect(caption).toHaveText("Welcome to fraktul.");
@@ -537,7 +535,7 @@ test.describe("narration", () => {
     await expect(caption).not.toHaveText("Welcome to fraktul.");
     await expect(caption).not.toHaveText("");
     await expect(card(page)).toContainText("0:12 / 0:25");
-    const fill = await card(page).locator(".progress .fill").evaluate((f) => parseFloat((f as HTMLElement).style.width));
+    const fill = await card(page).getByTestId("fraktul-map-tour-progress").locator(".fill").evaluate((f) => parseFloat((f as HTMLElement).style.width));
     expect(fill).toBeGreaterThan(40);
     expect(fill).toBeLessThan(60);
     // Past the last caption, the line is empty.
@@ -575,7 +573,7 @@ test.describe("narration", () => {
   test("clicking the progress bar seeks", async ({ page }) => {
     await openStubbed(page);
     await startFromDialog(page, "How fraktul works", "▶ Listen");
-    const bar = card(page).locator(".progress");
+    const bar = card(page).getByTestId("fraktul-map-tour-progress");
     const b = (await bar.boundingBox())!;
     await page.mouse.move(b.x + b.width * 0.75, b.y + b.height / 2, { steps: 5 });
     await page.mouse.click(b.x + b.width * 0.75, b.y + b.height / 2);
@@ -588,7 +586,7 @@ test.describe("narration", () => {
   test("the speed button cycles 1×, 1.25×, 1.5×, 0.85× and back", async ({ page }) => {
     await openStubbed(page);
     await startFromDialog(page, "How fraktul works", "▶ Listen");
-    const speed = card(page).getByTitle("Speed");
+    const speed = card(page).getByTestId("fraktul-map-tour-speed");
     await expect(speed).toHaveText("1×");
     for (const [label, rate] of [["1.25×", 1.25], ["1.5×", 1.5], ["0.85×", 0.85], ["1×", 1], ["1.25×", 1.25]] as const) {
       await speed.click();
@@ -597,16 +595,15 @@ test.describe("narration", () => {
     }
   });
 
-  // BUG: player() sets audio.playbackRate before showStep sets audio.src, and setting src runs the media load
-  // algorithm, which resets playbackRate to 1: the next stop plays at 1x while the button still says 1.25x.
-  test.fixme("the chosen speed carries to the next stop", async ({ page }) => {
+  // Setting the next stop's file resets the element's rate to the default, so the speed has to be set again.
+  test("the chosen speed carries to the next stop", async ({ page }) => {
     await openStubbed(page);
     await startFromDialog(page, "How fraktul works", "▶ Listen");
-    await card(page).getByTitle("Speed").click();
-    await expect(card(page).getByTitle("Speed")).toHaveText("1.25×");
+    await card(page).getByTestId("fraktul-map-tour-speed").click();
+    await expect(card(page).getByTestId("fraktul-map-tour-speed")).toHaveText("1.25×");
     await next(page).click();
     await counter(page, "2 of 6");
-    await expect(card(page).getByTitle("Speed")).toHaveText("1.25×");
+    await expect(card(page).getByTestId("fraktul-map-tour-speed")).toHaveText("1.25×");
     await expect.poll(async () => (await media(page)).rate).toBe(1.25);
   });
 
@@ -624,7 +621,7 @@ test.describe("narration", () => {
     await card(page).getByRole("button", { name: "▶ Listen" }).click();
     await expect.poll(async () => (await media(page)).paused).toBe(false);
     await finishAudio(page);
-    await expect(card(page).locator(".caption")).toHaveText("Pick a branch, or the tour carries on in a few seconds.");
+    await expect(card(page).getByTestId("fraktul-map-tour-caption")).toHaveText("Pick a branch, or the tour carries on in a few seconds.");
     // The grace period is the thing under test: still here after the 1.5 s a plain stop waits.
     await page.waitForTimeout(2500);
     await counter(page, "3 of 6");
@@ -649,7 +646,7 @@ test.describe("narration", () => {
     await card(page).getByRole("button", { name: "▶ Listen" }).click();
     await expect.poll(async () => (await media(page)).paused).toBe(false);
     await finishAudio(page);
-    await expect(card(page).locator(".caption")).toHaveText("End of the tour.");
+    await expect(card(page).getByTestId("fraktul-map-tour-caption")).toHaveText("End of the tour.");
     await page.waitForTimeout(2000);
     await counter(page, "6 of 6");
   });
@@ -657,7 +654,7 @@ test.describe("narration", () => {
   test("a read tour does not move on by itself", async ({ page }) => {
     await openStubbed(page);
     await startFromDialog(page, "How fraktul works", "▶ Listen");
-    await card(page).getByTitle("End the tour").click();
+    await card(page).getByRole("button", { name: "End the tour" }).click();
     await startFromDialog(page, "How fraktul works", "Read");
     // The audio element is the same one; an 'ended' from it must not drive a tour that is only being read.
     await finishAudio(page);
@@ -669,7 +666,7 @@ test.describe("narration", () => {
     await openStubbed(page);
     await startFromDialog(page, "How fraktul works", "▶ Listen");
     await expect.poll(async () => (await media(page)).paused).toBe(false);
-    await card(page).getByTitle("End the tour").click();
+    await card(page).getByRole("button", { name: "End the tour" }).click();
     await expect(card(page)).toBeHidden();
     await expect.poll(async () => (await media(page)).paused).toBe(true);
     // No auto-advance is left behind once the tour is over.
@@ -697,7 +694,7 @@ test.describe("narration", () => {
     await openStubbed(page, "model-file?tour=write-a-model&step=3");
     await card(page).getByRole("button", { name: "▶ Listen" }).click();
     await finishAudio(page);
-    await card(page).getByTitle("End the tour").click();
+    await card(page).getByRole("button", { name: "End the tour" }).click();
     await page.waitForTimeout(6500);
     await expect(card(page)).toBeHidden();
     await expect(page).toHaveURL(/#model-file$/);
