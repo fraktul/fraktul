@@ -80,8 +80,16 @@ html:has(body.site) { height: auto; scroll-padding-top: 72px; }
 .code-bar .copy.done { color: #b9f3d3; border-color: rgba(185, 243, 211, 0.45); }
 .code-block pre { margin: 0; padding: 16px 20px 18px; overflow-x: auto; color: #e6e8ec; font: 13.5px/1.7 var(--mono); background: none; border: 0; box-shadow: none; }
 .code-block pre code { font: inherit; background: none; padding: 0; border: 0; color: inherit; }
-.code-block .c { color: #8a929d; }
-.code-block .k { color: #a9bdff; }
+/* `font: inherit` above turns ligatures back on; code shows the characters typed (--> stays three characters). */
+.code-block pre code { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }
+/* Code colours (src/lib/docs.ts colours the examples at build time). The block is a dark screen in both themes. */
+.code-block {
+  --hl-foreground: #e6e8ec; --hl-token-comment: #8a929d; --hl-token-keyword: #a9bdff; --hl-token-string: #f3cf96;
+  --hl-token-string-expression: #b9f3d3; --hl-token-constant: #f7a9c4; --hl-token-function: #8fd3ff;
+  --hl-token-parameter: #e6e8ec; --hl-token-punctuation: #a3a9b2; --hl-token-link: #a9bdff;
+}
+.code-block .c { color: var(--hl-token-comment); }
+.code-block .k { color: var(--hl-token-keyword); }
 
 /* Callouts: a flat tinted surface with a coloured edge; the label says what kind. */
 .callout { margin: 20px 0; padding: 14px 18px 4px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--line)); border-left: 4px solid var(--tone); background: color-mix(in srgb, var(--tone) 7%, var(--sheet)); --tone: var(--accent); }
