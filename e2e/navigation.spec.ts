@@ -561,3 +561,24 @@ test.describe("code levels", () => {
   });
 });
 
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+
+  // Wrapped, a deep trail stood one crumb per line and took a quarter of the screen.
+  test("the trail is one line, drawn scrolled to where you are, beside an arrow-only Up", async ({ page }) => {
+    await openMap(page, FN_LOADMODEL);
+    const nav = (await page.getByTestId("fraktul-map-nav").boundingBox())!;
+    expect(nav.height).toBeLessThan(60);
+    const trail = page.getByTestId("fraktul-map-crumbs");
+    const here = (await trail.locator("li.here").boundingBox())!, t = (await trail.boundingBox())!;
+    expect(here.x).toBeGreaterThanOrEqual(t.x - 1);
+    expect(here.x + here.width).toBeLessThanOrEqual(t.x + t.width + 1);
+    await expect(page.getByTestId("fraktul-map-3d")).toBeInViewport({ ratio: 1 });
+    // The arrow alone shows; the button still says where it goes, for a screen reader and to the tests above.
+    await expect(up(page)).toHaveAccessibleName(/^Up to /);
+    expect((await up(page).boundingBox())!.width).toBeLessThan(60);
+    await up(page).tap();
+    await expect(trail.locator("li.here")).not.toHaveText("loadModel()");
+  });
+});

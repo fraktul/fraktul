@@ -193,6 +193,15 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .brand-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .legend { display: none; }
   .crumbs .view-tools { display: none; }
+  /* One row: the arrow, the trail on one line that scrolls sideways (drawn scrolled to the end), and 3D. Wrapped, the
+     trail stood one crumb per line and took a quarter of a phone's screen. */
+  .crumbs { gap: 8px; }
+  .btn.up { flex: none; min-width: 44px; padding-left: 0; padding-right: 0; }
+  .btn.up .up-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .crumbs ol { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; white-space: nowrap; }
+  .crumbs ol::-webkit-scrollbar { display: none; }
+  .crumbs li { flex: none; }
+  .crumbs .mode-3d { flex: none; }
 }
 
 /* Listening and recording */
