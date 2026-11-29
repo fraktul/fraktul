@@ -23,7 +23,7 @@ export const DEFAULT_VOICE = { model: "mlx-community/Kokoro-82M-bf16", voice: "a
 
 /** A step's narration as the renderer takes it: a cue moves the highlight, a line is one sentence spoken on its own. */
 export type Line = { cue: string[] } | { caption: string; speak: string };
-export type StepAudio = { file: string; duration: number; cues: { t: number; focus: string[] }[]; captions: { t: number; end: number; text: string }[]; hash?: string };
+export type StepAudio = { file: string; duration: number; cues: { t: number; focus: string[] }[]; captions: { t: number; end: number; text: string }[]; hash?: string; words?: string };
 export type Manifest = { tours: Record<string, { voice: string; model: string; steps: Record<string, StepAudio> }> };
 export type RenderJob = { model: string; voice: string; speed: number; render: typeof RENDER; out: string; manifest: string; steps: { tour: string; step: string; lines: Line[] }[] };
 
@@ -76,7 +76,15 @@ export function stepHash(lines: Line[], v: { model: string; voice: string; speed
   return createHash("sha256").update(JSON.stringify({ model: v.model, voice: v.voice, speed: v.speed, render: RENDER, lines })).digest("hex").slice(0, 24);
 }
 
-/** The narrated steps of a tour, with what each would say and its hash. A step with no sentence has no audio. */
+/**
+ * What a step says, without how it is spoken. The build compares this one, not the full hash: a later fraktul that
+ * mixes or encodes differently (RENDER) must not drop narration a project committed and cannot render again in CI.
+ */
+export function wordsHash(lines: Line[]): string {
+  return createHash("sha256").update(JSON.stringify(lines)).digest("hex").slice(0, 24);
+}
+
+/** The narrated steps of a tour, with what each would say and its hashes. A step with no sentence has no audio. */
 export function narration(m: Model, t: Tour, override?: string) {
   const v = voiceOf(m, t, override);
   const sayAs = m.voice?.say_as ?? {};
@@ -84,7 +92,7 @@ export function narration(m: Model, t: Tour, override?: string) {
     .filter((s): s is TourStep & { id: string; say: string } => !!s.say)
     .map((s) => ({ id: s.id, lines: linesOf(s.say, sayAs) }))
     .filter((s) => s.lines.some((l) => "speak" in l))
-    .map((s) => ({ ...s, hash: stepHash(s.lines, v) }));
+    .map((s) => ({ ...s, hash: stepHash(s.lines, v), words: wordsHash(s.lines) }));
 }
 
 export const voiceDir = (m: Model) => join(m.dir, ".fraktul", "voice");
@@ -127,7 +135,8 @@ export function updateVoice(m: Model, opts: { tour?: string; voice?: string; ren
     for (const s of steps) {
       const fresh = todo.includes(s);
       if (fresh && !made[s.id]) throw new Error(`fraktul voice: the renderer wrote no audio for ${t.id}/${s.id}`);
-      next[s.id] = fresh ? { ...made[s.id], hash: s.hash } : prev[s.id];
+      // A kept step said the same lines (its full hash covers them), so audio from before the words hash gets one.
+      next[s.id] = fresh ? { ...made[s.id], hash: s.hash, words: s.words } : { ...prev[s.id], words: s.words };
       if (fresh) spokenSteps.push(`${t.id}/${s.id}`);
     }
     prune(t.id, new Set(steps.map((s) => s.id)));

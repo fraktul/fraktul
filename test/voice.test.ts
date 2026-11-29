@@ -140,3 +140,34 @@ test("build: audio spoken with --voice is kept, since the build hashes with the 
   assert.deepEqual(Object.keys(site.voice.a.steps), ["a-one", "a-two"]);
   assert.deepEqual(Object.keys(site.voice.b.steps), ["b-one"]);
 });
+
+test("build: only the words decide whether audio is kept, so a release that renders differently keeps committed audio", async () => {
+  const dir = project(TOURS);
+  run(dir);
+  const path = join(voiceDir(loadModel(join(dir, "model.yaml"))), "voice.json");
+  const m = manifest(dir);
+  assert.ok(m.tours.a.steps["a-one"].words, "each step records a hash of its words");
+  m.tours.a.steps["a-one"].hash = "spoken-by-an-older-fraktul"; // RENDER changed since
+  delete m.tours.a.steps["a-two"].words; // a manifest from before the words hash
+  writeFileSync(path, JSON.stringify(m));
+  const tours = structuredClone(TOURS);
+  tours[0].steps[1].say = "The SKU moved.";
+  tours[1].steps[0].say = "Only one, changed.";
+  write(dir, tours);
+  const site = await buildSite(loadModel(join(dir, "model.yaml")));
+  assert.deepEqual(Object.keys(site.voice.a.steps), ["a-one", "a-two"]);
+  assert.deepEqual(Object.keys(site.voice.b.steps), [], "a step that now says something else is dropped");
+});
+
+test("voice: a manifest without words hashes gets them without speaking anything", () => {
+  const dir = project(TOURS);
+  run(dir);
+  const path = join(voiceDir(loadModel(join(dir, "model.yaml"))), "voice.json");
+  const words = manifest(dir);
+  assert.ok(words.tours.a.steps["a-one"].words);
+  const old = structuredClone(words);
+  for (const t of Object.values(old.tours) as any[]) for (const s of Object.values(t.steps) as any[]) delete s.words;
+  writeFileSync(path, JSON.stringify(old, null, 1) + "\n");
+  assert.deepEqual(run(dir).asked, []);
+  assert.deepEqual(manifest(dir), words);
+});

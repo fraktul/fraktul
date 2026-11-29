@@ -156,4 +156,5 @@ fold it to its title bar with **–**, and unfold it with the same button. The v
 the camera follows the tour from block to block.
 
 If you change a step's `say:` text, run `fraktul voice` again. Until you do, the build leaves out that step's audio
-rather than play what it used to say, and the audio of steps that no longer exist.
+rather than play what it used to say, and the audio of steps that no longer exist. The build looks only at the words:
+audio spoken with `--voice`, or by an older fraktul, still plays.

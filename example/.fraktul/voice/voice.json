@@ -43,7 +43,8 @@
        "text": "The file sits in the same repository as the code, so it changes in the same pull requests."
       }
      ],
-     "hash": "3c7d6d2d24812d525ed027c3"
+     "hash": "3c7d6d2d24812d525ed027c3",
+     "words": "89cf3379496a7e43d04cc4db"
     },
     "how-it-works-2": {
      "file": "voice/how-it-works/how-it-works-2.mp3",
@@ -78,7 +79,8 @@
        "text": "Run it in CI, and the map can never quietly drift from the code."
       }
      ],
-     "hash": "119837a8cd409be2af164188"
+     "hash": "119837a8cd409be2af164188",
+     "words": "ad787c6fdeb350409ef3f25f"
     },
     "how-it-works-3": {
      "file": "voice/how-it-works/how-it-works-3.mp3",
@@ -113,7 +115,8 @@
        "text": "None of it is written by hand, so none of it goes stale."
       }
      ],
-     "hash": "30843b32905960fb6806fb6b"
+     "hash": "30843b32905960fb6806fb6b",
+     "words": "277fe793e1713f500826c294"
     },
     "how-it-works-4": {
      "file": "voice/how-it-works/how-it-works-4.mp3",
@@ -149,7 +152,8 @@
        "text": "Hovering a block shows what is inside before you open it, and the Up button always takes you back."
       }
      ],
-     "hash": "cb1409748953db48a2089526"
+     "hash": "cb1409748953db48a2089526",
+     "words": "2dc7cacc16d7b8e349a38861"
     },
     "how-it-works-5": {
      "file": "voice/how-it-works/how-it-works-5.mp3",
@@ -184,7 +188,8 @@
        "text": "And when a person explains it better, anyone can record a walkthrough of their own, with their voice and every click saved together."
       }
      ],
-     "hash": "a082de56b88588df40f6e40f"
+     "hash": "a082de56b88588df40f6e40f",
+     "words": "547cad633386dba5f323a0bf"
     },
     "how-it-works-6": {
      "file": "voice/how-it-works/how-it-works-6.mp3",
@@ -219,7 +224,8 @@
        "text": "Pick a tour to go deeper."
       }
      ],
-     "hash": "fe8eb40fd073c12d51fa3081"
+     "hash": "fe8eb40fd073c12d51fa3081",
+     "words": "a3f80f2971a9dd03249ddc0a"
     }
    }
   },
@@ -260,7 +266,8 @@
        "text": "Give it a title people understand, and a one or two sentence summary: that summary is what the side panel shows, and what search finds."
       }
      ],
-     "hash": "59aca079901d3a1fed77b7f2"
+     "hash": "59aca079901d3a1fed77b7f2",
+     "words": "ab3e87662c66fdf0c54348e0"
     },
     "write-a-model-2": {
      "file": "voice/write-a-model/write-a-model-2.mp3",
@@ -305,7 +312,8 @@
        "text": "The kind, a component, a data store, a person, a service, changes the shape it gets in the 3D view."
       }
      ],
-     "hash": "0c91786598a6646445dc17ea"
+     "hash": "0c91786598a6646445dc17ea",
+     "words": "a23e98b9a4158f5ae34c2066"
     },
     "write-a-model-3": {
      "file": "voice/write-a-model/write-a-model-3.mp3",
@@ -341,7 +349,8 @@
        "text": "How diagrams chain together has its own tour."
       }
      ],
-     "hash": "fd0d347ee724cb53f1e4ea54"
+     "hash": "fd0d347ee724cb53f1e4ea54",
+     "words": "121f22cf4aa1229ade5d35cf"
     },
     "write-a-model-4": {
      "file": "voice/write-a-model/write-a-model-4.mp3",
@@ -387,7 +396,8 @@
        "text": "The check tries every anchor on every run."
       }
      ],
-     "hash": "38b40d79203408839a15a7dc"
+     "hash": "38b40d79203408839a15a7dc",
+     "words": "1e96832cd7ae39733f59c9f4"
     },
     "write-a-model-5": {
      "file": "voice/write-a-model/write-a-model-5.mp3",
@@ -422,7 +432,8 @@
        "text": "For anything else, a small live module next to the model returns tables, lists and bars, read straight from the project."
       }
      ],
-     "hash": "d7833dc4aa06055a2285738e"
+     "hash": "d7833dc4aa06055a2285738e",
+     "words": "d85bdc7cb24b52d4d954d28f"
     },
     "write-a-model-6": {
      "file": "voice/write-a-model/write-a-model-6.mp3",
@@ -468,7 +479,8 @@
        "text": "Write what a guide would say out loud, which is more than the card shows."
       }
      ],
-     "hash": "d5e0ccb762cf37c3f7477069"
+     "hash": "d5e0ccb762cf37c3f7477069",
+     "words": "d1a3cbfea0a57373bde8f672"
     }
    }
   },
@@ -504,7 +516,8 @@
        "text": "Because it only reads ids, you can write Mermaid the way you always have."
       }
      ],
-     "hash": "30f90aaf6a013dd23dc75928"
+     "hash": "30f90aaf6a013dd23dc75928",
+     "words": "2ee39db39c31796b33d10c1c"
     },
     "diagrams-that-chain-2": {
      "file": "voice/diagrams-that-chain/diagrams-that-chain-2.mp3",
@@ -539,7 +552,8 @@
        "text": "That is the whole trick that lets you build high level diagrams out of smaller ones."
       }
      ],
-     "hash": "7014abf5eb69301c73c976e8"
+     "hash": "7014abf5eb69301c73c976e8",
+     "words": "e0897dfeb5251e8e99d4be3e"
     },
     "diagrams-that-chain-3": {
      "file": "voice/diagrams-that-chain/diagrams-that-chain-3.mp3",
@@ -579,7 +593,8 @@
        "text": "The check makes sure the inner box really exists."
       }
      ],
-     "hash": "f400b8aa680e7e80023415d4"
+     "hash": "f400b8aa680e7e80023415d4",
+     "words": "104abc0baaa4a60f2e32049a"
     },
     "diagrams-that-chain-4": {
      "file": "voice/diagrams-that-chain/diagrams-that-chain-4.mp3",
@@ -614,7 +629,8 @@
        "text": "This map is full of them: open the Build the map block, and each step links to the function that does it."
       }
      ],
-     "hash": "08b19375bd941578f3b46d88"
+     "hash": "08b19375bd941578f3b46d88",
+     "words": "28101d762823a8849b319000"
     },
     "diagrams-that-chain-5": {
      "file": "voice/diagrams-that-chain/diagrams-that-chain-5.mp3",
@@ -639,7 +655,8 @@
        "text": "So a big overview can be made of the same small diagrams the teams keep up to date, with nothing copied and nothing to keep in sync."
       }
      ],
-     "hash": "2ff9ff5e97a34fc2384fecbc"
+     "hash": "2ff9ff5e97a34fc2384fecbc",
+     "words": "d4ad51cced7a615598c0d995"
     },
     "diagrams-that-chain-6": {
      "file": "voice/diagrams-that-chain/diagrams-that-chain-6.mp3",
@@ -679,7 +696,8 @@
        "text": "You write the top, the code writes the bottom."
       }
      ],
-     "hash": "a547546218354ed018110c6f"
+     "hash": "a547546218354ed018110c6f",
+     "words": "2ae451e1807e99f1d99f7a0d"
     }
    }
   },
@@ -721,7 +739,8 @@
        "text": "Drag to pan around, scroll to zoom, and press zero to fit the diagram to the screen again."
       }
      ],
-     "hash": "c4946bca5be619fb3f09b7ab"
+     "hash": "c4946bca5be619fb3f09b7ab",
+     "words": "0b0e42d36db23df4ec067119"
     },
     "explore-the-map-2": {
      "file": "voice/explore-the-map/explore-the-map-2.mp3",
@@ -756,7 +775,8 @@
        "text": "Move away, and it goes."
       }
      ],
-     "hash": "93694d1d3523429b5c537fd7"
+     "hash": "93694d1d3523429b5c537fd7",
+     "words": "c35d882ad930ae4b4676ee53"
     },
     "explore-the-map-3": {
      "file": "voice/explore-the-map/explore-the-map-3.mp3",
@@ -796,7 +816,8 @@
        "text": "And the address bar follows you, so you can share a link to exactly where you are."
       }
      ],
-     "hash": "7fc3be11b12ae9f002c197d0"
+     "hash": "7fc3be11b12ae9f002c197d0",
+     "words": "8ba944c5517a567b53060143"
     },
     "explore-the-map-4": {
      "file": "voice/explore-the-map/explore-the-map-4.mp3",
@@ -826,7 +847,8 @@
        "text": "When you want the whole screen for the diagram, hide the panel with the button at the top right, or press backslash."
       }
      ],
-     "hash": "ad0937019babe06bfc82bac0"
+     "hash": "ad0937019babe06bfc82bac0",
+     "words": "101aab6a2d40b2e0f6f3aa13"
     },
     "explore-the-map-5": {
      "file": "voice/explore-the-map/explore-the-map-5.mp3",
@@ -856,7 +878,8 @@
        "text": "Search covers every block, every file, every function, and every decision record, and takes you straight to it, opening every level on the way."
       }
      ],
-     "hash": "e90a511429ee063b78888554"
+     "hash": "e90a511429ee063b78888554",
+     "words": "23e69084c1bbf8b21242471f"
     },
     "explore-the-map-6": {
      "file": "voice/explore-the-map/explore-the-map-6.mp3",
@@ -891,7 +914,8 @@
        "text": "If you would rather look around without holding the button down, press L to lock the mouse, and Escape to let it go."
       }
      ],
-     "hash": "775def82a8a2711145565776"
+     "hash": "775def82a8a2711145565776",
+     "words": "e9493054e19775fc211229c0"
     },
     "explore-the-map-7": {
      "file": "voice/explore-the-map/explore-the-map-7.mp3",
@@ -932,7 +956,8 @@
        "text": "And the recorder lets you make tours of your own."
       }
      ],
-     "hash": "c07459e042ebb1f03cf9f55e"
+     "hash": "c07459e042ebb1f03cf9f55e",
+     "words": "d7925ca6b47aa440bf04ff9e"
     }
    }
   },
@@ -968,7 +993,8 @@
        "text": "Inside the text, a pair of double square brackets with box ids moves the highlight at that exact moment of the speech."
       }
      ],
-     "hash": "45fef5af2aab59b52cc392fa"
+     "hash": "45fef5af2aab59b52cc392fa",
+     "words": "382a333d9594e90c45bedff4"
     },
     "voice-tours-2": {
      "file": "voice/voice-tours/voice-tours-2.mp3",
@@ -998,7 +1024,8 @@
        "text": "Codes and numbers are read out digit by digit, and words the voice gets wrong can be spelled out the way they should sound."
       }
      ],
-     "hash": "817ee376c47e3fd87fe1f091"
+     "hash": "817ee376c47e3fd87fe1f091",
+     "words": "8b332427352ae52af04fef75"
     },
     "voice-tours-3": {
      "file": "voice/voice-tours/voice-tours-3.mp3",
@@ -1028,7 +1055,8 @@
        "text": "You pick the voice in the model file; this one is called Emma."
       }
      ],
-     "hash": "7d4103d6a095930ae5d1e7d3"
+     "hash": "7d4103d6a095930ae5d1e7d3",
+     "words": "6716e06a6f53c31f05f7e3ea"
     },
     "voice-tours-4": {
      "file": "voice/voice-tours/voice-tours-4.mp3",
@@ -1058,7 +1086,8 @@
        "text": "The rest comes straight from the cache, so re-running the voice after an edit takes seconds."
       }
      ],
-     "hash": "3718b89f1dfc1ac90ee60f12"
+     "hash": "3718b89f1dfc1ac90ee60f12",
+     "words": "36bb5e4dfcfc493dcce74d75"
     },
     "voice-tours-5": {
      "file": "voice/voice-tours/voice-tours-5.mp3",
@@ -1099,7 +1128,8 @@
        "text": "A step's file changes only when what it says changes, so the audio is committed with the model, and a pull request that edits one step changes one file."
       }
      ],
-     "hash": "4d0062bbcb9f900124edd25b"
+     "hash": "4d0062bbcb9f900124edd25b",
+     "words": "28bd45f06371ba61cd0f5fcf"
     }
    }
   },
@@ -1141,7 +1171,8 @@
        "text": "Rename a function the map names, and the check fails, telling you exactly which block to fix."
       }
      ],
-     "hash": "64df4d8a57407e96bf6cee84"
+     "hash": "64df4d8a57407e96bf6cee84",
+     "words": "337f5d86706792055437c08d"
     },
     "keep-it-true-2": {
      "file": "voice/keep-it-true/keep-it-true-2.mp3",
@@ -1161,7 +1192,8 @@
        "text": "Inside the diagrams, every at link must name a box that is really there, every block slash inner box must exist in that block's diagram, and every at expand must be a block with a diagram of its own."
       }
      ],
-     "hash": "213b17b806d10a36ef34d4cd"
+     "hash": "213b17b806d10a36ef34d4cd",
+     "words": "f85866cc19fc0b8aa35dc28e"
     },
     "keep-it-true-3": {
      "file": "voice/keep-it-true/keep-it-true-3.mp3",
@@ -1196,7 +1228,8 @@
        "text": "And every next step and branch must lead somewhere real."
       }
      ],
-     "hash": "13a263ec71cb1a6d4750c60b"
+     "hash": "13a263ec71cb1a6d4750c60b",
+     "words": "7bcc3b7ccad950f9331c6e3f"
     },
     "keep-it-true-4": {
      "file": "voice/keep-it-true/keep-it-true-4.mp3",
@@ -1226,7 +1259,8 @@
        "text": "Run the check with strict, and those fail too, so new code always lands on the map."
       }
      ],
-     "hash": "0f523e366510b52ca0d3ad3e"
+     "hash": "0f523e366510b52ca0d3ad3e",
+     "words": "e1d5b550d5713729da11a086"
     },
     "keep-it-true-5": {
      "file": "voice/keep-it-true/keep-it-true-5.mp3",
@@ -1251,7 +1285,8 @@
        "text": "This map, for example, asks for eight tours."
       }
      ],
-     "hash": "a1026144d0bfb27e98107657"
+     "hash": "a1026144d0bfb27e98107657",
+     "words": "9efae57281f1d4735f8ecaed"
     },
     "keep-it-true-6": {
      "file": "voice/keep-it-true/keep-it-true-6.mp3",
@@ -1282,7 +1317,8 @@
        "text": "Put it in your CI, next to the tests, and nobody can merge a change that breaks the map."
       }
      ],
-     "hash": "d7484199a22e9328bbd5c7fe"
+     "hash": "d7484199a22e9328bbd5c7fe",
+     "words": "9b96dfe908c532da9b81b2b1"
     }
    }
   },
@@ -1313,7 +1349,8 @@
        "text": "Open Tours, and press Record a walkthrough. fraktul records your microphone, and every level you open, every block you hover, and every block you click, with the exact time."
       }
      ],
-     "hash": "a6faae0ecb0474d9b83e167c"
+     "hash": "a6faae0ecb0474d9b83e167c",
+     "words": "46fa872e121b5f8c8e379dc3"
     },
     "record-a-walkthrough-2": {
      "file": "voice/record-a-walkthrough/record-a-walkthrough-2.mp3",
@@ -1354,7 +1391,8 @@
        "text": "The next build lists it under the tours."
       }
      ],
-     "hash": "179882a5ba8a99b646bde06a"
+     "hash": "179882a5ba8a99b646bde06a",
+     "words": "810272be55f2cc8fef0dd893"
     },
     "record-a-walkthrough-3": {
      "file": "voice/record-a-walkthrough/record-a-walkthrough-3.mp3",
@@ -1380,7 +1418,8 @@
        "text": "It is the closest thing to sitting next to you."
       }
      ],
-     "hash": "9421f73ebd2484f36ce71767"
+     "hash": "9421f73ebd2484f36ce71767",
+     "words": "f841367c49174172d0ad61e4"
     }
    }
   },
@@ -1422,7 +1461,8 @@
        "text": "Edit the model or the code, and the page rebuilds by itself."
       }
      ],
-     "hash": "f8ee3e4c7203ffc7931198dd"
+     "hash": "f8ee3e4c7203ffc7931198dd",
+     "words": "56a5f8c4961bece714cf19dc"
     },
     "publish-the-map-2": {
      "file": "voice/publish-the-map/publish-the-map-2.mp3",
@@ -1458,7 +1498,8 @@
        "text": "This site is built and deployed that way by CI, with a preview for every pull request."
       }
      ],
-     "hash": "071604fdf0b37c7ca0d1d67e"
+     "hash": "071604fdf0b37c7ca0d1d67e",
+     "words": "07996b8fb44b4b7b5e069849"
     },
     "publish-the-map-3": {
      "file": "voice/publish-the-map/publish-the-map-3.mp3",
@@ -1483,7 +1524,8 @@
        "text": "Fraktul artifact packs the page, the data and the diagram library into a single HTML file that opens anywhere, with no server at all."
       }
      ],
-     "hash": "102ac5dce619d6d43dc371c4"
+     "hash": "102ac5dce619d6d43dc371c4",
+     "words": "74363e31170cc54c5d754a2d"
     },
     "publish-the-map-4": {
      "file": "voice/publish-the-map/publish-the-map-4.mp3",
@@ -1508,7 +1550,8 @@
        "text": "The blocks, the diagrams and the tours stay; the source code and the links into the repository are left out."
       }
      ],
-     "hash": "ee1db8a6d8a98631d84bc43d"
+     "hash": "ee1db8a6d8a98631d84bc43d",
+     "words": "c1e94f427d812c7a0c327140"
     }
    }
   }

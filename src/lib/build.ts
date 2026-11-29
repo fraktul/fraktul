@@ -209,13 +209,13 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
   const voicePath = join(model.dir, ".fraktul", "voice", "voice.json");
   const voice = existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")).tours ?? {} : {};
   // Narration rendered for steps that no longer exist, or that would now say something else, is dropped, not shown out
-  // of date. Audio from before steps had a hash is kept.
+  // of date. Only the words are compared: audio spoken with --voice, or before a fraktul release that renders
+  // differently, still says the right thing. Audio from before steps had a words hash is kept.
   for (const [tid, v] of Object.entries(voice) as [string, any][]) {
     const t = model.tours.find((x) => x.id === tid);
     if (!t) { delete voice[tid]; continue; }
-    // Hashed with the voice the audio was spoken in, which `fraktul voice --voice` may have set over the model's.
-    const now = new Map(narration(model, t, v.voice).map((s) => [s.id, s.hash]));
-    for (const [sid, a] of Object.entries(v.steps) as [string, StepAudio][]) if (!now.has(sid) || (a.hash && a.hash !== now.get(sid))) delete v.steps[sid];
+    const now = new Map(narration(model, t).map((s) => [s.id, s.words]));
+    for (const [sid, a] of Object.entries(v.steps) as [string, StepAudio][]) if (!now.has(sid) || (a.words && a.words !== now.get(sid))) delete v.steps[sid];
   }
   const recDir = join(model.dir, "recordings");
   const recordings = existsSync(recDir) ? readdirSync(recDir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(recDir, f), "utf8"))).filter((r) => r.file && existsSync(join(recDir, r.file))).map((r) => ({ ...r, file: `recordings/${r.file}` })) : [];
