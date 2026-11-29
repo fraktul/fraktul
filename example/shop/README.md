@@ -1,7 +1,7 @@
 # The demo shop
 
-A map of a real system: the [OpenTelemetry Demo](https://github.com/open-telemetry/opentelemetry-demo) ("Astronomy
-Shop"), an online shop made of about twenty services in a dozen languages. It is the OpenTelemetry project's own demo application, so you may know it.
+A map of a real system: the [OpenTelemetry Demo](https://github.com/open-telemetry/opentelemetry-demo), an online
+shop made of about twenty services in a dozen languages. It is the OpenTelemetry project's own demo application, so you may know it.
 
 The fraktul is live at [fraktul.dev/fraktuls/shop](https://fraktul.dev/fraktuls/shop/). It shows what the fraktul of fraktul itself cannot:
 

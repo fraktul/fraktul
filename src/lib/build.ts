@@ -10,6 +10,7 @@ import { readLive, type Live } from "./live.ts";
 import { parseFlowchart, type Parsed } from "./mermaid.ts";
 import { sourceUrl, type Remote } from "./remote.ts";
 import { anchorsOf, fileKey, filesOf, fnKey, headOf, loadModel, parseRef, remoteOf, repoRoot, type Model, type ModelNode, type Ref, type Tour } from "./model.ts";
+import { narration, type StepAudio } from "./voice.ts";
 
 /** A repo as the page sees it: `remote` is its web home (null when unknown), `host` labels links ("GitHub"). */
 export type SiteRepo = { title: string; github: string | null; present: boolean; remote: string | null; host: string | null; restricted: boolean };
@@ -207,11 +208,14 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
   if (process.env.FRAKTUL_PUBLIC) for (const a of live.adrs) a.url = null;
   const voicePath = join(model.dir, ".fraktul", "voice", "voice.json");
   const voice = existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")).tours ?? {} : {};
-  // Narration rendered for steps that no longer exist (or whose text changed) is dropped, not shown out of date.
+  // Narration rendered for steps that no longer exist, or that would now say something else, is dropped, not shown out
+  // of date. Only the words are compared: audio spoken with --voice, or before a fraktul release that renders
+  // differently, still says the right thing. Audio from before steps had a words hash is kept.
   for (const [tid, v] of Object.entries(voice) as [string, any][]) {
     const t = model.tours.find((x) => x.id === tid);
     if (!t) { delete voice[tid]; continue; }
-    for (const sid of Object.keys(v.steps)) if (!t.steps.some((s) => s.id === sid && s.say)) delete v.steps[sid];
+    const now = new Map(narration(model, t).map((s) => [s.id, s.words]));
+    for (const [sid, a] of Object.entries(v.steps) as [string, StepAudio][]) if (!now.has(sid) || (a.words && a.words !== now.get(sid))) delete v.steps[sid];
   }
   const recDir = join(model.dir, "recordings");
   const recordings = existsSync(recDir) ? readdirSync(recDir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(recDir, f), "utf8"))).filter((r) => r.file && existsSync(join(recDir, r.file))).map((r) => ({ ...r, file: `recordings/${r.file}` })) : [];

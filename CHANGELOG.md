@@ -8,6 +8,10 @@ The first release on npm.
   is another block opens that block. Files, functions, who calls whom and the source are read from the code.
 - **The check.** `fraktul check` fails on a missing file, function, decision record, diagram box, narration cue or
   tour step, and lists the files the model does not mention yet.
+- **Coverage globs.** `coverage:` and a repo's `include:` are paths from the repo's top folder: `dir/**` and `dir/`
+  are every file below `dir`, `*` stays inside one folder, and `*.md` is the top folder only (`**/*.md` is any depth).
+  The check names an `include` that matches no file, and a repo with no file to read, with the reason; `--strict`
+  fails on both.
 - **`fraktul init`.** Writes a starter model from the project's folders that passes the check as written.
 - **An agent skill.** `fraktul skill` installs instructions that teach an AI coding assistant to write and update the
   model.
@@ -20,6 +24,10 @@ The first release on npm.
   groups and no lines to helpers used everywhere.
 - **Tours.** Step-by-step paths with branches, narrated by a local neural voice (Kokoro on MLX, Apple silicon), and
   walkthroughs you record yourself.
+- **Narration you commit.** `fraktul voice` speaks again only the steps whose narration or voice changed and deletes
+  the audio of removed steps, so `.fraktul/voice/` goes into git and editing one step changes one MP3. The check lists
+  narrated steps without an `id`, whose file would be renamed when a step is added before them. The build drops a
+  step's audio only when its words changed, so a later fraktul that renders differently keeps committed audio playing.
 - **Links to any view.** The address carries the level, the selected box, the tour stop, and 2D or 3D.
 - **3D.** The level on screen as a place to walk through, from the ground or a bird's eye.
 - **Publishing.** `fraktul build` writes a static folder that loads nothing from a CDN (Mermaid, three.js and the fonts

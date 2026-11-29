@@ -31,6 +31,9 @@ Run fraktul with `npx fraktul <command>` (it is a dev dependency; `npm install -
 4. `npx fraktul check`. Fix every broken reference it names. Repeat until it prints `All references resolve.`
 5. `npx fraktul check --strict` lists files the model does not mention. Mention the ones that matter (add them to
    a block's `anchors.files`); narrow `coverage:` for the ones that do not (generated code, tests, vendored files).
+   Coverage globs are paths from the repo's top folder: `dir/**` (or `dir/`) is every file below `dir`, `dir/*.ts`
+   only the ones directly in it, and `*.md` only the top folder (write `**/*.md` for any depth). `--strict` also fails
+   on an `include` that matches no file: fix the pattern, or remove it if the folder is gone.
 6. Write at least one tour (below): the path a newcomer should walk first.
 7. Tell the person to run `npx fraktul dev` and open http://localhost:8080. Do not start a long-running server
    yourself unless asked.
@@ -125,7 +128,8 @@ tours:
     title: Follow one order
     summary: From the customer's click to the money arriving.
     steps:
-      - view: shop                 # whose diagram is on screen (a node with a diagram)
+      - id: order-starts           # names the step's audio file; letters, digits, - and _
+        view: shop                 # whose diagram is on screen (a node with a diagram)
         focus: [web, checkout]     # boxes in that diagram to light up
         title: It starts in the browser
         text: The web app sends the cart to checkout.
@@ -139,7 +143,10 @@ tours:
 - `[[box]]` in `say` moves the highlight at that word. Every cue and every `focus` must be a box in that step's
   `view`; the check fails otherwise.
 - Write for someone who does not know the code. Explain a term the first time it appears.
-- `npx fraktul voice` speaks `say:` with a local neural voice (Apple silicon only). Do not run it unless asked.
+- Give every step with `say:` an `id` (`fraktul check` lists the ones without): its audio file is named after it, and a
+  step named by position is renamed when a step is added before it.
+- `npx fraktul voice` speaks `say:` with a local neural voice (Apple silicon only). Do not run it unless asked. When it
+  has run, commit `.fraktul/voice/` (only changed steps' MP3s change; `.fraktul/voice/cache/` stays in `.gitignore`).
 
 ## Keeping the fraktul true
 

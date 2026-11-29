@@ -85,7 +85,9 @@ nodes:
     anchors:${b.total > b.files.length ? `\n      # ${b.total - b.files.length} more files live in ${b.folder}/: add the ones that matter, or split this block in two.` : ""}
       files:
 ${b.files.map((f) => `        - ${q(f)}`).join("\n")}`).join("\n");
-  const steps = blocks.map((b) => `      - view: system
+  // An id per step, not by position: once a step is narrated, its audio file is named after it.
+  const steps = blocks.map((b) => `      - id: first-look-${b.id.replace(/_/g, "-")}
+        view: system
         focus: [${b.id}]
         title: ${q(b.title)}
         text: ${q(`TODO: what a newcomer should know about ${b.folder}/.`)}`).join("\n");

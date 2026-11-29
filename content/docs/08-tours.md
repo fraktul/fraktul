@@ -52,7 +52,7 @@ branch jumps into the second tour, whose step goes back to `pay` with `next`.
 | `title`, `text` | Required. The card's heading and text. |
 | `focus` | Boxes to highlight. `block/inner` highlights a box inside an expanded block. |
 | `expand` | Blocks to draw open in this step, so `focus` can reach inside them. |
-| `id` | Needed when something jumps to this step. Default: `<tour id>-<n>`. Unique across all tours. |
+| `id` | Needed when something jumps to this step, and on a step with `say:`, whose audio file is named after it. Default: `<tour id>-<n>`. Unique across all tours. Letters, digits, `-` and `_`, starting with a letter or digit, like a tour's `id`. |
 | `next` | The step that follows. Default: the next one in the list. |
 | `branches` | Other ways on: `{ label, to }`, where `to` is a step id or `tour:<id>`. |
 | `say` | Narration to speak (below). |
@@ -91,16 +91,31 @@ fraktul voice
 fraktul speaks every step that has `say:` with Kokoro, a small neural voice model, running locally through MLX. Nothing
 is sent anywhere. The first run sets up a Python environment with uv (Python 3.13, mlx-audio and the Kokoro model).
 
-Every sentence is spoken on its own, so captions and cues land exactly on time, and a sentence that hasn't changed is
-not spoken again. Audio goes to `.fraktul/voice/` next to the model.
+Every sentence is spoken on its own, so captions and cues land exactly on time. Audio goes to `.fraktul/voice/` next to
+the model: one MP3 per step, named after the step's `id`, and `voice.json` with the captions and cue times.
+
+A step is spoken again only when what it would sound like changed: its narration, a `say_as` word it uses, the voice,
+the model or the speed. Every other step's file is left as it is, and the files of steps you removed are deleted. A run
+with nothing changed changes nothing.
 
 > [!WARNING]
 > Voice needs a Mac with Apple silicon, [uv](https://docs.astral.sh/uv/) and ffmpeg on the `PATH`. The rest of fraktul
 > runs anywhere, and a fraktul without rendered audio simply has no **Listen** button.
 
-> [!NOTE]
-> Keep `.fraktul/` out of git: it is rebuilt from the text. Add `.fraktul/` to your `.gitignore`. To publish narration,
-> render it on a Mac before you build.
+### Commit the audio
+
+Commit `.fraktul/voice/` with the model, so everyone who builds the fraktul, CI included, has the narration without a
+Mac. Leave out its sentence cache, which only makes speaking faster:
+
+```gitignore
+.fraktul/voice/cache/
+```
+
+Give every narrated step an `id`. A step without one is named by its position, so adding a step before it renames its
+file and every one after it. `fraktul check` lists narrated steps that have no `id`.
+
+After you change narration, run `fraktul voice` and commit what changed with the rest of the change. Editing one step
+changes one MP3 and its entry in `voice.json`.
 
 Options: `--tour <id>` renders one tour, `--voice <name>` overrides the voice, `--setup` runs the engine's setup again.
 
@@ -115,7 +130,8 @@ tours:
     summary: From the cart to the receipt.
     voice: { voice: am_michael }
     steps:
-      - view: shop
+      - id: o-checkout
+        view: shop
         title: The customer checks out
         text: The web app sends the cart to the API.
         say: Everything starts when the customer presses pay.
@@ -139,5 +155,6 @@ The tour card is a small window: drag it by its title bar to wherever it's out o
 fold it to its title bar with **–**, and unfold it with the same button. The voice keeps going while it's folded. In 3D,
 the camera follows the tour from block to block.
 
-If you change a step's `say:` text, run `fraktul voice` again. Audio for steps that no longer exist is left out of the
-next build.
+If you change a step's `say:` text, run `fraktul voice` again. Until you do, the build leaves out that step's audio
+rather than play what it used to say, and the audio of steps that no longer exist. The build looks only at the words:
+audio spoken with `--voice`, or by an older fraktul, still plays.
