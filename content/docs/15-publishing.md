@@ -56,8 +56,8 @@ does.
 ## In an existing site
 
 A fraktul can also be a folder of a site you already have, or a view inside one of its pages, whatever the site is
-built with. [Add to your site](/docs/add-to-a-site) shows where the folder goes in React, Next.js, Astro, Docusaurus
-and other sites, the address to link to, and the `?embed` options for an iframe.
+built with. [Add to your site](/docs/add-to-a-site) shows where the folder goes in a Bascik, React or Next.js site,
+the address to link to, and the `?embed` options for an iframe.
 
 ## Build in CI
 

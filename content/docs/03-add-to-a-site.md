@@ -1,15 +1,14 @@
 ---
 title: Add to your site
-summary: Put a fraktul in a site you already have, built with React, Next.js, Vue, Astro, Docusaurus, plain HTML or anything else that serves files.
+summary: Put a fraktul in a site you already have, whether it is built with Bascik, React, Next.js or plain HTML.
 section: Start
 ---
 A built fraktul is a folder of static files: one page and the files it loads. It is not a React component and has no
-JavaScript API, so it goes into every kind of site the same way. Put the folder where your site serves static files,
-then link to it or show it inside a page with an iframe.
+JavaScript API, so it goes into every kind of site the same way. Put the folder where your site serves files, then
+link to it or show it inside a page with an iframe.
 
-That works in any site that can serve a file: plain HTML, React (Vite, Next.js, Create React App), Vue, Svelte, Astro,
-Docusaurus, Hugo, Jekyll, a CMS. The fraktul brings its own scripts, styles and fonts, and the iframe keeps them apart
-from your site's, so neither changes the other.
+That works in any site that can serve a file. The fraktul brings its own scripts, styles and fonts, and the iframe
+keeps them apart from your site's, so neither changes the other.
 
 ## 1. Add fraktul to the site's project
 
@@ -22,22 +21,29 @@ The model can live anywhere in the project. When the code it explains is in anot
 `repos:` at it (see [The model file](/docs/model)). For a fraktul that is part of a bigger site, set `home:` in the
 model to the address its brand should lead back to, for example `home: /docs`.
 
-## 2. Build it into your site's static folder
+## 2. Build it into your site
 
-Every site tool has a folder whose files it serves as they are. Build the fraktul into a folder inside it:
+### Bascik
 
-| Your site | Static folder |
-|---|---|
-| Vite (React, Vue, Svelte, Solid) | `public/` |
-| Next.js | `public/` |
-| Create React App | `public/` |
-| Astro | `public/` |
-| Docusaurus | `static/` |
-| Hugo | `static/` |
-| Plain HTML | the folder you upload |
+fraktul is built with [Bascik](https://bascik.dev), and so is fraktul.dev, so the two fit together. A Bascik build
+starts from an empty `dist/`, so build the site first and then each fraktul into its output:
 
-Run the fraktul build before the site's own build, so the site's dev server and build both find it. In
-`package.json`, for a Vite or Next.js site:
+```json
+{
+  "scripts": {
+    "build": "bascik --build && npm run fraktuls",
+    "fraktuls": "fraktul build docs/arch/model.yaml --out dist/fraktuls/arch"
+  }
+}
+```
+
+That is how fraktul.dev ships its live fraktuls. While you work on the model, `npx fraktul dev docs/arch/model.yaml`
+runs the fraktul on its own with live reload.
+
+### React, with Vite or Next.js
+
+Build the fraktul into `public/`, the folder whose files Vite and Next.js serve as they are. Run it before the site's
+own command, so the dev server and the build both find it:
 
 ```json
 {
@@ -49,9 +55,14 @@ Run the fraktul build before the site's own build, so the site's dev server and 
 }
 ```
 
-With Next.js, the commands are `next dev` and `next build`. The built folder is generated, so add it to
-`.gitignore` (`public/fraktuls/`). For more than one fraktul, give each its own model file and its own folder:
-`public/fraktuls/checkout`, `public/fraktuls/search`.
+With Next.js, the commands are `next dev` and `next build`. The built folder is generated, so add `public/fraktuls/`
+to `.gitignore`.
+
+### Plain HTML, or anything else
+
+Build the fraktul into the folder you upload, or into whatever folder your tool copies to the site unchanged.
+
+For more than one fraktul, give each its own model file and its own folder: `fraktuls/checkout`, `fraktuls/search`.
 
 ## 3. Link to it, or show it in a page
 
