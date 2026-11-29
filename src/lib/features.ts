@@ -145,8 +145,8 @@ export const SITE_PAGES: Record<string, Page> = {
   },
   demo: {
     eyebrow: "The demo", title: "A real system, mapped: twenty services and their traces",
-    lede: "the fraktul of fraktul itself is one small tool. This one is the OpenTelemetry project's demo application, an open-source online shop: about twenty services in a dozen languages, with a database, a cache and a queue. Open it, or run it yourself in five commands.",
-    ctas: [["Open the shop", "/fraktuls/shop/"], ["Run it yourself", "/docs/demo"], ["the fraktul of fraktul itself", "/fraktuls/fraktul/"]],
+    lede: "The fraktul of fraktul itself is one small tool. This one is the OpenTelemetry project's demo application, an open-source online shop: about twenty services in a dozen languages, with a database, a cache and a queue. Open it, or run it yourself in five commands.",
+    ctas: [["Open the shop", "/fraktuls/shop/"], ["Run it yourself", "/docs/demo"], ["The fraktul of fraktul itself", "/fraktuls/fraktul/"]],
     sections: [
       {
         id: "top", eyebrow: "30,000 feet", title: "Nine boxes explain twenty services",
