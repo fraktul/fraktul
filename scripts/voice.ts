@@ -14,8 +14,14 @@ const r = updateVoice(loadModel(), {
   voice: opt("voice"),
   log: (s) => console.log(s),
   render: (job) => {
-    const py = spawnSync(process.env.FRAKTUL_PY!, [join(import.meta.dirname, "..", "voice", "render.py")], { input: JSON.stringify(job), encoding: "utf8", stdio: ["pipe", "inherit", "inherit"], maxBuffer: 64 << 20 });
-    if (py.status) process.exit(py.status);
+    const bin = process.env.FRAKTUL_PY!;
+    const py = spawnSync(bin, [join(import.meta.dirname, "..", "voice", "render.py")], { input: JSON.stringify(job), encoding: "utf8", stdio: ["pipe", "inherit", "inherit"], maxBuffer: 64 << 20 });
+    // A missing program gives no status, only an error: without this the run ends reading a manifest never written.
+    if ((py.error as { code?: string } | undefined)?.code === "ENOENT") {
+      console.error(`fraktul voice: ${bin} is missing. fraktul voice needs uv (https://docs.astral.sh/uv/) on an Apple silicon Mac; then run fraktul voice --setup`);
+      process.exit(1);
+    }
+    if (py.error || py.status !== 0) process.exit(py.status ?? 1);
     const made = JSON.parse(readFileSync(job.manifest, "utf8"));
     rmSync(job.manifest);
     return made;

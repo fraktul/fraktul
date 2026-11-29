@@ -1,6 +1,7 @@
 // The voice folder a project commits: a step is spoken again only when what it says changed, and audio of steps that
 // are gone is removed. The renderer here is a stand-in for voice/render.py (which needs Kokoro on Apple silicon): it
 // writes what it was asked to say, so a changed file means a step was spoken again.
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -214,4 +215,12 @@ test("voice: a voice.json tour that names a folder outside the voice folder is l
   const r = updateVoice(loadModel(join(dir, "model.yaml")), { render: () => ({}) });
   assert.ok(existsSync(join(outside, "keep.mp3")), "the file outside the voice folder is still there");
   assert.deepEqual([r.removed, r.skipped], [[], ["../../victim"]]);
+});
+
+test("voice: a missing voice engine ends with what to install, not a stack trace", () => {
+  const dir = project(TOURS);
+  const r = spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "voice.ts")], { encoding: "utf8", env: { ...process.env, FRAKTUL_MODEL: join(dir, "model.yaml"), FRAKTUL_PY: join(dir, "no-python") } });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /no-python is missing\. fraktul voice needs uv \(https:\/\/docs\.astral\.sh\/uv\/\) on an Apple silicon Mac/);
+  assert.doesNotMatch(r.stderr, /\n\s+at /, "no stack trace");
 });
