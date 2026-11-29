@@ -236,57 +236,84 @@ test.describe("theme switch", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("the whole bar fits: the theme switch is on screen and nothing scrolls sideways", async ({ page }) => {
-    for (const path of ["/", "/docs", "/docs/getting-started", "/features", "/fraktuls"]) {
-      await page.goto(path);
-      await expect(themeBtn(page), path).toBeInViewport({ ratio: 1 });
-      await expect(demosSummary(page), path).toBeInViewport({ ratio: 1 });
-      await expect(page.getByTestId("site-header-docs"), path).toBeInViewport({ ratio: 1 });
-      expect(await noSideScroll(page), `${path}: sideways scroll`).toBe(true);
+  const menuBtn = (page: Page) => page.getByTestId("site-header-menu-button");
+  const expanded = (page: Page) => menuBtn(page).getAttribute("aria-expanded");
+
+  // Phones from 320 to 430 wide (402 is an iPhone Pro): the bar holds the logo and the menu button, nothing more.
+  test("the bar fits on every phone: the logo and the menu button on screen, nothing scrolling sideways", async ({ page }) => {
+    for (const width of [320, 360, 390, 402, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of ["/", "/docs/getting-started", "/features"]) {
+        await page.goto(path);
+        await expect(page.getByTestId("site-header-home"), `${width} ${path}`).toBeInViewport({ ratio: 1 });
+        await expect(menuBtn(page), `${width} ${path}`).toBeInViewport({ ratio: 1 });
+        await expect(themeBtn(page)).toBeHidden();
+        await expect(page.getByTestId("site-header-docs")).toBeHidden();
+        expect(await noSideScroll(page), `${width} ${path}: sideways scroll`).toBe(true);
+      }
     }
   });
 
-  test("Demos spans the screen under the bar, and a tap on an item goes there", async ({ page }) => {
+  test("the menu button opens a menu under the bar with every link, GitHub and the theme", async ({ page }) => {
     await page.goto("/");
-    await demosSummary(page).tap();
-    const drop = demosList(page);
-    await expect(drop).toBeVisible();
-    const d = (await drop.boundingBox())!, h = (await header(page).boundingBox())!;
-    expect(d.x).toBeGreaterThanOrEqual(8);
-    expect(390 - (d.x + d.width)).toBeGreaterThanOrEqual(8);
-    expect(d.width).toBeGreaterThan(330);
-    expect(d.y).toBeGreaterThan(h.y + h.height / 2);
-    await page.getByTestId("site-header-demo-all").tap();
+    await menuBtn(page).tap();
+    expect(await expanded(page)).toBe("true");
+    const menu = page.getByTestId("site-header-menu");
+    const m = (await menu.boundingBox())!, h = (await header(page).boundingBox())!;
+    expect(m.y).toBeGreaterThanOrEqual(h.y + h.height);
+    expect(m.x).toBe(0);
+    expect(m.width).toBe(390);
+    for (const id of ["features", "docs", "menu-shop", "menu-fraktul", "menu-demos", "menu-github", "menu-theme"]) {
+      await expect(page.getByTestId(`site-header-${id}`), id).toBeInViewport({ ratio: 1 });
+    }
+    await expect(page.getByTestId("site-header-menu-shop")).toHaveAttribute("href", "/fraktuls/shop/");
+    await expect(page.getByTestId("site-header-menu-github")).toHaveAttribute("href", "https://github.com/fraktul/fraktul");
+    // The page under the open menu doesn't scroll.
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe("hidden");
+  });
+
+  test("a link in the menu goes there, and the menu is closed on the next page", async ({ page }) => {
+    await page.goto("/");
+    await menuBtn(page).tap();
+    await page.getByTestId("site-header-menu-demos").tap();
     await expect(page).toHaveURL(/\/fraktuls$/);
+    expect(await expanded(page)).toBe("false");
+    await expect(page.getByTestId("site-header-menu")).toBeHidden();
   });
 
-  // The menu is placed from the bar's own height, not a guess at it, so it never covers the bar's bottom edge.
-  test("Demos opens below the bar, not over its bottom edge", async ({ page }) => {
+  test("the button closes the menu again, and Escape does too", async ({ page }) => {
     await page.goto("/");
-    await demosSummary(page).tap();
-    const drop = demosList(page);
-    await expect(drop).toBeVisible();
-    const d = (await drop.boundingBox())!, h = (await header(page).boundingBox())!;
-    expect(d.y).toBeGreaterThanOrEqual(h.y + h.height);
+    await menuBtn(page).tap();
+    await menuBtn(page).tap();
+    expect(await expanded(page)).toBe("false");
+    await expect(page.getByTestId("site-header-menu")).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("");
+    await menuBtn(page).tap();
+    await page.keyboard.press("Escape");
+    expect(await expanded(page)).toBe("false");
+    await expect(menuBtn(page)).toBeFocused();
   });
 
-  test("a tap outside closes Demos", async ({ page }) => {
+  test("the theme row says which theme it switches to, and switches it", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/");
-    await demosSummary(page).tap();
-    await expect(page.getByTestId("site-header-demo-shop")).toBeVisible();
-    await page.touchscreen.tap(200, 700);
-    await expect.poll(() => isOpen(demos(page))).toBe(false);
+    await menuBtn(page).tap();
+    const row = page.getByTestId("site-header-menu-theme");
+    await expect(row).toHaveText("Dark theme");
+    await row.tap();
+    expect(await htmlTheme(page)).toBe("dark");
+    await expect(row).toHaveText("Light theme");
+    // Still open, so a second tap can switch back.
+    expect(await expanded(page)).toBe("true");
   });
 
-  test("on the narrowest phones the bar still fits", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
+  test("turning the phone wide closes the menu and shows the full bar", async ({ page }) => {
     await page.goto("/");
+    await menuBtn(page).tap();
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await expect(menuBtn(page)).toBeHidden();
     await expect(themeBtn(page)).toBeInViewport({ ratio: 1 });
-    await expect(page.getByTestId("site-header-docs")).toBeInViewport({ ratio: 1 });
-    expect(await noSideScroll(page)).toBe(true);
-    // GitHub moves to the footer there.
-    await expect(page.getByTestId("site-header-github")).toBeHidden();
-    await expect(page.getByTestId("site-footer-github")).toHaveAttribute("href", "https://github.com/fraktul/fraktul");
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("");
   });
 
   test("the docs sidebar is one folded row that opens on a tap", async ({ page }) => {
