@@ -143,8 +143,17 @@ export function parseRef(s: string, defaultRepo: string): Ref {
 export const fileKey = (r: Ref) => `file:${r.repo}:${r.path}`;
 export const fnKey = (r: Ref) => `fn:${r.repo}:${r.path}#${r.fn}`;
 
+// Paths are read from the repo's top folder, so a leading `/` changes nothing, and a trailing `/` names a folder, so it
+// means every file below it (a file path never ends in `/`, so the pattern would otherwise match nothing).
+function normGlob(g: string): string {
+  const t = g.endsWith("/") ? `${g}**` : g;
+  return t.replace(/^\/+/, "");
+}
+// `*` and `?` stay inside one folder, `**/` is any number of folders or none, and a `**` anywhere else is anything at
+// all, so `dir/**` is every file below `dir`. A pattern without `/` is a top-level name. Brackets are literal: there are
+// no `[...]` classes.
 function globRe(g: string): RegExp {
-  const s = g.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*\/?/g, "\u0000").replace(/\*/g, "[^/]*").replace(/\u0000/g, "(?:.*/)?");
+  const s = normGlob(g).replace(/\*\*\/|\*\*|\*|\?|[.+^${}()|[\]\\]/g, (t) => t === "**/" ? "(?:.*/)?" : t === "**" ? ".*" : t === "*" ? "[^/]*" : t === "?" ? "[^/]" : `\\${t}`);
   return new RegExp(`^${s}$`);
 }
 export const matches = (path: string, globs: string[]) => globs.some((g) => globRe(g).test(path));
@@ -167,15 +176,29 @@ export function filesOf(m: Model, repo: string): string[] {
       if (sub) files = files.filter((f) => f.startsWith(`${sub}/`)).map((f) => f.slice(sub.length + 1));
     } catch {
       // Not a git repo: list only the folders the include globs name, never the rest.
-      const inc = m.repos[repo].include ?? [];
-      const tops = [...new Set(inc.map((g) => g.split("/")[0]).filter((t) => !t.includes("*")))];
-      files = tops.flatMap((t) => (existsSync(join(root, t)) && statSync(join(root, t)).isDirectory() ? walk(root, join(root, t)) : existsSync(join(root, t)) ? [t] : []));
+      files = includeTops(m.repos[repo].include ?? []).flatMap((t) => (existsSync(join(root, t)) && statSync(join(root, t)).isDirectory() ? walk(root, join(root, t)) : existsSync(join(root, t)) ? [t] : []));
     }
     const inc = m.repos[repo].include;
     if (inc) files = files.filter((f) => matches(f, inc));
   }
   tracked.set(repo, files);
   return files;
+}
+
+/** The first folder (or file) each include pattern names, which is all a folder that is not a git repo shows. */
+function includeTops(inc: string[]): string[] {
+  return [...new Set(inc.map((g) => normGlob(g).split("/")[0]).filter((t) => t && !/[*?]/.test(t)))];
+}
+
+/** Why filesOf found no file in a checked-out repo, so the check can say it once instead of blaming every pattern. */
+export function whyNoFiles(m: Model, repo: string): string {
+  const root = repoRoot(m, repo);
+  if (!root) return "not on this machine";
+  const inc = m.repos[repo].include;
+  if (gitTop(root)) return inc ? "its include matches no file git tracks" : "git tracks no file in it";
+  if (!inc?.length) return "not a git repo, and it has no include";
+  if (!includeTops(inc).length) return "not a git repo, and its include names no folder";
+  return "not a git repo, and nothing in the folders its include names matches it";
 }
 
 function walk(root: string, dir: string, depth = 0): string[] {
