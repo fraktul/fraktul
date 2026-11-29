@@ -77,7 +77,9 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
   .board g.node.is-focus { animation: pulse 2.4s ease-in-out infinite; }
   @keyframes pulse { 50% { filter: drop-shadow(0 0 8px var(--hi)); } }
 }
-.board .nodeLabel small { opacity: 0.7; font-size: 11px; }
+/* Dimmed by colour, not opacity: Safari paints anything with its own opacity inside an SVG foreignObject as a layer it
+   places without the foreignObject's offset, so the second line landed on top of the first. */
+.board .nodeLabel small { color: color-mix(in srgb, currentColor 70%, transparent); font-size: 11px; }
 
 /* Legend */
 .legend { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; max-width: calc(100% - 24px); padding: 6px 10px; background: color-mix(in srgb, var(--sheet) 88%, transparent); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; color: var(--ink-2); }
