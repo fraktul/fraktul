@@ -191,6 +191,13 @@ The tour card is a small window: drag it by its title bar to wherever it's out o
 fold it to its title bar with **–**, and unfold it with the same button. The voice keeps going while it's folded. In 3D,
 the camera follows the tour from block to block.
 
+While the card is open where it was put, each stop's diagram is fitted to the area the card leaves, beside it or under
+it, whichever shows the diagram bigger, so the card covers none of it. On a short page or frame (under 680 pixels
+tall, like a fraktul in a chat or a docs page) the card is tighter: a long stop's text scrolls inside it and the
+**Dive in** buttons share one line. On a phone the card sits under the diagram, and the diagram takes the height the
+card leaves on screen; a narrow frame that is wider than it is tall keeps the card over the diagram, as on a wide
+screen.
+
 If you change a step's `say:` text, run `fraktul voice` again. Until you do, the build leaves out that step's audio
 rather than play what it used to say, and the audio of steps that no longer exist. The build looks only at the words:
 audio spoken with `--voice`, or by an older fraktul, still plays.

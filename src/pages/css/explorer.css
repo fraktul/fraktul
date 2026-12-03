@@ -453,10 +453,10 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .panel-hide, .panel-btn { display: none !important; }
   .stage.panel-closed { grid-template-columns: minmax(0, 1fr); }
   .panel[hidden] { display: block !important; }
-  .stage { grid-template-rows: max(300px, 56vh) auto auto; }
+  .stage { grid-template-rows: var(--canvas-h, max(300px, 56vh)) auto auto; }
   .stage > .tour-card { position: relative; left: auto !important; top: auto !important; width: auto; margin: 10px 10px 0; box-shadow: none; }
   /* During a tour the diagram gives up some height, so the card's caption and controls start on screen. */
-  .stage:has(> .tour-card:not([hidden])) { grid-template-rows: max(240px, 42vh) auto auto; }
+  .stage:has(> .tour-card:not([hidden])) { grid-template-rows: var(--canvas-h, max(240px, 42vh)) auto auto; }
   .tour-card .tour-head { cursor: default; }
   .tours { width: calc(100vw - 24px); max-width: none; }
   /* A narrow list gives the note's text the whole width, with its kind above it. */
@@ -468,6 +468,28 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .tours.is-long > .tours-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .tour-jump { flex-direction: row; gap: 6px; padding: 10px 20px 0; overflow-x: auto; scrollbar-width: none; }
   .jump { flex: none; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 5px 10px; }
+}
+
+/* A short page or frame (a map in a chat is about 560 px tall): a tighter tour card, so the diagram keeps the room.
+   A long stop's text scrolls inside the card, and the "Dive in" buttons go on one line that scrolls sideways. */
+@media (max-width: 860px) and (min-width: 600px) and (max-height: 680px) {
+  /* The search shares the bar's one row: a second row would take a tenth of the frame. */
+  .bar { flex-wrap: nowrap; }
+  .bar .search { order: 0; flex: 1 1 auto; margin-left: auto; }
+}
+@media (max-height: 680px) {
+  .tour-card { padding: 10px 14px; }
+  .tour-card h3 { font-size: 15px; margin: 2px 0 4px; }
+  .tour-card p { font-size: 13px; line-height: 1.45; margin-bottom: 6px; }
+  .tour-card > p:not(.caption) { max-height: 5.8em; overflow-y: auto; overscroll-behavior: contain; }
+  .tour-card .caption { min-height: 0; padding: 6px 8px; font-size: 13px !important; }
+  .tour-card .listen-row, .tour-card .player { margin: 2px 0 4px; }
+  .tour-card .branches, .tour-card .dives { margin: 4px 0; }
+  .tour-card .dives { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tour-card .dives .eyebrow { width: auto; flex: none; }
+  .tour-card .dives .btn { flex: none; }
+  .tour-card .tour-nav { margin-top: 6px; }
+  .tour-card .tour-nav .btn { padding-block: 5px; }
 }
 
 /* Embedded (?embed): the host page sets the theme and style, so their controls are not shown. */

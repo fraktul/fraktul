@@ -409,6 +409,49 @@ test.describe("reading a tour", () => {
     await noLitBoxUnderCard(page, [1, 2, 3, 4, 5, 6]);
   });
 
+  // A map in a chat is a frame about 560 px tall. The card is compact there, and the diagram is fitted to the area
+  // the card leaves, not to the whole frame with the card over a third of it.
+  const boxesIn = (page: Page) => page.getByTestId("fraktul-map-canvas").locator("svg g.node").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })));
+  test("in a short, wide frame the card is compact, stays over the diagram, and the diagram fills the area it leaves", async ({ page }) => {
+    await page.setViewportSize({ width: 760, height: 560 });
+    await page.addInitScript(stubMedia);
+    await page.goto(`${MAP}?embed#fraktul?tour=how-it-works&step=1`);
+    await counter(page, "1 of 6");
+    await expect(card(page).locator("h3")).toHaveCSS("font-size", "15px");
+    for (const step of [1, 2, 3, 4, 5, 6]) {
+      await page.evaluate((s) => { location.hash = `fraktul?tour=how-it-works&step=${s}`; }, step);
+      await counter(page, `${step} of 6`);
+      const c = (await card(page).boundingBox())!;
+      expect(c.y + c.height, `stop ${step}: the card is all on screen`).toBeLessThanOrEqual(560);
+      await expect.poll(async () => (await boxesIn(page)).filter((b) => overlap(b, c) > 0).length, { message: `stop ${step}: no box under the card` }).toBe(0);
+      // Fitted to the area beside the card or the one under it: as wide or as tall as it, less the margins.
+      const d = (await page.getByTestId("fraktul-map-canvas").locator("svg").first().boundingBox())!;
+      const k = (await page.getByTestId("fraktul-map-canvas").boundingBox())!;
+      const areas = [
+        { x: c.x + c.width, y: k.y, width: k.x + k.width - c.x - c.width, height: k.height },
+        { x: k.x, y: c.y + c.height, width: k.width, height: k.y + k.height - c.y - c.height },
+      ];
+      const inside = (a: typeof d) => d.x >= a.x - 1 && d.y >= a.y - 1 && d.x + d.width <= a.x + a.width + 1 && d.y + d.height <= a.y + a.height + 1;
+      expect(areas.some((a) => inside(a) && (d.width >= a.width - 82 || d.height >= a.height - 82)), `stop ${step}: the diagram fills the area the card leaves`).toBe(true);
+    }
+  });
+
+  test("in a short, narrow frame the card sits under a diagram that leaves it room on screen", async ({ page }) => {
+    await page.setViewportSize({ width: 560, height: 560 });
+    await page.addInitScript(stubMedia);
+    await page.goto(`${MAP}?embed#fraktul?tour=how-it-works&step=2`);
+    await counter(page, "2 of 6");
+    const c = (await card(page).boundingBox())!, canvas = (await page.getByTestId("fraktul-map-canvas").boundingBox())!;
+    expect(overlap(c, canvas)).toBe(0);
+    expect(c.y + c.height, "the card is all on screen").toBeLessThanOrEqual(560);
+    expect(canvas.height).toBeGreaterThanOrEqual(199);
+    // Every box is inside the diagram's area, which is what it was fitted to.
+    for (const b of await boxesIn(page)) expect(b.y + b.height).toBeLessThanOrEqual(canvas.y + canvas.height + 1);
+    // Folded to its title bar, the card gives the diagram the room back.
+    await card(page).getByTestId("fraktul-map-tour-fold").click();
+    await expect.poll(async () => (await page.getByTestId("fraktul-map-canvas").boundingBox())!.height).toBeGreaterThan(canvas.height + 100);
+  });
+
   test("on a phone the card sits under the diagram instead of over it", async ({ browser }) => {
     const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
