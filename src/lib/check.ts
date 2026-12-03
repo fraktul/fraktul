@@ -8,7 +8,7 @@ import { parseFlowchart } from "./mermaid.ts";
 import { anchorsOf, filesOf, matches, parseRef, positional, remoteOf, repoRoot, tourIdErrors, whyNoFiles, type Model, type Ref, KINDS } from "./model.ts";
 import { HOST_KINDS, redact } from "./remote.ts";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 export type Report = { errors: string[]; unmentioned: { files: string[]; adrs: string[] }; skipped: string[]; unreachable: string[]; /** Narrated steps without an `id`: adding a step before one renames its audio file. */ unnamedNarration: string[]; /** Coverage `include` patterns that match no file, so they cover nothing. */ emptyIncludes: { repo: string; pattern: string }[]; /** Checked-out repos with coverage that fraktul can read no file in, and why. */ emptyRepos: { repo: string; reason: string }[]; stats: Record<string, number>; /** The model against what traces saw, when there is a traces summary. */ traces?: TraceReport };
 
@@ -159,16 +159,24 @@ export function checkModel(model: Model): Report {
   const unAdrs = adrs.filter((a) => !adrMentioned.has(a.num)).map((a) => `${a.num} ${a.title}`);
   // What the running system says (fraktul traces), against what the model draws.
   const observed = loadObserved(model);
+  // An error about a block or tour from an included file starts with that file, so whoever reads it knows where to
+  // look. Errors are worded "node <id> ..." and "tour <id> ...", which is what this goes by.
+  const main = basename(model.file);
+  const located = (e: string) => {
+    const m = e.match(/^(node|tour) "?([\w-]+)"?/);
+    const file = m ? model.sources[m[1] === "node" ? "nodes" : "tours"][m[2]] : undefined;
+    return file && file !== main ? `${file}: ${e}` : e;
+  };
   return {
     ...(observed ? { traces: compareTraces(model, observed) } : {}),
-    errors,
+    errors: [...model.loadErrors, ...errors.map(located)],
     unmentioned: { files, adrs: unAdrs },
     skipped: [...skipped],
     unreachable,
     unnamedNarration: model.tours.flatMap((t) => t.steps.filter((s) => s.say && positional.has(s)).map((s) => s.id!)),
     emptyIncludes,
     emptyRepos,
-    stats: { nodes: Object.keys(model.nodes).length, diagrams: diagramIds.size, tours: model.tours.length, steps: stepIds.size, adrs: adrs.length },
+    stats: { nodes: Object.keys(model.nodes).length, diagrams: diagramIds.size, tours: model.tours.length, steps: stepIds.size, adrs: adrs.length, included: model.included.length },
   };
 }
 
