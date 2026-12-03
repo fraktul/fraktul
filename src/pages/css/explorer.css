@@ -114,6 +114,8 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 /* Panel */
 .panel { overflow: auto; padding: 16px 20px 32px; border-left: 1px solid var(--line); background: var(--sheet); min-width: 0; }
 .panel-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel > .ask { margin-top: 10px; }
+.btn.ask { border-color: var(--accent); color: var(--accent); }
 .eyebrow { font: 600 11px/1 var(--body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); }
 .panel h2 { font: 600 20px/1.25 var(--display); letter-spacing: -0.005em; margin: 10px 0 6px; text-wrap: balance; overflow-wrap: anywhere; }
 .panel h2.mono { font: 500 16px/1.35 var(--mono); }

@@ -17,7 +17,9 @@
   at hand (`--from`).
 - **Talking to an embedded map.** `?embed&host=<origin>` lets the page around the map follow it and steer it with
   window messages: `ready`, `location` and `audio` from the map; `goto`, `tour` and `control` to it.
-  `#?tour=<id>&step=<n>&play=1` starts a stop with its narration playing, embedded or not.
+  `#?tour=<id>&step=<n>&play=1` starts a stop with its narration playing, embedded or not. With `ask=1`, blocks,
+  files and functions get **Ask about this**, which hands the thing to the page (an assistant's chat, say) as an
+  `ask` message.
 - **Leaf blocks open where they are drawn.** Opening a block that has no diagram of its own (from a note, a decision
   record's "Where it applies", search, a link) selects its box on the level that shows it, instead of landing on the
   top of the map. A link to a file with no functions shows it in the panel.

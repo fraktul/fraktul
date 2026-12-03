@@ -153,6 +153,10 @@ nothing.
 </script>
 ```
 
+With `ask=1` as well, the details panel of a block, file or function, and the hover card of a box that opens one,
+get an **Ask about this** button. Pressing it does nothing in the map: it sends `ask` with what the reader pointed at,
+for the page to answer about.
+
 Every message is a plain object `{ fraktul: 1, type, ...fields }`. Check the sender as above, and ignore a `type`
 you do not know. Messages carry ids, titles and paths, never source code. Wait for `ready` before you send: it comes
 once the first level is drawn, which on a big map is after Mermaid has loaded.

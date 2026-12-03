@@ -653,6 +653,8 @@ async function showPeek(b: Box, g: Element) {
   // Show does what a click on the box does: select it, so it is marked and named in the address.
   if (openable(key)) actions.append(button(hasDiagram(key) ? "Open ↘" : "Show", "btn small primary", () => { hidePeek(); if (hasDiagram(key)) openKey(key); else clickBox(b); }));
   actions.append(el("span", "muted hint", "or click the box"));
+  const ask = askButton(key);
+  if (ask) actions.prepend(ask);
   peek.replaceChildren(head, ...body, actions);
   peek.hidden = false;
   placePeek(g);
@@ -759,7 +761,7 @@ function drawPanel() {
   const eyebrow = el("span", "eyebrow", isView ? "You are looking at" : "Selected"), kind = chip(key);
   const hide = button("⟩", "btn icon small panel-hide", () => setPanel(false), "Hide the details panel (\\)");
   eyebrow.dataset.testid = "fraktul-map-panel-eyebrow"; kind.dataset.testid = "fraktul-map-panel-chip"; hide.dataset.testid = "fraktul-map-panel-hide";
-  parts.push(el("div", "panel-top", eyebrow, kind, hide));
+  parts.push(el("div", "panel-top", eyebrow, kind, hide), askButton(key));
   if (k === "box") parts.push(el("h2", null, key.slice(4)), el("p", "muted", "A plain box: nothing is linked to it yet. Add a node with this id, or a %% @link line, to make it a block."));
   if (k === "node") parts.push(...nodePanel(SITE.nodes[key.slice(5)], isView));
   if (k === "file") parts.push(...filePanel(SITE.files[key]));
@@ -1663,6 +1665,24 @@ audio.addEventListener("play", () => tellAudio("playing"));
 // The element fires pause just before ended: the end is told by ended alone.
 audio.addEventListener("pause", () => { if (!audio.ended) tellAudio("paused"); });
 audio.addEventListener("ended", () => tellAudio("ended", !replay && !!(tour as any)?.listen && !!nextOf()));
+/**
+ * Ask about this: hands a block, file or function to the page around the map, which answers questions about it. Shown
+ * only when that page said it listens (ask=1).
+ */
+function askButton(key: string): HTMLButtonElement | null {
+  const k = kindOf(key);
+  if (!ASK || !["node", "file", "fn"].includes(k)) return null;
+  const b = button("Ask about this", "btn small ask", () => {
+    const fn = k === "fn" ? SITE.fns[key] : null;
+    const file = fn ? SITE.files[fn.file] : SITE.files[key];
+    // Code belongs to the block it was reached from: the nearest block on the way down to it.
+    const block = k === "node" ? key.slice(5) : stack.toReversed().find((v) => kindOf(v.key) === "node")?.key.slice(5) ?? null;
+    const about = { kind: k === "node" ? "block" : k === "fn" ? "function" : "file", key, title: titleOf(key), block, repo: repoOf(key), path: file?.path ?? null, function: fn?.name ?? null, lines: fn ? [fn.line, fn.end] : null };
+    tell("ask", { about, link: lastHash, tour: tour ? { id: tour.t.id, step: tour.t.steps.indexOf(tour.step) + 1 } : null });
+  }, "Ask the page around the map about this");
+  b.dataset.testid = "fraktul-map-ask";
+  return b;
+}
 if (HOST) window.addEventListener("message", (e) => {
   if (e.source !== window.parent || e.origin !== HOST) return;
   const m = e.data;
