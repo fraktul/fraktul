@@ -26,6 +26,10 @@
   `#?tour=<id>&step=<n>&play=1` starts a stop with its narration playing, embedded or not. With `ask=1`, blocks,
   files and functions get **Ask about this**, which hands the thing to the page (an assistant's chat, say) as an
   `ask` message.
+- **A tour in a small frame.** Each stop's diagram is fitted to the area the open tour card leaves, beside it or
+  under it, on any page size. On a short page or frame (a fraktul in a chat, 560 pixels tall) the card is tighter
+  and the search shares the bar's row; a narrow but wide frame keeps the card over the diagram instead of pushing it
+  below the frame, and on a phone the diagram takes the height the card leaves on screen.
 - **Tours by section.** A tour's `section:` puts it under that heading in the Tours dialog, which also gets a box
   that filters the tours by title and summary. Each tour remembers, in the browser, the furthest stop reached and
   whether it was finished: the dialog says `3 of 7` or done, and **Continue** goes on from there. With more than twelve

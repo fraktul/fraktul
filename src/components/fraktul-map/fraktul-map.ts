@@ -457,6 +457,12 @@ function applyZoom() {
   if (!peek.hidden) hidePeek();
   if (current.svg) current.svg.style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
 }
+/** The tour card where it covers the diagram (open, over the canvas, not dragged aside), relative to the canvas, or null. */
+function cardOver(r: DOMRect): { left: number; top: number; right: number; bottom: number } | null {
+  if (tourCard.hidden || tourCard.parentElement !== canvas || tourCard.classList.contains("is-min") || tourCard.classList.contains("is-moved")) return null;
+  const c = tourCard.getBoundingClientRect();
+  return { left: c.left - r.left, top: c.top - r.top, right: c.right - r.left, bottom: c.bottom - r.top };
+}
 function fit() {
   const svg = current.svg;
   if (!svg) return;
@@ -467,14 +473,34 @@ function fit() {
   svg.style.maxWidth = "none";
   const r = canvas.getBoundingClientRect();
   const pad = r.width < 600 ? 14 : 40;
-  const scale = (left: number) => Math.max(0.15, Math.min(1.25, (r.width - left - pad * 2) / w, (r.height - pad * 2 - 40) / h));
-  // While the tour card sits open over the canvas, fit the diagram into the space beside it whenever the diagram
-  // would reach under the card and that space is wide enough to read in. The card's height is not known yet here
-  // (its text for the new stop comes after the level is drawn), so only the sides are compared.
-  const beside = !tourCard.hidden && tourCard.parentElement === canvas && !tourCard.classList.contains("is-min") && !tourCard.classList.contains("is-moved") ? tourCard.offsetWidth + 24 : 0;
-  const left = beside && (r.width - w * scale(0)) / 2 < beside && r.width - beside - pad * 2 >= 240 ? beside : 0;
-  const s = scale(left);
-  zoom = { s, x: left + (r.width - left - w * s) / 2, y: Math.max(pad / 2, (r.height - 40 - h * s) / 2) };
+  // The legend sits along the bottom; on a narrow screen it is not shown.
+  const legendH = (document.getElementById("legend") as HTMLElement).offsetParent ? 40 : 0;
+  type Area = { x: number; y: number; w: number; h: number };
+  // A narrow area (beside the card in a small frame) keeps the narrow margin.
+  const padIn = (a: Area) => Math.min(pad, a.w < 600 ? 14 : pad);
+  const fitArea = (a: Area) => {
+    const p = padIn(a);
+    const s = Math.max(0.15, Math.min(1.25, (a.w - p * 2) / w, (a.h - p * 2) / h));
+    return { s, x: a.x + (a.w - w * s) / 2, y: a.y + Math.max(p / 2, (a.h - h * s) / 2) };
+  };
+  const whole = fitArea({ x: 0, y: 0, w: r.width, h: r.height - legendH });
+  zoom = whole;
+  // While the tour card sits open over the canvas, fit the diagram into the area the card leaves (beside it or under
+  // it, whichever shows the diagram bigger) whenever the whole-canvas fit would reach under the card and that area
+  // is big enough to read in. showStep fits again once the card holds the stop's text, so its height is known.
+  const card = cardOver(r);
+  if (card) {
+    const under = (z: typeof whole) => z.x < card.right && z.x + w * z.s > card.left && z.y < card.bottom && z.y + h * z.s > card.top;
+    if (under(whole)) {
+      const gap = 8;
+      const areas: Area[] = [
+        { x: card.right + gap, y: 0, w: r.width - card.right - gap, h: r.height - legendH },
+        { x: 0, y: card.bottom + gap, w: r.width, h: r.height - card.bottom - gap - legendH },
+      ].filter((a) => a.w - padIn(a) * 2 >= 240 && a.h - padIn(a) * 2 >= 120);
+      const best = areas.map(fitArea).sort((a, b) => b.s - a.s)[0];
+      if (best) zoom = best;
+    }
+  }
   applyZoom();
 }
 function zoomAt(f: number, cx?: number, cy?: number) {
@@ -1260,6 +1286,9 @@ async function showStep() {
     dives.length ? el("div", "dives", el("span", "eyebrow", "Dive in"), ...dives.slice(0, 4).map((b) => testId(button(`${b.title} ↘`, "btn small", () => { audio.pause(); tourCard.classList.add("is-min"); openKey(b.target!); }), "tour-dive"))) : null,
     el("div", "tour-nav", prevBtn, nx ? testId(button("Next →", "btn primary", () => go(nx)), "tour-next") : button("Finish", "btn primary", () => { saveProgress(t, n, true); endTour(); })),
   ].filter((x): x is HTMLElement => !!x));
+  // The card now holds this stop's text: give the diagram the room the card leaves.
+  sizeForCard();
+  if (!in3d) fit();
   if (listen) {
     audio.src = nar!.file;
     // Setting src resets the rate to the default, so the chosen speed goes on after it.
@@ -1450,6 +1479,7 @@ function playRecording(rec: any) {
     el("div", "player", btn, bar, time));
   tourCard.hidden = false;
   tourCard.classList.remove("is-min");
+  sizeForCard();
   audio.src = rec.url ?? rec.file;
   audio.currentTime = 0;
   playAudio();
@@ -1767,13 +1797,37 @@ setPanel(EMBED ? new URLSearchParams(location.search).get("panel") === "1" : pre
 
 // ───────────── tour card: drag it by its title bar, fold it to the bar ─────────────
 const narrowScreen = matchMedia("(max-width: 860px)");
-// On a phone the tour card leaves the diagram and sits in the page right under it, so it never covers the map.
+/**
+ * On a phone the tour card leaves the diagram and sits in the page right under it, so it never covers the map. A
+ * narrow but short and wide page or frame (a map in a chat, 760 by 560) has no height to spare for that: the card
+ * stays over the diagram, as on a wide screen, and the diagram is fitted beside or under it.
+ */
+const cardUnder = () => narrowScreen.matches && !(innerWidth >= 600 && innerWidth >= innerHeight * 1.2);
 function homeCard() {
-  if (narrowScreen.matches) { if (tourCard.parentElement !== stageEl) stageEl.insertBefore(tourCard, panel); }
+  if (cardUnder()) { if (tourCard.parentElement !== stageEl) stageEl.insertBefore(tourCard, panel); }
   else if (tourCard.parentElement !== canvas) canvas.append(tourCard);
+  sizeForCard();
+}
+/**
+ * On a narrow screen the page scrolls, and the diagram gets a fixed height. During a tour it gets the height left on
+ * screen: with the card under it, what the card leaves (so the card is not pushed below the fold of a short frame);
+ * with the card over it, the rest of the screen. At least 200 px. Run when the card's text or fold changes and on
+ * resize, not as the captions change, so the diagram stays put while the voice plays.
+ */
+function sizeForCard() {
+  const was = stageEl.style.getPropertyValue("--canvas-h");
+  if (!narrowScreen.matches || tourCard.hidden) stageEl.style.removeProperty("--canvas-h");
+  else {
+    const top = stageEl.getBoundingClientRect().top + scrollY;
+    // Under: the card's margin above it and a little room below it. Over: a little room below the diagram.
+    const below = tourCard.parentElement === stageEl ? tourCard.offsetHeight + 20 : 8;
+    stageEl.style.setProperty("--canvas-h", `${Math.max(200, Math.round(innerHeight - top - below))}px`);
+  }
+  if (stageEl.style.getPropertyValue("--canvas-h") !== was && !in3d) fit();
 }
 homeCard();
 narrowScreen.addEventListener("change", homeCard);
+window.addEventListener("resize", () => homeCard());
 function placeCard(x: number, y: number) {
   const r = canvas.getBoundingClientRect();
   const w = tourCard.offsetWidth, h = tourCard.offsetHeight;
@@ -1824,6 +1878,7 @@ function placeCard(x: number, y: number) {
 function toggleCardMin() {
   const min = !tourCard.classList.contains("is-min");
   tourCard.classList.toggle("is-min", min);
+  sizeForCard();
   if (!in3d) fit();
 }
 
