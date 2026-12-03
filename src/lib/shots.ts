@@ -7,7 +7,7 @@ export const SHOTS: Shot[] = [
   { id: "inside", link: "#check/refs", alt: "One level down: the steps of the check, with one box selected and its details in the panel" },
   { id: "peek", link: "#fraktul", hover: "Check", alt: "Hovering a block shows its summary and a small copy of the diagram inside it" },
   { id: "tour", link: "#fraktul?tour=how-it-works&step=2", alt: "A tour stop: one block lit up, with the tour card explaining it and a Next button" },
-  { id: "groups", link: `#${encodeURIComponent("file:fraktul:src/components/fraktul-map/fraktul-map.ts")}`, alt: "A file of more than a hundred functions drawn as eighteen named groups with a few lines between them" },
+  { id: "groups", link: `#${encodeURIComponent("file:fraktul:src/components/fraktul-map/fraktul-map.ts")}`, alt: "A file of more than a hundred functions drawn as twenty-one named groups with a few lines between them" },
   { id: "group", link: `#${encodeURIComponent("part:fraktul:src/components/fraktul-map/fraktul-map.ts#drawing")}`, alt: "One group opened: its functions, the calls between them, and the neighbouring groups as single boxes" },
   { id: "source", link: `#${encodeURIComponent("fn:fraktul:src/lib/check.ts#checkModel")}`, alt: "A function level: who calls it, what it calls, and its source code in the panel" },
   { id: "traces", map: "/fraktuls/shop/", link: "#shop/checkout", alt: "A service selected on a map of an online shop; its panel lists the services that call it and the ones it calls, with call counts and latency from traces" },
