@@ -151,6 +151,11 @@ In the fraktul, **Listen** plays a tour. Captions follow the voice, the highligh
 by itself, pausing at branches so the listener can choose. **Space** pauses and resumes; the right arrow goes to the
 next step.
 
+A link can open a stop of a tour: `#?tour=one-order&step=2`. Add `&play=1` to start it in Listen mode, its
+narration playing: `#?tour=one-order&step=2&play=1`. The address does not keep `play`, so a reload does not start
+talking. A browser may refuse to start audio before the reader has clicked the page; the stop's play button then
+starts it.
+
 The tour card is a small window: drag it by its title bar to wherever it's out of the way (the fraktul remembers where),
 fold it to its title bar with **–**, and unfold it with the same button. The voice keeps going while it's folded. In 3D,
 the camera follows the tour from block to block.

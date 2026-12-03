@@ -161,6 +161,9 @@ see its functions. Details: [Diagrams](https://fraktul.dev/docs/diagrams#big-fil
 The address always says where you are, so any view can be shared:
 `#check` (a level), `#check/refs` (a box on it), `#fraktul?tour=how-it-works&step=2` (a tour stop),
 `#check?view=3d` (3D, from the ground), `#check?view=3d&cam=bird` (3D, from above). The flat map is the default.
+`#?tour=how-it-works&step=2&play=1` starts the stop with its narration playing, and `#?notes=gotcha` lists the map's
+gotchas. Embedded in another page with `?embed&host=<that page's origin>`, the map tells the page where the reader
+is and takes `goto`, `tour` and `control` messages from it ([Add to your site](https://fraktul.dev/docs/add-to-a-site#talking-to-an-embedded-map)).
 
 ### The 3D view
 

@@ -7,7 +7,8 @@ nodes:
     summary: >-
       Every build also writes fraktul.json, the whole map as data. fraktul query finds blocks, files, functions, notes
       and tours in it, and fraktul show prints everything the map knows about one of them, so an assistant can read
-      the map before it reads the code.
+      the map before it reads the code. A page that embeds the map, such as an assistant's chat, can follow it and
+      steer it with window messages.
     diagram: |
       flowchart LR
         json[("fraktul.json beside the page")]:::data
@@ -16,6 +17,11 @@ nodes:
         assistant(["An assistant, or a person in a terminal"]):::ext
         json --> query --> assistant
         json --> show --> assistant
+        skill --> assistant
+        host(["A page that embeds the map"]):::ext
+        messages["Window messages: where the reader is; goto, tour, control"]:::code
+        assistant -.-> host -- "host=<its origin>" --> messages
+        %% @link messages src/components/fraktul-map/fraktul-map.ts#whereNow
         %% @link json src/lib/mapjson.ts#mapJson
         %% @link query src/lib/query.ts#search
         %% @link show src/lib/query.ts#show
@@ -33,3 +39,13 @@ nodes:
           query and show work on the JSON alone. Read from a built folder (--from) or worked out from the model
           (--model), the map goes through the same function, so both give the same answers.
         anchors: ["src/lib/query.ts#show"]
+
+  skill:
+    title: The agent skill
+    kind: doc
+    status: built
+    summary: >-
+      Instructions that teach a coding assistant to write the model, keep it true as the code changes, and read the
+      map with fraktul query and fraktul show before it reads the code.
+    anchors:
+      docs: [skills/fraktul/SKILL.md]
