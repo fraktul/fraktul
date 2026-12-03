@@ -839,9 +839,9 @@ function nodePanel(n: NodeInfo, isView: boolean): HTMLElement[] {
     out.push(el("h3", null, label), el("ul", "anchors", ...items.map((a) => el("li", a.missing ? "missing" : null, link(a.label, a.key), a.missing ? el("span", "muted", " (not on this machine)") : null))));
   }
   // The tour stops that show this block: a way in that someone already wrote down.
-  const stops = n.tours.flatMap((v) => { const t = SITE.tours.find((x) => x.id === v.tour), s = t?.steps[v.step - 1]; return t && s ? [{ t, s, n: v.step }] : []; });
-  if (stops.length) out.push(el("h3", null, "On tours"), el("ul", "anchors", ...stops.map(({ t, s, n }) => {
-    const b = button(`${t.title}, stop ${n}`, "a", () => startTour(t.id, s.id), `Start ${t.title} at this stop`);
+  const stops = n.tours.flatMap((v) => { const t = SITE.tours.find((x) => x.id === v.tour), s = t?.steps[v.step - 1]; return t && s ? [{ t, s, at: v.step }] : []; });
+  if (stops.length) out.push(el("h3", null, "On tours"), el("ul", "anchors", ...stops.map(({ t, s, at }) => {
+    const b = button(`${t.title}, stop ${at}`, "a", () => startTour(t.id, s.id), `Start ${t.title} at this stop`);
     b.dataset.testid = "fraktul-map-block-tour";
     return el("li", null, b, el("span", "muted small", ` ${s.title}`));
   })));
@@ -1017,7 +1017,7 @@ function drawNotes() {
   (document.getElementById("note-list") as HTMLElement).replaceChildren(...rows.map((x) => {
     const repo = SITE.nodes[x.block].repo;
     const row = button("", "note-row", () => { notesDlg.close(); reveal(`note:${x.id}`); });
-    row.append(noteChip(x.kind), el("span", "note-text", x.text), el("span", "muted small", SITE.nodes[x.block].title, repo ? ` · ${SITE.meta.repos[repo]?.title ?? repo}` : ""));
+    row.append(noteChip(x.kind), el("span", "note-text", x.text), el("span", "muted small", SITE.nodes[x.block].title, repo ? ` · ${repoTitle(repo)}` : ""));
     row.dataset.testid = "fraktul-map-notes-item";
     return el("li", null, row);
   }), ...(rows.length ? [] : [el("li", "muted", "No notes match.")]));
