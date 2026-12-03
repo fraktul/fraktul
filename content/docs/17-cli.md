@@ -49,9 +49,18 @@ Checks every anchor, diagram box, narration cue and tour step against the code. 
 fraktul query <words...> [--model path | --from dir] [--kind list] [--limit 10] [--json]
 ```
 
-Finds blocks, files, functions, notes, tours and tour stops on the map, best first. Words like "how", "does" and
-"the" are left out, so a question works: `fraktul query how does checkout pay`. A title or a name that matches
-counts most, then a path, a note's text, a summary or a doc comment, then a stop's narration.
+Finds blocks, files, functions, notes, tours and tour stops on the map, best first. Words like "how", "does",
+"the" or "did we" are left out, so a question works: `fraktul query how does checkout pay`. A title or a name that
+matches counts most, then a path, a note's text, a summary or a doc comment, then a stop's narration, then the
+titles of the blocks a thing sits in.
+
+On a big map a question names a place and a topic ("how does the coding database work out a fee"), and the place's
+words are on hundreds of things. So each word counts by how rare it is on the map, and a thing with every word
+beats one whose long title names only the place. A word matches as a whole word with its endings ("fees",
+"versions", "corrected"); a word of three letters never matches inside another ("fee" is not "feedback"). A name in
+code reads as words (`createOrder` is found by "create order"), and a hyphenated name (`gpt-6-luna`) counts as one.
+How a question is asked brings a kind of note first: "why" or "did we pick" a decision, "not built" a to-do,
+"what breaks" or "what fails" a gotcha, "still open" an open question.
 
 | Flag | Does |
 |---|---|

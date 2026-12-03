@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { buildSite } from "../src/lib/build.ts";
 import { mapJson, type MapJson } from "../src/lib/mapjson.ts";
 import { loadModel } from "../src/lib/model.ts";
-import { formatShow, resolve, search, show, wordsOf } from "../src/lib/query.ts";
+import { formatShow, noteIntent, resolve, search, show, spaced, wordsOf } from "../src/lib/query.ts";
+import type { MapBlock, MapNote } from "../src/lib/mapjson.ts";
 import { tinyShop } from "./tiny.ts";
 
 const model = loadModel(tinyShop("q"));
@@ -29,6 +30,84 @@ test("query: a title match beats a summary match", () => {
   // "refund" finds "Refunds", and "orders" finds "order".
   assert.equal(search(MAP, "refund")[0].key, "node:refunds");
   assert.ok(search(MAP, "orders", { kinds: ["tour"] }).some((h) => h.key === "tour:one-order"));
+});
+
+/**
+ * A bigger map, shaped like a real one: a "Coding database" with many parts that all say so in their titles, one
+ * of them about fees, a "Feedback" block, a Teams bot, and notes of every kind.
+ */
+function bigMap(): MapJson {
+  const api = MAP.blocks.find((b) => b.id === "api")!;
+  const block = (id: string, title: string, summary: string, trail: string[]): MapBlock =>
+    ({ ...api, id, key: `node:${id}`, title, summary, trail: [...trail, id], parents: [trail.at(-1)!], notes: [], tours: [], files: [], functions: [], link: id });
+  const blocks: MapBlock[] = [
+    block("codedb", "Coding database (code-data)", "The library of official facts: downloads code lists and keeps every version.", ["shop"]),
+    ...["tests", "command line", "sources", "versions", "registry", "parsers"].map((t, i) => block(`codedb_${i}`, `Coding database ${t}`, "A part of the coding database.", ["shop", "codedb"])),
+    block("codedb_rate", "Rate look-up", "A state rate for a code on a date: the fee a payer pays.", ["shop", "codedb"]),
+    block("feedback", "Feedback and testing", "Testers rate answers.", ["shop"]),
+    block("bot", "Teams bot", "Receives what Teams sends and sends cards.", ["shop"]),
+    block("botcards", "Cards and the Teams app package", "The bot's cards.", ["shop"]),
+  ];
+  const note = (id: string, block: string, kind: MapNote["kind"], text: string): MapNote => ({ id, block, kind, text, anchors: [], link: block });
+  const notes: MapNote[] = [
+    note("m-1", "codedb", "decision", "gpt-6-luna was chosen for every role: it scored best in the bake-off."),
+    note("m-2", "codedb", "question", "Did we check whether Clef-Flash routes as well as gpt-6-luna? Untested, and we did not pick it."),
+    note("m-3", "codedb", "gotcha", "Some states post only the changes, so a rate is carried across from the previous file."),
+    note("m-4", "bot", "todo", "Carry the Teams app over as it is; the conversation handler is not there yet."),
+    note("m-5", "bot", "gotcha", "No test talks to real Teams."),
+  ];
+  return { ...MAP, blocks: [...MAP.blocks, ...blocks], notes: [...MAP.notes, ...notes] };
+}
+
+test("query: the topic of a question counts more than the place it names", () => {
+  const top = search(bigMap(), "how does the coding database work out a fee", { limit: 3 });
+  assert.equal(top[0].key, "node:codedb_rate", "the one part about fees, whose title never says coding database");
+  // Not the coding database itself either: it never says "fee".
+  assert.notEqual(top[0].key, "node:codedb");
+});
+
+test("query: whole words with their endings; a short word is never part of another", () => {
+  const map = bigMap();
+  assert.ok(!search(map, "fee").some((h) => h.key === "node:feedback"), "fee is not feedback");
+  assert.equal(search(map, "fees")[0].key, "node:codedb_rate", "fees is fee");
+  assert.equal(search(map, "version")[0].key, "node:codedb_3", "version is versions");
+  assert.ok(search(map, "feedback").some((h) => h.key === "node:feedback"));
+  // The small words of speech go; "built" after "not" asks for a to-do, it names nothing.
+  assert.deepEqual(wordsOf("why did we pick gpt-6-luna"), ["gpt", "6", "luna"]);
+  assert.deepEqual(wordsOf("what is not built for the Teams bot"), ["teams", "bot"]);
+  assert.deepEqual(wordsOf("is the bot built"), ["bot", "built"]);
+});
+
+test("query: how a question is asked picks the kind of note; a hyphenated name is one name", () => {
+  assert.equal(noteIntent("why did we pick gpt-6-luna"), "decision");
+  assert.equal(noteIntent("what is not built for the Teams bot"), "todo");
+  assert.equal(noteIntent("what breaks when a rate is missing a file"), "todo");
+  assert.equal(noteIntent("what breaks in refunds"), "gotcha");
+  assert.equal(noteIntent("what is still open"), "question");
+  assert.equal(noteIntent("the decision model"), null);
+  const map = bigMap();
+  // The question note says "did", "we" and "pick" too; they are only how the question is asked.
+  assert.equal(search(map, "why did we pick gpt-6-luna")[0].key, "note:m-1");
+  const bot = search(map, "what is not built for the Teams bot", { limit: 3 }).map((h) => h.key);
+  assert.equal(bot[0], "node:bot", "the title that is the words named together");
+  assert.ok(bot.includes("note:m-4"), "and its to-do");
+});
+
+test("query: a name in code is read as words", () => {
+  assert.equal(spaced("createOrder"), "create Order");
+  assert.equal(spaced("scrub_phi"), "scrub phi");
+  assert.equal(search(MAP, "create order", { kinds: ["function"] })[0].key, "fn:q:src/api/orders.ts#createOrder");
+  assert.equal(search(MAP, "createOrder", { kinds: ["function"] })[0].key, "fn:q:src/api/orders.ts#createOrder");
+});
+
+test("show: a file with no lines to count (a PDF, an image) says no line count", () => {
+  const pdf = { ...MAP.files[0], key: "file:q:docs/contract.pdf", path: "docs/contract.pdf", lines: 0, functions: [], imports: [], importedBy: [], blocks: ["api"], doc: "" };
+  const map: MapJson = { ...MAP, files: [...MAP.files, pdf], blocks: MAP.blocks.map((b) => (b.id === "api" ? { ...b, files: [...b.files, pdf.key] } : b)) };
+  const block = formatShow(show(map, "api"));
+  assert.match(block, /^ {2}q:docs\/contract\.pdf$/m);
+  assert.match(block, /^ {2}q:src\/api\/orders\.ts \(13 lines\)/m);
+  assert.doesNotMatch(block, /0 lines/);
+  assert.match(formatShow(show(map, "docs/contract.pdf")), /^docs\/contract\.pdf {2}\[file in q\]$/m);
 });
 
 test("query: --kind keeps only those kinds, --limit cuts the list, and each hit says where it is", () => {
