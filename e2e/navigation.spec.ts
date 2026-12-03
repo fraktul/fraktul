@@ -459,6 +459,31 @@ test.describe("the address", () => {
     await expectTrail(page, ["fraktul", "Model file"]);
     await expect(page).toHaveURL(/#model-file\?tour=write-a-model&step=2$/);
   });
+
+  // A block without a diagram of its own is a box on the level above: The agent skill is drawn in For AI assistants.
+  test("a link to a block with no diagram selects its box on the level that draws it", async ({ page }) => {
+    await openMap(page, "skill");
+    await expectTrail(page, ["fraktul", "Publish", "For AI assistants"]);
+    await expect(box(page, "The agent skill")).toHaveClass(/\bis-selected\b/);
+    await expect(panelTitle(page)).toHaveText("The agent skill");
+    await expect(page).toHaveURL(/#ai\/skill$/);
+  });
+
+  test("search finds a block with no diagram and selects it where it is drawn", async ({ page }) => {
+    await openMap(page);
+    await page.getByTestId("fraktul-map-search").fill("agent skill");
+    await page.getByTestId("fraktul-map-search-result").filter({ hasText: /^The agent skill/ }).click();
+    await expectTrail(page, ["fraktul", "Publish", "For AI assistants"]);
+    await expect(box(page, "The agent skill")).toHaveClass(/\bis-selected\b/);
+    await expect(panelTitle(page)).toHaveText("The agent skill");
+  });
+
+  test("a link to a file with no functions shows it in the panel", async ({ page }) => {
+    await openMap(page, enc("file:fraktul:src/components/fraktul-map/fraktul-map.html"));
+    await expectTrail(page, ["fraktul"]);
+    await expect(panelTitle(page)).toHaveText("src/components/fraktul-map/fraktul-map.html");
+    await expect(panel(page)).toContainText("Selected");
+  });
 });
 
 test.describe("code levels", () => {

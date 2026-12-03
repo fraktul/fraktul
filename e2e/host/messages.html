@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- A page that embeds a fraktul and talks to it with window messages (e2e/messages.spec.ts). npm run e2e:build copies it
+     to /host/. Its own address picks the frame's: ?ask=1 adds ask=1, ?host=<origin> claims another origin, ?nohost=1
+     leaves host out, and the part after # is the frame's. -->
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A page that talks to its fraktul</title></head>
+  <body>
+    <iframe title="The map" style="width: 100%; height: 520px; border: 0" allow="autoplay" data-testid="frame"></iframe>
+    <iframe title="Another frame" srcdoc="<p>Another frame on the same page.</p>" style="height: 40px; border: 0" data-testid="other"></iframe>
+    <p>
+      <input type="text" style="width: 60%" placeholder='{"key": "node:check"}' data-testid="fields" />
+      <button type="button" data-type="goto" data-testid="send-goto">goto</button>
+      <button type="button" data-type="tour" data-testid="send-tour">tour</button>
+      <button type="button" data-type="control" data-testid="send-control">control</button>
+    </p>
+    <pre data-testid="log"></pre>
+    <script>
+      const q = new URLSearchParams(location.search);
+      const frame = document.querySelector("[data-testid=frame]");
+      const log = document.querySelector("[data-testid=log]");
+      const host = q.get("host") ?? location.origin;
+      frame.src = `/fraktuls/fraktul/?embed${q.has("nohost") ? "" : `&host=${encodeURIComponent(host)}`}${q.has("ask") ? "&ask=1" : ""}${location.hash}`;
+      // Only messages from the frame this page made, from the origin it was loaded from.
+      window.addEventListener("message", (e) => {
+        if (e.source !== frame.contentWindow || e.origin !== location.origin) return;
+        log.textContent += JSON.stringify(e.data) + "\n";
+      });
+      for (const b of document.querySelectorAll("button[data-type]")) b.addEventListener("click", () => {
+        const fields = JSON.parse(document.querySelector("[data-testid=fields]").value || "{}");
+        frame.contentWindow.postMessage({ fraktul: 1, type: b.dataset.type, ...fields }, location.origin);
+      });
+    </script>
+  </body>
+</html>

@@ -15,8 +15,12 @@
 - **`fraktul query` and `fraktul show`.** Find things on a map, and print everything it knows about one of them, as
   text for a person or an assistant, or as JSON. They read the model, or a built map's `fraktul.json` with no repos
   at hand (`--from`).
+- **Talking to an embedded map.** `?embed&host=<origin>` lets the page around the map follow it and steer it with
+  window messages: `ready`, `location` and `audio` from the map; `goto`, `tour` and `control` to it.
+  `#?tour=<id>&step=<n>&play=1` starts a stop with its narration playing, embedded or not.
 - **Leaf blocks open where they are drawn.** Opening a block that has no diagram of its own (from a note, a decision
-  record's "Where it applies") selects its box on the level that shows it, instead of landing on the top of the map.
+  record's "Where it applies", search, a link) selects its box on the level that shows it, instead of landing on the
+  top of the map. A link to a file with no functions shows it in the panel.
 
 ## 0.1.0
 

@@ -243,6 +243,8 @@ function syncHash() {
   if (location.hash.slice(1) !== want) history.replaceState(null, "", `#${want}`);
   // Embedded, the brand opens what is on screen as the full fraktul, in a new tab.
   if (EMBED) (document.getElementById("home") as HTMLAnchorElement).href = webHref(`./#${want}`);
+  // Every change of what is shown ends here (replaceState fires no hashchange), so this is where a host hears of it.
+  tellLocation(want);
 }
 // Functions call each other in every direction: a caller is not "above" the function it calls, and following calls
 // could go on for ever. So a code level always sits in the same place, under the block it was reached from:
@@ -369,6 +371,7 @@ async function draw(keepZoom = false) {
   drawPanel();
   logEvent({ kind: "view", stack: JSON.parse(JSON.stringify(stack)) });
   after3d();
+  if (!readySent) { readySent = true; tell("ready", { title: SITE.meta.title, root: SITE.meta.root, tours: SITE.tours.length, ask: ASK, location: whereNow(lastHash) }); lastLink = lastHash; }
 }
 
 function ridOf(elem: Element): string | null {
@@ -1014,6 +1017,15 @@ type Narration = { file: string; duration: number; cues: { t: number; focus: str
 const audio = new Audio();
 audio.preload = "auto";
 let autoTimer = 0;
+// A move to the next stop that a pause cancelled: playing again makes it.
+let moveOwed = false;
+function cancelMove() { clearTimeout(autoTimer); autoTimer = 0; }
+/** Play the narration or recording, or make the move to the next stop a pause held back. */
+function playAudio() {
+  if (moveOwed) { moveOwed = false; const nx = nextOf(); if (nx) { go(nx); return; } }
+  audio.play().catch(() => tellAudio("blocked"));
+}
+const toggleAudio = () => (audio.paused ? playAudio() : audio.pause());
 const narrationOf = (t: Tour, s: Step): Narration | null => (SITE as any).voice?.[t.id]?.steps?.[s.id] ?? null;
 const voiced = (t: Tour) => t.steps.some((s) => narrationOf(t, s));
 const tourMinutes = (t: Tour) => Math.max(1, Math.round(t.steps.reduce((n, s) => n + (narrationOf(t, s)?.duration ?? 0), 0) / 60));
@@ -1062,7 +1074,7 @@ function nextOf(): string | null {
 }
 function go(to: string) {
   if (!tour) return;
-  clearTimeout(autoTimer);
+  cancelMove();
   tour.trail.push(tour.step.id);
   const listen = (tour as any).listen;
   if (to.startsWith("tour:")) { const t = SITE.tours.find((x) => x.id === to.slice(5))!; tour = { t, step: t.steps[0], trail: tour.trail, listen } as any; }
@@ -1071,7 +1083,8 @@ function go(to: string) {
 }
 async function showStep() {
   if (!tour) return;
-  clearTimeout(autoTimer);
+  cancelMove();
+  moveOwed = false;
   audio.pause();
   const s = tour.step;
   tourCard.hidden = false;
@@ -1104,7 +1117,8 @@ async function showStep() {
     // Setting src resets the rate to the default, so the chosen speed goes on after it.
     audio.playbackRate = speed;
     audio.currentTime = 0;
-    audio.play().catch(() => { /* the browser wants a click first: the play button is there */ });
+    // The browser may want a click first: the play button is there, and a host hears "blocked".
+    playAudio();
   }
 }
 
@@ -1112,7 +1126,7 @@ async function showStep() {
 let playerBits: { btn: HTMLButtonElement; fill: HTMLElement; time: HTMLElement; caption: HTMLElement; nar: Narration } | null = null;
 let speed = 1;
 function player(nar: Narration, caption: HTMLElement): HTMLElement {
-  const btn = testId(button("❚❚", "btn small play", () => (audio.paused ? audio.play() : audio.pause()), "Play or pause (Space)"), "tour-play");
+  const btn = testId(button("❚❚", "btn small play", toggleAudio, "Play or pause (Space)"), "tour-play");
   const fill = el("span", "fill");
   const bar = testId(el("div", "progress", fill), "tour-progress");
   bar.addEventListener("click", (e) => { const r = bar.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * audioLength(nar.duration); });
@@ -1159,11 +1173,11 @@ audio.addEventListener("ended", () => {
   if (!nx) { playerBits!.caption.textContent = "End of the tour."; return; }
   const wait = tour.step.branches?.length ? 6000 : 1500;
   if (tour.step.branches?.length) playerBits!.caption.textContent = "Pick a branch, or the tour carries on in a few seconds.";
-  autoTimer = window.setTimeout(() => go(nx), wait);
+  autoTimer = window.setTimeout(() => { autoTimer = 0; go(nx); }, wait);
 });
 
 function endTour() {
-  clearTimeout(autoTimer); audio.pause(); tour = null; tourCard.hidden = true; applyTourFocus(); syncHash();
+  cancelMove(); moveOwed = false; audio.pause(); tour = null; tourCard.hidden = true; applyTourFocus(); syncHash();
   // Pull the camera back to see the whole level again.
   if (in3d) F3D.flyTo([...current.boxes.keys()]);
 }
@@ -1261,7 +1275,7 @@ function playRecording(rec: any) {
   const fill = el("span", "fill");
   const bar = testId(el("div", "progress", fill), "tour-progress");
   const time = testId(el("span", "muted small mono", `0:00 / ${fmt(rec.duration)}`), "tour-time");
-  const btn = testId(button("❚❚", "btn small play", () => (audio.paused ? audio.play() : audio.pause())), "tour-play");
+  const btn = testId(button("❚❚", "btn small play", toggleAudio), "tour-play");
   bar.addEventListener("click", (e) => { const r = bar.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * audioLength(rec.duration); replay!.next = 0; });
   playerBits = { btn, fill, time, caption: el("p"), nar: { file: "", duration: rec.duration, cues: [], captions: [] } };
   const stop = testId(button("×", "btn icon", stopReplay, "Stop"), "replay-stop");
@@ -1274,7 +1288,7 @@ function playRecording(rec: any) {
   tourCard.classList.remove("is-min");
   audio.src = rec.url ?? rec.file;
   audio.currentTime = 0;
-  audio.play().catch(() => {});
+  playAudio();
 }
 async function replayTick() {
   const r = replay;
@@ -1360,8 +1374,8 @@ function drawHits() {
 }
 function pick(h: Hit) {
   search.value = ""; hits = []; drawHits(); search.blur();
-  if (kindOf(h.key) === "note") reveal(h.key);
-  else if (kindOf(h.key) === "node") goTo(h.key.slice(5)); else openKey(h.key);
+  // A block or a note: wherever it is drawn. Code opens under the block on screen, so the breadcrumbs keep the way.
+  if (kindOf(h.key) === "node" || kindOf(h.key) === "note") reveal(h.key); else openKey(h.key);
 }
 search.addEventListener("input", () => { hits = find(search.value); hitIndex = 0; drawHits(); });
 search.addEventListener("keydown", (e) => {
@@ -1599,6 +1613,79 @@ function toggleCardMin() {
   if (!in3d) fit();
 }
 
+// ───────────── a page that embeds the map: window messages (docs: Add to your site) ─────────────
+// Only embedded (?embed) in a frame, with the embedding page's origin in host=: the map then tells that one origin
+// what it shows, and takes goto, tour and control from it. Without a valid host it sends nothing and hears nothing.
+const HOST = (() => {
+  if (!EMBED || window.parent === window) return null;
+  const h = new URLSearchParams(location.search).get("host") ?? "";
+  try { const u = new URL(h); return (u.protocol === "http:" || u.protocol === "https:") && u.origin === h ? h : null; } catch { return null; }
+})();
+/** The host listens for questions: the Ask about this action is shown. */
+const ASK = !!HOST && new URLSearchParams(location.search).get("ask") === "1";
+let readySent = false, lastLink: string | null = null, lastHash = "", lastAudio = "";
+function tell(type: string, fields: object = {}) {
+  if (HOST && readySent) window.parent.postMessage({ fraktul: 1, type, ...fields }, HOST);
+}
+/** The repo a key is in: its block's, or its file's. */
+function repoOf(key: string): string | null {
+  const k = kindOf(key);
+  if (k === "node") return SITE.nodes[key.slice(5)]?.repo ?? null;
+  const file = k === "fn" ? SITE.fns[key]?.file : k === "part" ? SITE.parts?.[key]?.file : key;
+  return SITE.files[file ?? ""]?.repo ?? null;
+}
+/** What is on screen, as a host hears it. `link` is the address after "#". */
+function whereNow(link: string) {
+  const v = view();
+  const sel = selected && selected !== v.key ? selected : null;
+  return {
+    link,
+    view: { key: v.key, title: titleOf(v.key) },
+    selected: sel ? { key: sel, title: kindOf(sel) === "box" ? current.boxes.get(selectedRid ?? "")?.title ?? sel.slice(4) : titleOf(sel) } : null,
+    trail: stack.map((x) => ({ key: x.key, title: titleOf(x.key) })),
+    repo: repoOf(v.key),
+    tour: tour ? { id: tour.t.id, title: tour.t.title, step: tour.t.steps.indexOf(tour.step) + 1, steps: tour.t.steps.length, stepId: tour.step.id } : null,
+  };
+}
+function tellLocation(link: string) {
+  lastHash = link;
+  if (!readySent || link === lastLink) return;
+  lastLink = link;
+  tell("location", whereNow(link));
+}
+function tellAudio(state: "playing" | "paused" | "ended" | "blocked", more = false) {
+  // The element says "play" again when it was already playing (a new step's file): the host hears each change once.
+  if (state === lastAudio && state !== "blocked") return;
+  lastAudio = state;
+  tell("audio", { state, kind: replay ? "recording" : "tour", tour: tour?.t.id ?? null, step: tour ? tour.t.steps.indexOf(tour.step) + 1 : null, more });
+}
+audio.addEventListener("play", () => tellAudio("playing"));
+// The element fires pause just before ended: the end is told by ended alone.
+audio.addEventListener("pause", () => { if (!audio.ended) tellAudio("paused"); });
+audio.addEventListener("ended", () => tellAudio("ended", !replay && !!(tour as any)?.listen && !!nextOf()));
+if (HOST) window.addEventListener("message", (e) => {
+  if (e.source !== window.parent || e.origin !== HOST) return;
+  const m = e.data;
+  if (!m || typeof m !== "object" || m.fraktul !== 1) return;
+  const fail = (message: string) => tell("error", { for: m.type, message });
+  if (m.type === "goto") {
+    if (typeof m.link === "string" && m.key === undefined) location.hash = m.link;
+    else if (typeof m.key !== "string" || m.link !== undefined) fail("goto takes one of key or link");
+    else if (!reveal(m.key)) fail(`nothing on the map is ${m.key}`);
+  } else if (m.type === "tour") {
+    const t = SITE.tours.find((x) => x.id === m.tour), n = m.step ?? 1;
+    if (!t) fail(`no tour ${m.tour}`);
+    else if (!Number.isInteger(n) || n < 1 || n > t.steps.length) fail(`tour ${t.id} has no step ${n}`);
+    else startTour(t.id, t.steps[n - 1].id, m.play === true);
+  } else if (m.type === "control") {
+    // pause also holds back the move to the next stop, so nothing starts while the host keeps the map quiet.
+    // A stop whose audio has ended is already paused: holding its move back is what the host hears as paused.
+    if (m.action === "pause") { if (autoTimer) { cancelMove(); moveOwed = true; tellAudio("paused"); } audio.pause(); }
+    if (m.action === "play" && (moveOwed || (audio.paused && !audio.ended && audio.src && (replay || (tour as any)?.listen)))) playAudio();
+    if (m.action === "end") { if (replay) stopReplay(); else if (tour) endTour(); }
+  }
+});
+
 // ───────────── keys, hash, theme, start ─────────────
 document.addEventListener("keydown", (e) => {
   const t = e.target as HTMLElement;
@@ -1615,7 +1702,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "-" && !in3d && !e.metaKey && !e.ctrlKey && !e.altKey) zoomAt(0.8);
   if (e.key === "3") set3d(!in3d);
   if (e.key === "\\") setPanel(panel.hidden);
-  if (e.key === " " && (tour || replay) && audio.src) { e.preventDefault(); if (audio.paused) audio.play(); else audio.pause(); }
+  if (e.key === " " && (tour || replay) && audio.src) { e.preventDefault(); toggleAudio(); }
   if (e.key === "ArrowRight" && tour) { const n = nextOf(); if (n) go(n); }
 });
 (document.getElementById("back") as HTMLElement).addEventListener("click", back);
@@ -1640,11 +1727,13 @@ function fromHash() {
   // A link to a stop on a tour: the tour takes the reader to its own level.
   const linked = SITE.tours.find((t) => t.id === params.get("tour"));
   const stop = linked?.steps[Math.max(1, Number(params.get("step")) || 1) - 1];
-  if (linked && stop && (tour?.t !== linked || tour.step !== stop)) {
+  // play=1 starts the stop in Listen mode. It is never written back into the address.
+  const listen = params.get("play") === "1";
+  if (linked && stop && (tour?.t !== linked || tour.step !== stop || (listen && !(tour as any).listen))) {
     want3d = to3d && !in3d;
     if (in3d && !to3d) set3d(false);
     stopReplay();
-    tour = { t: linked, step: stop, trail: [], listen: false } as any;
+    tour = { t: linked, step: stop, trail: [], listen } as any;
     showStep();
     return;
   }
@@ -1659,6 +1748,8 @@ function fromHash() {
     draw();
     return;
   }
+  // A link to something without a level of its own (a block drawn only as a box, a file with no functions): its box.
+  if (key && !known && !hasDiagram(key)) { want3d = to3d && !in3d; if (reveal(key)) return; }
   if (!stack.length) { want3d = to3d; goTo(SITE.meta.root); return; }
   if (known && rid !== selectedRid) { const b = rid ? current.boxes.get(rid) : null; if (b) { selected = b.target ?? `box:${b.box}`; drawPanel(); markSelected(b.rid); } else if (!rid && selected) { selected = null; drawPanel(); markSelected(); } }
   if (to3d !== in3d) set3d(to3d);
