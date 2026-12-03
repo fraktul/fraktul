@@ -389,7 +389,12 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .panel[hidden] { display: none; }
 .panel-top .chip { margin-left: auto; }
 .panel-top .repo-chip + .chip { margin-left: 0; }
-.repo-chip { font-family: var(--mono); text-transform: none; letter-spacing: 0; }
+/* A repo's title can be long ("rs-x (this map and its notes)"): it gives way, cut short, before the eyebrow wraps or
+   the hide button leaves the panel. The full title is in its tooltip. */
+.repo-chip { font-family: var(--mono); text-transform: none; letter-spacing: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.panel-top .eyebrow { flex: none; }
+/* A block with no status has no word for its chip. */
+.chip:empty { display: none; }
 .panel-hide { width: 26px; height: 26px; padding: 0; font-size: 14px; line-height: 1; flex: none; }
 .panel-btn { display: inline-grid; place-items: center; }
 .panel-glyph { width: 15px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; box-sizing: border-box; }
