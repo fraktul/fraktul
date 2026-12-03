@@ -5,7 +5,7 @@ import { compareTraces, loadObserved, type TraceReport } from "./traces.ts";
 import { readCode } from "./code.ts";
 import { readAdrs } from "./live.ts";
 import { parseFlowchart } from "./mermaid.ts";
-import { anchorsOf, filesOf, matches, parseRef, positional, remoteOf, repoRoot, tourIdErrors, whyNoFiles, type Model, type Ref, KINDS } from "./model.ts";
+import { anchorsOf, filesOf, matches, notesOf, parseRef, positional, remoteOf, repoRoot, tourIdErrors, whyNoFiles, type Model, type Ref, KINDS, NOTE_KINDS, PLAIN_ID } from "./model.ts";
 import { HOST_KINDS, redact } from "./remote.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -87,6 +87,22 @@ export function checkModel(model: Model): Report {
       const s = `${a.ref.repo}:${a.ref.path}${a.ref.fn ? `#${a.ref.fn}` : ""}`;
       checkRef(`node ${id}`, s, a.ref.repo, a.kind === "functions" ? "function's file" : a.kind.replace(/s$/, ""));
       if (a.kind === "functions" && !a.ref.fn) errors.push(`node ${id}: functions entry ${a.ref.path} has no #name`);
+    }
+  }
+  // Notes: each one is pinned to code that must still be there, like the block's own anchors.
+  const noteIds = new Map<string, string>();
+  let notes = 0;
+  for (const [id, n] of Object.entries(model.nodes)) {
+    if (n.notes !== undefined && !Array.isArray(n.notes)) { errors.push(`node ${id}: notes must be a list`); continue; }
+    for (const note of notesOf(id, n)) {
+      const where = `node ${id}: note ${note.id}`;
+      notes++;
+      if (!NOTE_KINDS.includes(note.kind)) errors.push(`${where}: kind "${note.kind ?? ""}" is not one of ${NOTE_KINDS.join(", ")}`);
+      if (typeof note.text !== "string" || !note.text.trim()) errors.push(`${where}: no text`);
+      if (!PLAIN_ID.test(note.id)) errors.push(`${where}: a note id must use only letters, digits, - and _, starting with a letter or digit`);
+      if (noteIds.has(note.id)) errors.push(`${where}: note id used twice (also on node ${noteIds.get(note.id)})`);
+      noteIds.set(note.id, id);
+      for (const a of note.anchors) checkRef(where, a, n.anchors?.repo ?? D, a.includes("#") ? "function's file" : "file");
     }
   }
   // block/inner references: the block must be a node with a diagram that has that box.
@@ -176,7 +192,7 @@ export function checkModel(model: Model): Report {
     unnamedNarration: model.tours.flatMap((t) => t.steps.filter((s) => s.say && positional.has(s)).map((s) => s.id!)),
     emptyIncludes,
     emptyRepos,
-    stats: { nodes: Object.keys(model.nodes).length, diagrams: diagramIds.size, tours: model.tours.length, steps: stepIds.size, adrs: adrs.length, included: model.included.length },
+    stats: { nodes: Object.keys(model.nodes).length, diagrams: diagramIds.size, tours: model.tours.length, steps: stepIds.size, adrs: adrs.length, notes, included: model.included.length },
   };
 }
 

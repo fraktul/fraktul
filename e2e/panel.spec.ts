@@ -230,9 +230,9 @@ test.describe("details panel: what it shows", () => {
     const panel = panelOf(page);
     await expectView(page, "On their own");
     await expect(topChip(page, "group")).toBeVisible();
-    await expect(panel).toContainText("6 functions of build.ts.");
+    await expect(panel).toContainText("7 functions of build.ts.");
     await expect(panel.getByRole("heading", { level: 3, name: "Functions" })).toBeVisible();
-    await expect(panel.getByRole("listitem")).toHaveCount(6);
+    await expect(panel.getByRole("listitem")).toHaveCount(7);
     await panel.getByRole("button", { name: "fnLabel()", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#${enc("fn:fraktul:src/lib/build.ts#fnLabel")}$`));
     await expectView(page, /^fnLabel\(/);

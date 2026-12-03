@@ -6,6 +6,11 @@
   `nodes`, `tours`, `repos` and `coverage`, so several people or agents can each write their own part. A broken part
   never stops `fraktul dev`; the check reports it, and names the file in front of every error about a block or tour
   from it.
+- **Notes.** A block's `notes:` hold what the code will not tell a reader: gotchas, decisions, open questions, known
+  work and scope, each with the code it is about. The panel shows them, search finds them, and the **Notes** view
+  lists every note in the map by kind (`#?notes=gotcha`). The check holds their anchors to the code like any other.
+- **Leaf blocks open where they are drawn.** Opening a block that has no diagram of its own (from a note, a decision
+  record's "Where it applies") selects its box on the level that shows it, instead of landing on the top of the map.
 
 ## 0.1.0
 

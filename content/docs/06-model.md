@@ -191,6 +191,7 @@ nodes:
 | `anchors` | The code behind the block (below). |
 | `service` | The block's name in traces (OpenTelemetry's `service.name`), or a list of names. See [Traces](/docs/traces). |
 | `live` | Names of live fact blocks to show in the panel. See [Live facts](/docs/live-facts). |
+| `notes` | What the code will not tell a reader: gotchas, decisions, open questions. See [Notes](#notes). |
 
 The id is also the box's id in every diagram, so it must be lowercase letters, digits and underscores, starting with
 a letter: `billing_api`, not `billing-api`.
@@ -210,6 +211,39 @@ Any path can name another repo with a prefix: `billing:src/invoice.ts`.
 
 fraktul reads functions, imports and calls from TypeScript and JavaScript (`.ts`, `.mts`, `.js`, `.mjs`) and Python
 (`.py`). Other files are anchored and checked like any file, and the panel shows their first lines.
+
+### Notes
+
+A note is something a reader needs that the code does not say: a trap, why something is the way it is, a question
+nobody has answered yet. It sits on the block it is about, and can point at the code it means.
+
+```yaml
+nodes:
+  api:
+    title: API
+    notes:
+      - kind: gotcha
+        text: The card is charged before the order row is written, so a crash in between leaves a charge with no order.
+        anchors: ["src/api/orders.ts#createOrder"]
+      - id: keep-the-cart
+        kind: question
+        text: Should a declined card keep the cart?
+```
+
+| Field | What it does |
+|---|---|
+| `kind` | Required. `gotcha` (a trap the code will not warn you about), `decision` (why it is this way), `question` (open, nobody has decided), `todo` (known work), `scope` (what it does not do, on purpose). |
+| `text` | Required. A sentence or two. |
+| `anchors` | Files and functions the note is about, written like a block's `files` and `functions` (`path`, `repo:path`, `path#name`). The block's `anchors.repo` is the default repo. |
+| `id` | Optional, letters, digits, `-` and `_`. Default: `<block id>-<n>`, by its place in the block. Give one when other tools refer to the note. |
+
+The panel shows a block's notes under its summary, gotchas first. Search finds notes by their text. The **Notes**
+button in the top bar (shown when the map has notes) lists every note in the map, with a filter for each kind and a
+text box that matches the note or its block; a row opens its block. A link can open that list: `#?notes=gotcha` (or
+`notes=all`).
+
+The check fails on an unknown kind, a note with no text, a note id used twice, and an anchor that no longer exists,
+like any other anchor. A file a note names counts as mentioned for [coverage](#coverage).
 
 ## Coverage
 

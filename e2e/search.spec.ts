@@ -219,7 +219,8 @@ test.describe("search", () => {
   test("clicking a result goes there, with the mouse travelling down the list", async ({ page }) => {
     await openMap(page);
     await searchFor(page, "voice");
-    const target = items(page).filter({ hasText: "Voice tours" });
+    // The block itself, not the note on it (whose line also names Voice tours).
+    const target = items(page).filter({ hasText: /^Voice tours/ });
     await expect(target).toHaveCount(1);
     // Travel from the box down to the result: the list must stay open on the way.
     await glideTo(page, searchBox(page), 5);

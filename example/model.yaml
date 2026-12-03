@@ -72,6 +72,11 @@ nodes:
     anchors:
       files: [src/lib/model.ts, src/lib/mermaid.ts, src/lib/remote.ts]
       functions: ["src/lib/model.ts#loadModel", "src/lib/mermaid.ts#parseFlowchart"]
+    notes:
+      - kind: decision
+        text: >-
+          Block ids are lowercase with underscores because the same id is the box's id in Mermaid, where a dash would
+          read as an arrow. Links to a block write the underscores as dashes.
 
   chaining:
     title: Diagrams that chain
@@ -129,6 +134,13 @@ nodes:
     anchors:
       files: [scripts/check-model.ts, src/lib/init.ts, src/lib/traces.ts]
       functions: ["src/lib/check.ts#checkModel", "src/lib/check.ts#modelDepth"]
+    notes:
+      - id: check-git-tracked
+        kind: gotcha
+        text: >-
+          fraktul reads only files git tracks, so a file you just created fails the check as "not in the repo" until
+          you git add it. That keeps ignored and secret files out of every map.
+        anchors: ["src/lib/model.ts#filesOf"]
 
   build:
     title: Build the map
@@ -148,6 +160,17 @@ nodes:
         %% @link live src/lib/live.ts#readLive
     anchors:
       files: [src/lib/build.ts, src/lib/code.ts, src/lib/groups.ts, src/lib/live.ts, bin/fraktul.ts]
+    notes:
+      - kind: scope
+        text: >-
+          Functions, imports and calls are read from TypeScript, JavaScript and Python only. Any other file is named,
+          checked and shown by its first lines, never taken apart.
+        anchors: ["src/lib/code.ts#langOf"]
+      - kind: decision
+        text: >-
+          The data script runs on every build, with Bascik's cache off: it reads the model, git and source files,
+          none of which the cache can see, and it takes about a third of a second.
+        anchors: [bascik.config.ts]
 
   page:
     title: The map page
@@ -179,6 +202,12 @@ nodes:
         %% @link space src/components/fraktul-map/map3d.ts
     anchors:
       files: [src/components/fraktul-map/fraktul-map.ts, src/components/fraktul-map/map3d.ts, scripts/copy-media.ts, src/lib/fonts.ts]
+    notes:
+      - kind: gotcha
+        text: >-
+          Bascik scopes the component's ids, so the script finds an element with document.getElementById and its plain
+          id (Bascik rewrites that call), never with an id built at run time. Tests find elements by data-testid.
+        anchors: [src/components/fraktul-map/fraktul-map.html]
 
   voice:
     title: Voice tours
@@ -200,6 +229,13 @@ nodes:
         %% @link kokoro voice/render.py
     anchors:
       files: [scripts/voice.ts, src/lib/voice.ts, voice/render.py]
+    notes:
+      - id: voice-words-changed
+        kind: gotcha
+        text: >-
+          Editing a step's say text silences that step: the build drops audio whose words changed rather than play
+          narration that no longer matches, until fraktul voice speaks it again.
+        anchors: ["src/lib/voice.ts#wordsHash"]
 
   publish:
     title: Publish

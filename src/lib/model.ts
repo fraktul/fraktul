@@ -35,6 +35,13 @@ export type Anchors = {
   adrs?: string[];
 };
 
+/** What a note on a block is: something the code will not tell a reader. */
+export type NoteKind = "gotcha" | "decision" | "question" | "todo" | "scope";
+/** In the order the map shows them. */
+export const NOTE_KINDS: NoteKind[] = ["gotcha", "decision", "question", "todo", "scope"];
+/** `anchors` are files or functions, written like a block's anchors (`path`, `repo:path`, `path#fn`). */
+export type Note = { kind: NoteKind; text: string; anchors?: string[]; id?: string };
+
 export type ModelNode = {
   title: string;
   kind?: Kind;
@@ -47,6 +54,7 @@ export type ModelNode = {
   service?: string | string[];
   anchors?: Anchors;
   facts?: Record<string, string | number>;
+  notes?: Note[];
 };
 
 export type TourStep = {
@@ -320,6 +328,11 @@ export function headOf(m: Model, repo: string): string | null {
   const root = repoRoot(m, repo);
   if (!root) return null;
   try { return execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; }
+}
+
+/** A block's notes, each with its id: the one the model gives, else `<block id>-<n>` by its place in the block. */
+export function notesOf(id: string, n: ModelNode): (Note & { id: string; anchors: string[] })[] {
+  return [n.notes ?? []].flat().map((note, i) => ({ ...note, id: note?.id ? String(note.id) : `${id}-${i + 1}`, anchors: [note?.anchors ?? []].flat().map(String) }));
 }
 
 /** Every anchor string a node carries, with its kind. */
