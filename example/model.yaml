@@ -72,7 +72,7 @@ nodes:
         %% @link repos src/lib/model.ts#repoRoot
         %% @link live src/lib/live.ts#readLive
     anchors:
-      files: [src/lib/model.ts, src/lib/mermaid.ts, src/lib/remote.ts]
+      files: [src/lib/model.ts, src/lib/parts.ts, src/lib/mermaid.ts, src/lib/remote.ts]
       functions: ["src/lib/model.ts#loadModel", "src/lib/mermaid.ts#parseFlowchart"]
     notes:
       - kind: decision
