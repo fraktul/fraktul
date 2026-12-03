@@ -59,6 +59,9 @@ its source lines) and tour (with each stop's narration as plain text). `fraktul 
   "notes": [...], "files": [...], "functions": [...], "tours": [...] }
 ```
 
+`fraktul.json` also names each repo's folder on the machine that built it (`root`), so a tool on that machine can
+open the files. A public build leaves the folders out.
+
 Each thing has a `link`: what goes after `#` in the map's address to bring it up (`index.html#api`). A reader must
 check that `format` is `"fraktul-map"` and `version` is `1`, and ignore fields it does not know. The full format is
 the `MapJson` type in `src/lib/mapjson.ts`.
