@@ -28,8 +28,8 @@
   whether it was finished: the dialog says `3 of 7` or done, and **Continue** goes on from there. With more than twelve
   tours the dialog is an index: the sections down its side to jump to, a count of tours and of those done, and a
   button that continues the last tour left unfinished.
-- **Tours from a block.** A block's panel lists the tour stops that show it, under **On tours**; a click starts the
-  tour there.
+- **Tours from a block.** A block's panel lists the tour stops that show it, under **On tours**, one line per tour
+  with its stops as numbers and the tours past eight folded away; a click starts the tour there.
 - **Which repo.** In a map of several repos, the panel names the repo of each block, file and function, and search
   results say it too. A long repo title is cut short in the panel, with the whole of it in its tooltip.
 - **Search for a big map.** Every word of a query must match, in any order (`version by date`), and words find names
