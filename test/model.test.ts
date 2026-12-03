@@ -63,10 +63,12 @@ test("the check fails on a moved file, a renamed function, a bad link, cue, focu
   raw.tours[0].steps[0].focus = ["no_such_box"];
   raw.tours[0].steps[0].next = "no-such-step";
   raw.tours[0].steps[1].say = "Hello. [[ghost]] Boo.";
+  // A box named "graph" passed the check, and Mermaid drew nothing: two tours on a big map lit no box.
+  raw.nodes.build.diagram += '\n        read -.-> graph[("Graph screenshot")]';
   const dir = exampleCopy(raw);
   const r = checkModel(loadModel(join(dir, "model.yaml")));
   const has = (s: string) => assert.ok(r.errors.some((e) => e.includes(s)), `expected an error mentioning ${s}:\n${r.errors.join("\n")}`);
-  for (const s of ["scripts/moved.ts", "checkModelRenamed", "src/nowhere.ts", "no_such_box", "no-such-step", "[[ghost]]"]) has(s);
+  for (const s of ["scripts/moved.ts", "checkModelRenamed", "src/nowhere.ts", "no_such_box", "no-such-step", "[[ghost]]", 'box "graph" is a Mermaid keyword']) has(s);
 });
 
 test("globs: a trailing ** is every file below the folder", () => {

@@ -61,7 +61,8 @@ The first release on npm.
 - **The map.** One model file (`model.yaml`) describes a system as blocks with plain Mermaid diagrams. A box whose id
   is another block opens that block. Files, functions, who calls whom and the source are read from the code.
 - **The check.** `fraktul check` fails on a missing file, function, decision record, diagram box, narration cue or
-  tour step, and lists the files the model does not mention yet.
+  tour step, and on a box named a Mermaid keyword (`graph`, `end`, ...), which Mermaid does not draw; it lists the
+  files the model does not mention yet.
 - **Coverage globs.** `coverage:` and a repo's `include:` are paths from the repo's top folder: `dir/**` and `dir/`
   are every file below `dir`, `*` stays inside one folder, and `*.md` is the top folder only (`**/*.md` is any depth).
   The check names an `include` that matches no file, and a repo with no file to read, with the reason; `--strict`

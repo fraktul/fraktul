@@ -4,7 +4,7 @@
 import { compareTraces, loadObserved, type TraceReport } from "./traces.ts";
 import { readCode } from "./code.ts";
 import { readAdrs } from "./live.ts";
-import { parseFlowchart } from "./mermaid.ts";
+import { parseFlowchart, RESERVED_IDS } from "./mermaid.ts";
 import { anchorsOf, filesOf, matches, notesOf, parseRef, positional, remoteOf, repoRoot, tourIdErrors, whyNoFiles, type Model, type Ref, KINDS, NOTE_KINDS, PLAIN_ID } from "./model.ts";
 import { HOST_KINDS, redact } from "./remote.ts";
 import { existsSync, readFileSync } from "node:fs";
@@ -75,6 +75,7 @@ export function checkModel(model: Model): Report {
       const p = parseFlowchart(n.diagram);
       diagramIds.set(id, p.ids);
       if (!p.ids.length) errors.push(`node ${id}: diagram has no boxes`);
+      for (const b of p.ids) if (RESERVED_IDS.has(b)) errors.push(`node ${id}: box "${b}" is a Mermaid keyword, so the diagram does not draw; rename the box`);
       for (const b of p.ids) if (model.nodes[b]) inDiagrams.add(b);
       for (const [box, a] of Object.entries(p.links)) {
         if (!p.ids.includes(box)) errors.push(`node ${id}: @link names box "${box}" that is not in the diagram`);
