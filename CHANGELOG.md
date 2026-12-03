@@ -35,6 +35,8 @@
 - **Search for a big map.** Every word of a query must match, in any order (`version by date`), and words find names
   in camelCase or snake_case (`trace id` finds `traceId()`). A whole word ranks above the same letters starting a
   longer one, tours are found and start when picked, and a note shows the part of its text that matched.
+- **Phones.** A note with a long unbroken path wraps instead of widening the Notes list past the screen, and a
+  search result's name gets the whole width, with where it is under it.
 - **No bytes as text.** A picture, PDF or Word file that a block names is listed with its link, but the build no
   longer reads it as text: its panel showed binary "first lines" and the page and `fraktul.json` carried them.
 - **Leaf blocks open where they are drawn.** Opening a block that has no diagram of its own (from a note, a decision

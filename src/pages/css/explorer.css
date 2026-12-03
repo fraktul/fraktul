@@ -180,10 +180,12 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .note-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .note-filter[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .notes-tools input { flex: 1 1 200px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--paper); color: var(--ink); font: inherit; }
-.note-list { list-style: none; margin: 0; padding: 12px 20px 20px; display: grid; gap: 6px; max-height: 60vh; overflow: auto; }
-.note-row { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 4px 10px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+/* minmax(0, 1fr): a note with a long path or address in it wraps, instead of widening every row past a phone. */
+.note-list { list-style: none; margin: 0; padding: 12px 20px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 60vh; overflow: auto; }
+.note-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px 10px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .note-row:hover, .note-row:focus-visible { border-color: var(--accent); }
-.note-row .note-text { font-size: 13.5px; line-height: 1.45; }
+.note-row .note-text { font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.note-group h3 { overflow-wrap: anywhere; }
 .notes-repo { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--paper); color: var(--ink); font: inherit; max-width: 100%; }
 .notes-count { margin: 10px 20px 0; }
 /* A block's title heads its notes, and stays at the top of the list while they scroll past. */
@@ -458,7 +460,9 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .tour-card .tour-head { cursor: default; }
   .tours { width: calc(100vw - 24px); max-width: none; }
   /* A narrow list gives the note's text the whole width, with its kind above it. */
-  .note-row { grid-template-columns: 1fr; justify-items: start; }
+  .note-row { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  /* A result's name gets the whole width, with where it is under it. */
+  .results li { flex-direction: column; gap: 1px; }
   /* Eighty tours one under another: three lines of each summary keep the list walkable. */
   .tour-list li > p:first-of-type { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
   .tours.is-long > .tours-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
