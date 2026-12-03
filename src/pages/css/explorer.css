@@ -181,7 +181,12 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .note-row { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 4px 10px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .note-row:hover, .note-row:focus-visible { border-color: var(--accent); }
 .note-row .note-text { font-size: 13.5px; line-height: 1.45; }
-.note-row .muted { grid-column: 2; }
+.notes-repo { padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--paper); color: var(--ink); font: inherit; max-width: 100%; }
+.notes-count { margin: 10px 20px 0; }
+/* A block's title heads its notes, and stays at the top of the list while they scroll past. */
+.note-list li.note-group { position: sticky; top: -12px; z-index: 1; padding: 8px 0 4px; background: var(--sheet); }
+.note-group h3 { margin: 0; font: 600 13px/1.3 var(--display); }
+.note-group h3 .muted { font-weight: 400; }
 
 /* Tour card */
 .tour-card { position: absolute; z-index: 15; left: 16px; top: 16px; width: min(400px, calc(100% - 32px)); box-sizing: border-box; padding: 16px 18px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.2); cursor: default; }
@@ -431,6 +436,8 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .stage:has(> .tour-card:not([hidden])) { grid-template-rows: max(240px, 42vh) auto auto; }
   .tour-card .tour-head { cursor: default; }
   .tours { width: calc(100vw - 24px); max-width: none; }
+  /* A narrow list gives the note's text the whole width, with its kind above it. */
+  .note-row { grid-template-columns: 1fr; justify-items: start; }
 }
 
 /* Embedded (?embed): the host page sets the theme and style, so their controls are not shown. */

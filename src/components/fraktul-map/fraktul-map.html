@@ -91,8 +91,11 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
     <div class="notes-tools">
       <div class="note-filters" id="note-filters" role="group" aria-label="Kind of note"></div>
       <label class="sr" for="notes-search">Filter by text or block</label>
+      <label class="sr" for="notes-repo">Repo</label>
+      <select class="notes-repo" id="notes-repo" hidden data-testid="fraktul-map-notes-repo"></select>
       <input id="notes-search" type="search" placeholder="Filter by text or block" autocomplete="off" data-testid="fraktul-map-notes-search" />
     </div>
+    <p class="notes-count muted small" id="notes-count" role="status" data-testid="fraktul-map-notes-count"></p>
     <ol class="note-list" id="note-list" data-testid="fraktul-map-note-list"></ol>
   </dialog>
 
