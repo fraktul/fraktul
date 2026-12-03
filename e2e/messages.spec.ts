@@ -113,6 +113,35 @@ test.describe("talking to an embedded map", () => {
     await expect(frame(page).getByTestId("fraktul-map-tour-card")).toBeHidden();
   });
 
+  test("a key named like an Object member is unknown: goto answers error, and nothing throws", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openHost(page);
+    for (const key of ["node:constructor", "node:toString", "node:__proto__", "constructor", "fn:hasOwnProperty"]) await send(page, "goto", { key });
+    await expect.poll(async () => (await ofType(page, "error")).map((m) => m.message)).toEqual([
+      "nothing on the map is node:constructor", "nothing on the map is node:toString", "nothing on the map is node:__proto__",
+      "nothing on the map is constructor", "nothing on the map is fn:hasOwnProperty",
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  // The browser rejects play() for two reasons. NotAllowedError is an autoplay refusal: the host must hear blocked.
+  // AbortError means a pause or a new stop came first, which the host already knows about: it is not blocked.
+  for (const [name, blocked] of [["AbortError", false], ["NotAllowedError", true]] as const) {
+    test(`a play() rejected with ${name} ${blocked ? "is" : "is not"} audio blocked`, async ({ page }) => {
+      await page.addInitScript(stubMedia);
+      await page.addInitScript((n) => { HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException("stub", n)); }, name);
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await openHost(page);
+      await send(page, "tour", { tour: "how-it-works", step: 2, play: true });
+      await expect.poll(async () => (await lastLocation(page))?.tour?.step).toBe(2);
+      await page.waitForTimeout(500);
+      expect((await ofType(page, "audio")).map((m) => m.state)).toEqual(blocked ? ["blocked"] : []);
+      expect(errors).toEqual([]);
+    });
+  }
+
   test("the map's real narration plays from a link with play=1, and the host hears it", async ({ page }) => {
     await openHost(page, "", "#?tour=keep-it-true&step=6&play=1");
     await expect.poll(async () => (await ofType(page, "audio")).map((m) => m.state), { timeout: 10_000 }).toContain("playing");

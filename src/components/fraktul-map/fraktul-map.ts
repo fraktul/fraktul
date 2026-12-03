@@ -31,6 +31,9 @@ if (touchy) (document.getElementById("search") as HTMLInputElement).placeholder 
 
 
 const SITE: Site = JSON.parse((document.getElementById("fraktul-data") as HTMLElement).textContent || "{}");
+// The tables looked up by key hold no prototype: a key from a link or a host's message (#constructor, node:toString)
+// must not find an Object member and pass for a block, a diagram or a file.
+for (const t of [SITE.nodes, SITE.diagrams, SITE.files, SITE.fns, SITE.parts, SITE.voice, SITE.meta?.repos]) if (t) Object.setPrototypeOf(t, null);
 // An embedded fraktul (?embed, set up in src/pages/index.html) is a guest in another page: it keeps no preferences, so
 // it never changes how the reader's own full-page fraktul opens.
 const EMBED = document.documentElement.hasAttribute("data-embed");
@@ -1042,7 +1045,9 @@ function cancelMove() { clearTimeout(autoTimer); autoTimer = 0; }
 /** Play the narration or recording, or make the move to the next stop a pause held back. */
 function playAudio() {
   if (moveOwed) { moveOwed = false; const nx = nextOf(); if (nx) { go(nx); return; } }
-  audio.play().catch(() => tellAudio("blocked"));
+  // Only an autoplay refusal is "blocked". An AbortError means a pause or a new stop came before the audio started,
+  // which the host already heard about; telling it "blocked" would ask the reader to press play for nothing.
+  audio.play().catch((e) => { if ((e as Error)?.name === "NotAllowedError") tellAudio("blocked"); });
 }
 const toggleAudio = () => (audio.paused ? playAudio() : audio.pause());
 const narrationOf = (t: Tour, s: Step): Narration | null => (SITE as any).voice?.[t.id]?.steps?.[s.id] ?? null;
