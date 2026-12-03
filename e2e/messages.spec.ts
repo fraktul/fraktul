@@ -85,6 +85,26 @@ test.describe("talking to an embedded map", () => {
     expect((await ofType(page, "error"))[1].for).toBe("tour");
   });
 
+  test("goto and tour close a Notes or Tours list the reader left open, which would cover what the host asked for", async ({ page }) => {
+    await openHost(page, "", "#check?notes=gotcha");
+    await expect(frame(page).getByTestId("fraktul-map-notes-dialog")).toBeVisible();
+    await send(page, "goto", { key: "node:skill" });
+    await expect(frame(page).getByTestId("fraktul-map-notes-dialog")).toBeHidden();
+    await expect.poll(async () => (await lastLocation(page))?.selected?.key).toBe("node:skill");
+    expect((await lastLocation(page)).link).not.toContain("notes=");
+    // A link says for itself whether the Notes view is open.
+    await send(page, "goto", { link: "voice?notes=decision" });
+    await expect(frame(page).getByTestId("fraktul-map-notes-dialog")).toBeVisible();
+    await send(page, "goto", { link: "check" });
+    await expect(frame(page).getByTestId("fraktul-map-notes-dialog")).toBeHidden();
+    await expect.poll(async () => (await lastLocation(page))?.link).toBe("check");
+    await frame(page).getByTestId("fraktul-map-tours").click();
+    await expect(frame(page).getByTestId("fraktul-map-tours-dialog")).toBeVisible();
+    await send(page, "tour", { tour: "how-it-works", step: 2 });
+    await expect(frame(page).getByTestId("fraktul-map-tours-dialog")).toBeHidden();
+    await expect.poll(async () => (await lastLocation(page))?.tour?.step).toBe(2);
+  });
+
   test("tour with play speaks the stop; pause and play hold back and then make the move to the next stop", async ({ page }) => {
     await page.addInitScript(stubMedia);
     await openHost(page);
