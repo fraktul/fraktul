@@ -88,6 +88,32 @@ test.describe("search", () => {
     await expect(items(page).filter({ hasText: "Voice tours" })).toHaveCount(1);
   });
 
+  test("a query of several words finds them in any order, and words find names written in camelCase", async ({ page }) => {
+    await openMap(page);
+    await searchFor(page, "tours voice");
+    await expect(items(page).first()).toContainText("Voice tours");
+    await searchBox(page).fill("build site");
+    await expect(items(page).filter({ hasText: "buildSite()" })).toHaveCount(1);
+  });
+
+  test("a note found by a word late in its text shows the part with that word", async ({ page }) => {
+    await openMap(page);
+    await searchFor(page, "dashes");
+    const note = items(page).filter({ hasText: "decision" }).first();
+    await expect(note.locator("span").first()).toHaveText(/^….*dashes/);
+  });
+
+  test("tours are found too, and picking one starts it", async ({ page }) => {
+    await openMap(page);
+    await searchFor(page, "tour talk");
+    const hit = items(page).filter({ hasText: "Make a tour talk" });
+    await expect(hit).toContainText(/tour · \d+ stops/);
+    await hit.click();
+    await expect(page.getByTestId("fraktul-map-tour-card")).toBeVisible();
+    await expect(page.getByTestId("fraktul-map-tour-step")).toContainText("Make a tour talk · 1 of");
+    await expect(page).toHaveURL(/\?tour=voice-tours&step=1/);
+  });
+
   test("the list is kept short", async ({ page }) => {
     await openMap(page);
     await searchFor(page, "e");

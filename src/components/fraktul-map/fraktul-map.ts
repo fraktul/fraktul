@@ -1405,16 +1405,63 @@ toursDlg.addEventListener("click", (e) => { if (e.target === toursDlg) toursDlg.
 // ───────────── search ─────────────
 type Hit = { key: string; label: string; sub: string; score: number };
 let hits: Hit[] = [], hitIndex = 0;
+/** "traceId" and "trace_id" read as "trace id", so a query in words finds a name in code. */
+const spaced = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_]+/g, " ").toLowerCase();
+const wordAt = (l: string, i: number) => i <= 0 || !/[a-z0-9]/.test(l[i - 1]);
+/**
+ * How well a name fits the query, from 1 (the name itself) down: the query as whole words, as the start of the name,
+ * as the start of a word in it, inside a word; then every word of the query somewhere in the name. 0: no fit.
+ */
+function nameFit(name: string, q: string, words: string[]): number {
+  let best = 0;
+  for (const l of new Set([name.toLowerCase(), spaced(name)])) {
+    if (l === q) return 1;
+    const i = l.indexOf(q);
+    if (i >= 0) {
+      const start = wordAt(l, i), end = !/[a-z0-9]/.test(l[i + q.length] ?? " ");
+      best = Math.max(best, start && end ? (i === 0 ? 0.95 : 0.9) : i === 0 ? 0.8 : start ? 0.7 : 0.4);
+    } else if (words.length > 1 && words.every((w) => l.includes(w))) {
+      best = Math.max(best, words.every((w) => { const j = l.indexOf(w); return wordAt(l, j); }) ? 0.6 : 0.35);
+    }
+  }
+  return best;
+}
+/** Every word of the query is somewhere in the text, in any order: "version by date" finds "versions, by their date". */
+const hasAll = (text: string, words: string[]) => { const l = text.toLowerCase(); return words.every((w) => l.includes(w)); };
+/** A long text cut to the part around the first word the query found, so the reader sees why it matched. */
+function around(text: string, words: string[], n = 80): string {
+  if (text.length <= n) return text;
+  const l = text.toLowerCase();
+  const i = Math.min(...words.map((w) => l.indexOf(w)).filter((x) => x >= 0));
+  if (!Number.isFinite(i) || i < n - 30) return `${text.slice(0, n - 1)}…`;
+  const from = text.lastIndexOf(" ", i - 24) + 1;
+  const bit = text.slice(from, from + n - 2);
+  return `…${bit}${from + n - 2 < text.length ? "…" : ""}`;
+}
 function find(qs: string): Hit[] {
-  const q = qs.trim().toLowerCase();
+  const q = qs.trim().toLowerCase().replace(/\s+/g, " ");
   if (!q) return [];
+  const words = q.split(" ");
   const out: Hit[] = [];
-  const score = (s: string) => { const i = s.toLowerCase().indexOf(q); return i < 0 ? -1 : i === 0 ? 3 : 1; };
-  for (const n of Object.values(SITE.nodes)) { const sc = Math.max(score(n.title) * 2, score(n.id), n.summary && n.summary.toLowerCase().includes(q) ? 0.5 : -1); if (sc >= 0) out.push({ key: `node:${n.id}`, label: n.title, sub: [n.status, manyRepos && repoTitle(n.repo)].filter(Boolean).join(" · "), score: sc + 1 }); }
-  for (const f of Object.values(SITE.files)) { const sc = score(f.path); if (sc >= 0) out.push({ key: f.key, label: f.path, sub: SITE.meta.repos[f.repo]?.title ?? f.repo, score: sc }); }
-  for (const f of Object.values(SITE.fns)) { const sc = score(f.name); if (sc >= 0) out.push({ key: f.key, label: `${f.name}()`, sub: [manyRepos && repoTitle(SITE.files[f.file]?.repo ?? null), SITE.files[f.file]?.path].filter(Boolean).join(" · "), score: sc + (f.exported ? 0.3 : 0) }); }
-  for (const a of SITE.live.adrs) { const sc = Math.max(score(a.title), score(a.num)); if (sc >= 0) out.push({ key: `adr:${a.num}`, label: `ADR ${a.num}: ${a.title}`, sub: "decision", score: sc }); }
-  for (const x of allNotes) if (x.text.toLowerCase().includes(q)) out.push({ key: `note:${x.id}`, label: x.text.length > 80 ? `${x.text.slice(0, 79)}…` : x.text, sub: [x.kind, SITE.nodes[x.block].title, manyRepos && repoTitle(SITE.nodes[x.block].repo)].filter(Boolean).join(" · "), score: 0.5 });
+  const f = (name: string) => nameFit(name, q, words);
+  for (const n of Object.values(SITE.nodes)) {
+    if (!hasAll(`${n.title} ${spaced(n.id)} ${n.id} ${n.summary ?? ""}`, words)) continue;
+    const t = f(n.title), i = f(n.id);
+    out.push({ key: `node:${n.id}`, label: n.title, sub: [n.status, manyRepos && repoTitle(n.repo)].filter(Boolean).join(" · "), score: 1 + (t ? 6 * t : i ? 3 * i : 0.5) });
+  }
+  for (const x of Object.values(SITE.files)) { const sc = hasAll(x.path, words) ? f(x.path) : 0; if (sc) out.push({ key: x.key, label: x.path, sub: SITE.meta.repos[x.repo]?.title ?? x.repo, score: 3 * sc }); }
+  for (const x of Object.values(SITE.fns)) { const sc = hasAll(`${x.name} ${spaced(x.name)}`, words) ? f(x.name) : 0; if (sc) out.push({ key: x.key, label: `${x.name}()`, sub: [manyRepos && repoTitle(SITE.files[x.file]?.repo ?? null), SITE.files[x.file]?.path].filter(Boolean).join(" · "), score: 3 * sc + (x.exported ? 0.3 : 0) }); }
+  for (const a of SITE.live.adrs) { const sc = hasAll(`${a.title} ${a.num}`, words) ? Math.max(f(a.title), f(String(a.num)), 0.2) : 0; if (sc) out.push({ key: `adr:${a.num}`, label: `ADR ${a.num}: ${a.title}`, sub: "decision", score: 3 * sc }); }
+  // Tours are a way in too: a match starts the tour.
+  for (const t of SITE.tours) {
+    if (!hasAll(`${t.title} ${t.summary}`, words)) continue;
+    const sc = f(t.title);
+    out.push({ key: `tour:${t.id}`, label: t.title, sub: ["tour", `${t.steps.length} stops`, t.section].filter(Boolean).join(" · "), score: sc ? 1 + 3 * sc : 0.75 });
+  }
+  for (const x of allNotes) {
+    if (!hasAll(x.text, words)) continue;
+    out.push({ key: `note:${x.id}`, label: around(x.text, words), sub: [x.kind, SITE.nodes[x.block].title, manyRepos && repoTitle(SITE.nodes[x.block].repo)].filter(Boolean).join(" · "), score: x.text.toLowerCase().includes(q) ? 0.5 : 0.4 });
+  }
   return out.sort((a, b) => b.score - a.score || a.label.length - b.label.length).slice(0, 14);
 }
 function drawHits() {
@@ -1438,6 +1485,7 @@ function drawHits() {
 function pick(h: Hit) {
   search.value = ""; hits = []; drawHits(); search.blur();
   // A block or a note: wherever it is drawn. Code opens under the block on screen, so the breadcrumbs keep the way.
+  if (kindOf(h.key) === "tour") { startTour(h.key.slice(5)); return; }
   if (kindOf(h.key) === "node" || kindOf(h.key) === "note") reveal(h.key); else openKey(h.key);
 }
 search.addEventListener("input", () => { hits = find(search.value); hitIndex = 0; drawHits(); });
