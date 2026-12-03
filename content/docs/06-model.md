@@ -86,6 +86,44 @@ tours:
 | `expect` | no | Promises the check enforces. See [Expectations](#expectations). |
 | `coverage` | no | Files the check expects the model to mention. See [Coverage](#coverage). |
 | `tours` | no | Guided paths through the fraktul. See [Tours and narration](/docs/tours). |
+| `include` | no | More model files to read, such as one per repo. See [Several files](#several-files). |
+
+## Several files
+
+A big map is easier to write in parts: one file per repo or per team, so several people (or several AI assistants)
+can each work on their own file at the same time. List them in the main model:
+
+```yaml
+include: ["parts/*.yaml"]
+```
+
+`parts/billing.yaml` then holds only the parts that are its own:
+
+```yaml
+repos:
+  billing: { path: "~/github/billing" }
+nodes:
+  billing_api:
+    title: Billing API
+    anchors: { repo: billing, files: [src/api.ts] }
+tours:
+  - id: billing-one-invoice
+    title: One invoice
+    summary: From a finished order to the invoice.
+    steps: [{ view: billing_api, title: The order arrives, text: ... }]
+```
+
+- Patterns are relative to the main model's folder and use the [coverage](#coverage) glob syntax. They must name files
+  below that folder: no `/` or `~` at the start, no `..`. Only `.yaml` and `.yml` files are read, in path order.
+- An included file may hold `nodes`, `tours`, `repos` and `coverage`, nothing else, and cannot include more files.
+  Blocks and repos are added by key; tours and coverage are added after the main file's, file by file.
+- A block, tour or repo defined in two files is an error, and the first definition is kept. Give each part's ids a
+  prefix (`billing_api`, `billing-one-invoice`) and they cannot collide.
+- A file that does not parse, a key that does not belong, or a pattern without a wildcard that names no file is
+  reported by `fraktul check` and fails it. Nothing else stops on it: `fraktul dev` keeps drawing the rest, and redraws
+  when you save the file, because it watches the model's folder. A wildcard that matches no file yet is fine.
+- The check names the file in front of every error about a block or tour from an included file
+  (`parts/billing.yaml: node billing_api: file src/api.ts is not in the repo`), and counts the included files.
 
 ## Repos
 

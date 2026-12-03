@@ -118,6 +118,18 @@ Diagram conventions (plain Mermaid otherwise):
   `:::code`. Planned blocks are drawn dashed by their `status`.
 - Paths are relative to the project root (the git checkout holding the model). Another repo: `other:path/file.ts`.
 
+### A map written in parts
+
+When several agents (or people) map a system together, for example one per repo, give each its own file and list
+them in the main model with `include: ["parts/*.yaml"]`. An included file holds only `nodes`, `tours`, `repos` and
+`coverage`; the main file keeps the root, the title and the rest.
+
+- One file per repo or per team: `parts/billing.yaml`. Write only in your own file.
+- Prefix every id with the part's name (`billing_api`, `billing-one-invoice`): a block, tour or repo defined in two
+  files fails the check, and prefixed ids cannot collide.
+- The root diagram in the main file draws each part's top block by its id, so the parts are connected.
+- `fraktul check` names the file in front of every error about a block or tour in it.
+
 ## Tours
 
 A tour is how a person learns the system without you in the room. Write the one a new teammate needs first.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **A model in several files.** `include: ["parts/*.yaml"]` reads more files below the model's folder, each holding
+  `nodes`, `tours`, `repos` and `coverage`, so several people or agents can each write their own part. A broken part
+  never stops `fraktul dev`; the check reports it, and names the file in front of every error about a block or tour
+  from it.
+
 ## 0.1.0
 
 The first release on npm.

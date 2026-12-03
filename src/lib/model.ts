@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { originOf, parseRemote, type HostKind, type Remote } from "./remote.ts";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
@@ -106,6 +106,14 @@ export type Model = {
   coverage?: { repo: string; include: string[]; exclude?: string[] }[];
   nodes: Record<string, ModelNode>;
   tours: Tour[];
+  /** More model files to read, as patterns relative to the model's folder (`parts/*.yaml`). */
+  include?: string[];
+  /** Set by loadModel: the included files that were read, relative to the model's folder. */
+  included: string[];
+  /** Set by loadModel: what was wrong with the included files. The check reports them; nothing else stops on them. */
+  loadErrors: string[];
+  /** Set by loadModel: the file each block and tour comes from, relative to the model's folder. */
+  sources: { nodes: Record<string, string>; tours: Record<string, string> };
 };
 
 export function loadModel(path = MODEL_PATH): Model {
@@ -113,10 +121,72 @@ export function loadModel(path = MODEL_PATH): Model {
   m.file = resolve(path);
   m.dir = dirname(m.file);
   m.project = m.project_root ? resolve(m.dir, m.project_root) : gitTop(m.dir) ?? m.dir;
-  m.default_repo ??= Object.entries(m.repos ?? {}).find(([, r]) => r.path === ".")?.[0] ?? "main";
+  m.nodes ??= {};
   m.tours ??= [];
+  readIncluded(m);
+  m.default_repo ??= Object.entries(m.repos ?? {}).find(([, r]) => r.path === ".")?.[0] ?? "main";
   for (const t of m.tours) t.steps.forEach((s, i) => { if (!s.id) { s.id = `${t.id}-${i + 1}`; positional.add(s); } });
   return m;
+}
+
+/** What an included file may hold: the parts that merge cleanly. Everything else belongs to the main file alone. */
+const PART_KEYS = ["nodes", "tours", "repos", "coverage"];
+
+/**
+ * Merges the files `include:` names into the model. Several people (or agents) can each write one file without
+ * touching the others. A broken part never throws: `fraktul dev` keeps drawing while someone is half-way through a
+ * file, and the check reports what is wrong.
+ */
+function readIncluded(m: Model) {
+  const rel = (abs: string) => relative(m.dir, abs).split(sep).join("/");
+  const main = rel(m.file);
+  m.included = [];
+  m.loadErrors = [];
+  m.sources = { nodes: Object.fromEntries(Object.keys(m.nodes).map((id) => [id, main])), tours: Object.fromEntries(m.tours.map((t) => [t.id, main])) };
+  const repoSource: Record<string, string> = Object.fromEntries(Object.keys(m.repos ?? {}).map((k) => [k, main]));
+  // Included files live below the model, which is also why `fraktul dev` reloads on them: it watches that folder.
+  const patterns = [m.include ?? []].flat().map(String).filter((p) => {
+    const ok = !/^[/~]/.test(p) && !p.split("/").includes("..");
+    if (!ok) m.loadErrors.push(`include: ${p} must name files below the model's folder`);
+    return ok;
+  });
+  const found = new Set<string>();
+  for (const p of patterns) {
+    if (!/[*?]/.test(p)) {
+      if (existsSync(join(m.dir, p)) && statSync(join(m.dir, p)).isFile()) found.add(p.replace(/^\.\//, ""));
+      else m.loadErrors.push(`include: ${p} does not exist`);
+      continue;
+    }
+    // Walk only the folder the pattern starts with: a model at the top of a big repo need not read the whole tree.
+    const top = p.split("/").findIndex((s) => /[*?]/.test(s));
+    const from = join(m.dir, ...p.split("/").slice(0, top));
+    if (!existsSync(from)) continue;
+    for (const f of walk(m.dir, from, 0, 12)) { const r = f.split(sep).join("/"); if (/\.ya?ml$/.test(r) && matches(r, [p])) found.add(r); }
+  }
+  found.delete(main);
+  for (const file of [...found].sort()) {
+    let part: Record<string, unknown> | null;
+    try { part = parse(readFileSync(join(m.dir, file), "utf8")); } catch (e) { m.loadErrors.push(`${file}: ${(e as Error).message.split("\n")[0]}`); continue; }
+    m.included.push(file);
+    // A file someone has just created is still empty: nothing to merge yet.
+    if (part === null || part === undefined) continue;
+    if (typeof part !== "object" || Array.isArray(part)) { m.loadErrors.push(`${file}: an included file must be a mapping of nodes, tours, repos and coverage`); continue; }
+    for (const k of Object.keys(part)) if (!PART_KEYS.includes(k)) m.loadErrors.push(`${file}: only nodes, tours, repos and coverage may be in an included file (found "${k}")`);
+    // The first definition is kept, so a second file can never quietly change a block someone else wrote.
+    for (const [id, n] of Object.entries((part.nodes ?? {}) as Record<string, ModelNode>)) {
+      if (m.sources.nodes[id]) m.loadErrors.push(`node "${id}" is defined in both ${m.sources.nodes[id]} and ${file}`);
+      else { m.nodes[id] = n; m.sources.nodes[id] = file; }
+    }
+    for (const t of (part.tours ?? []) as Tour[]) {
+      if (m.sources.tours[t?.id]) m.loadErrors.push(`tour "${t.id}" is defined in both ${m.sources.tours[t.id]} and ${file}`);
+      else { m.tours.push(t); m.sources.tours[t.id] = file; }
+    }
+    for (const [k, r] of Object.entries((part.repos ?? {}) as Record<string, RepoConf>)) {
+      if (repoSource[k]) m.loadErrors.push(`repo "${k}" is defined in both ${repoSource[k]} and ${file}`);
+      else { (m.repos ??= {})[k] = r; repoSource[k] = file; }
+    }
+    if (part.coverage) m.coverage = [...(m.coverage ?? []), ...(part.coverage as NonNullable<Model["coverage"]>)];
+  }
 }
 /** Steps whose id the model left out, so it was made from the step's position. */
 export const positional = new WeakSet<TourStep>();
@@ -219,14 +289,14 @@ export function whyNoFiles(m: Model, repo: string): string {
   return "not a git repo, and nothing in the folders its include names matches it";
 }
 
-function walk(root: string, dir: string, depth = 0): string[] {
-  if (depth > 4) return [];
+function walk(root: string, dir: string, depth = 0, maxDepth = 4): string[] {
+  if (depth > maxDepth) return [];
   const out: string[] = [];
   for (const e of readdirSync(dir)) {
     if (e.startsWith(".") || e === "node_modules") continue;
     const p = join(dir, e);
     const st = statSync(p);
-    if (st.isDirectory()) out.push(...walk(root, p, depth + 1));
+    if (st.isDirectory()) out.push(...walk(root, p, depth + 1, maxDepth));
     else out.push(relative(root, p));
   }
   return out;
