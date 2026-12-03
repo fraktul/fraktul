@@ -236,6 +236,8 @@ function candidates(map: MapJson): Candidate[] {
     return b ? (self ? b.trail : b.trail.slice(0, -1)).map((x) => blocks.get(x)?.title ?? x).join(" › ") : "";
   };
   const code = (s: string) => { const w = spaced(s); return w === s ? s : `${s} ${w}`; };
+  // A name in code as it is written and as words, two name fields: the query "createOrder" is still the whole name.
+  const named = (s: string, weight: number): Field[] => { const w = spaced(s); return w === s ? [{ text: s, weight, name: true }] : [{ text: s, weight, name: true }, { text: w, weight, name: true }]; };
   const out: Candidate[] = [];
   const add = (type: HitType, hit: Omit<Hit, "type" | "score">, fields: Field[], bonus = BONUS[type], noteKind?: MapNote["kind"]) =>
     out.push({ type, hit: { ...hit, summary: cut(hit.summary, 300) }, fields: fields.filter((f) => f.text).map((f) => ({ ...f, text: f.text.toLowerCase() })), bonus, noteKind });
@@ -250,9 +252,9 @@ function candidates(map: MapJson): Candidate[] {
   for (const n of map.notes) add("note", { key: `note:${n.id}`, title: cut(n.text, 80), summary: n.text, block: n.block, repo: blocks.get(n.block)?.repo ?? null, path: null, line: null, link: n.link, where: blocks.get(n.block)?.title ?? n.block },
     [{ text: n.text, weight: 3 }, { text: above(n.block, true), weight: 1, place: true }], BONUS.note, n.kind);
   for (const f of map.files) add("file", { key: f.key, title: f.path, summary: f.doc, block: f.blocks[0] ?? null, repo: f.repo, path: f.path, line: null, link: f.link, where: repoTitle(f.repo) },
-    [{ text: code(f.path.split("/").pop()!), weight: 5, name: true }, { text: code(f.path), weight: 3 }, { text: f.doc, weight: 2 }, { text: above(f.blocks[0], true), weight: 1, place: true }]);
+    [...named(f.path.split("/").pop()!, 5), { text: code(f.path), weight: 3 }, { text: f.doc, weight: 2 }, { text: above(f.blocks[0], true), weight: 1, place: true }]);
   for (const f of map.functions) add("function", { key: f.key, title: `${f.name}()`, summary: f.doc, block: f.blocks[0] ?? null, repo: f.repo, path: f.path, line: f.line, link: f.link, where: f.path },
-    [{ text: code(f.name), weight: 5, name: true }, { text: code(f.path), weight: 3 }, { text: f.doc, weight: 2 }, { text: above(f.blocks[0], true), weight: 1, place: true }], f.exported ? 0.3 : 0);
+    [...named(f.name, 5), { text: code(f.path), weight: 3 }, { text: f.doc, weight: 2 }, { text: above(f.blocks[0], true), weight: 1, place: true }], f.exported ? 0.3 : 0);
   return out;
 }
 

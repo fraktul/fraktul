@@ -98,6 +98,10 @@ test("query: a name in code is read as words", () => {
   assert.equal(spaced("scrub_phi"), "scrub phi");
   assert.equal(search(MAP, "create order", { kinds: ["function"] })[0].key, "fn:q:src/api/orders.ts#createOrder");
   assert.equal(search(MAP, "createOrder", { kinds: ["function"] })[0].key, "fn:q:src/api/orders.ts#createOrder");
+  // The query that is the whole name in code still counts as naming it, above a title that only has it as a word.
+  const api = MAP.blocks.find((b) => b.id === "api")!;
+  const flow = { ...api, id: "flow", key: "node:flow", title: "createOrder flow", summary: "", notes: [], link: "flow" };
+  assert.equal(search({ ...MAP, blocks: [...MAP.blocks, flow] }, "createOrder")[0].key, "fn:q:src/api/orders.ts#createOrder");
 });
 
 test("show: a file with no lines to count (a PDF, an image) says no line count", () => {
