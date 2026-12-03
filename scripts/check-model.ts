@@ -16,7 +16,7 @@ if (process.argv.includes("--json")) {
   console.log(JSON.stringify(r, null, 2));
 } else {
   console.log(`Model: ${MODEL_PATH}`);
-  console.log(`${r.stats.nodes} nodes, ${r.stats.diagrams} diagrams, ${r.stats.tours} tours (${r.stats.steps} steps), ${r.stats.adrs} ADRs${model.adrs_dir ? ` in ${model.adrs_dir}` : ""}${r.stats.included ? `, ${r.stats.included} included file${r.stats.included === 1 ? "" : "s"}` : ""}`);
+  console.log(`${r.stats.nodes} nodes, ${r.stats.diagrams} diagrams, ${r.stats.tours} tours (${r.stats.steps} steps), ${r.stats.adrs} ADRs${model.adrs_dir ? ` in ${model.adrs_dir}` : ""}${r.stats.notes ? `, ${r.stats.notes} note${r.stats.notes === 1 ? "" : "s"}` : ""}${r.stats.included ? `, ${r.stats.included} included file${r.stats.included === 1 ? "" : "s"}` : ""}`);
   const root = model.nodes[model.root].diagram ? parseFlowchart(model.nodes[model.root].diagram!).ids.filter((b) => model.nodes[b]) : [];
   if (root.length) console.log(`Drill-down depth from the top (model levels; code levels come on top): ${root.map((d) => `${d} ${modelDepth(model, d)}`).join(", ")}`);
   if (r.skipped.length) console.log(`Not checked (repo not on this machine): ${r.skipped.join(", ")}`);

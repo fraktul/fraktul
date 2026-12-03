@@ -118,6 +118,26 @@ Diagram conventions (plain Mermaid otherwise):
   `:::code`. Planned blocks are drawn dashed by their `status`.
 - Paths are relative to the project root (the git checkout holding the model). Another repo: `other:path/file.ts`.
 
+### Notes: what the code will not tell a reader
+
+Add `notes:` to a block for what someone new would trip over or ask about. A note is worth writing only when reading
+the code would not tell you: a gotcha is something the code will not warn you about.
+
+```yaml
+    notes:
+      - kind: gotcha        # a trap: "the card is charged before the order row is written"
+        text: The card is charged before the order row is written.
+        anchors: ["src/api/orders.ts#createOrder"]   # the code it is about (files or functions)
+      - kind: decision      # why it is this way, when the reason is not in the code
+        text: Prices are kept in cents because the bank rounds differently.
+      - kind: question      # open: nobody has decided yet. Say who could.
+        text: Should a declined card keep the cart?
+```
+
+- `todo` is known work; `scope` is what the block does not do, on purpose.
+- One fact per note, in a sentence or two. Do not repeat the summary or describe what the code plainly does.
+- Never invent a decision or a reason. If you do not know why, write a `question`.
+
 ### A map written in parts
 
 When several agents (or people) map a system together, for example one per repo, give each its own file and list

@@ -9,7 +9,7 @@ import { callsOf, langOf, readCode, type CodeFile } from "./code.ts";
 import { readLive, type Live } from "./live.ts";
 import { parseFlowchart, type Parsed } from "./mermaid.ts";
 import { sourceUrl, type Remote } from "./remote.ts";
-import { anchorsOf, fileKey, filesOf, fnKey, headOf, loadModel, parseRef, remoteOf, repoRoot, type Model, type ModelNode, type Ref, type Tour } from "./model.ts";
+import { anchorsOf, fileKey, filesOf, fnKey, headOf, loadModel, notesOf, parseRef, remoteOf, repoRoot, type Model, type ModelNode, type NoteKind, type Ref, type Tour } from "./model.ts";
 import { narration, type StepAudio } from "./voice.ts";
 
 /** A repo as the page sees it: `remote` is its web home (null when unknown), `host` labels links ("GitHub"). */
@@ -19,7 +19,10 @@ export type FileInfo = { key: string; repo: string; path: string; lang: string; 
 export type FnInfo = { key: string; file: string; name: string; line: number; end: number; doc: string; params: string; exported: boolean; code: string; calls: string[]; calledBy: string[]; url: string | null };
 /** A group of a big file's functions, drawn as its own level (groups.ts). */
 export type PartInfo = { key: string; file: string; title: string; note: string; functions: string[] };
-export type NodeInfo = Omit<ModelNode, "diagram" | "anchors"> & { id: string; anchors: { kind: string; key: string; label: string; missing?: boolean }[]; usedIn: string[] };
+export type AnchorInfo = { key: string; label: string; missing?: boolean };
+export type NoteInfo = { id: string; kind: NoteKind; text: string; anchors: AnchorInfo[] };
+/** `repo`: the repo a block is in (trails() and buildSite say how it is worked out), or null. */
+export type NodeInfo = Omit<ModelNode, "diagram" | "anchors" | "notes"> & { id: string; anchors: (AnchorInfo & { kind: string })[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null };
 export type Site = {
   meta: { built: string; commit: string | null; root: string; home: string | null; repos: Record<string, SiteRepo>; defaultRepo: string; title: string; brand: string; voice: unknown };
   nodes: Record<string, NodeInfo>;
@@ -60,9 +63,10 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
   const files: Record<string, FileInfo> = {};
   const code = new Map<string, { cf: CodeFile; text: string; ref: Ref }>();
   const queue: Ref[] = [];
-  for (const n of Object.values(model.nodes)) {
+  for (const [id, n] of Object.entries(model.nodes)) {
     for (const a of anchorsOf(n, D)) if (typeof a.ref !== "string") queue.push({ repo: a.ref.repo, path: a.ref.path });
     if (n.diagram) for (const v of Object.values(parseFlowchart(n.diagram).links)) if (!v.startsWith("adr:")) { const r = parseRef(v, D); queue.push({ repo: r.repo, path: r.path }); }
+    for (const note of notesOf(id, n)) for (const a of note.anchors) if (!a.startsWith("adr:")) { const r = parseRef(a, n.anchors?.repo ?? D); queue.push({ repo: r.repo, path: r.path }); }
   }
   const depth = new Map<string, number>();
   while (queue.length) {
@@ -144,18 +148,28 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
   for (const f of Object.values(fns)) diagrams[f.key] = genFn(f, fns);
 
   // 4. Node panels.
+  const describe = (ref: Ref | string): AnchorInfo => {
+    if (typeof ref === "string") { const adr = live.adrs.find((x) => x.num === ref); return { key: `adr:${ref}`, label: adr ? `ADR ${adr.num}: ${adr.title}` : `ADR ${ref}`, ...(adr ? {} : { missing: true }) }; }
+    const key = ref.fn ? fnKey(ref) : fileKey(ref);
+    const present = ref.fn ? !!fns[key] : !!files[key]?.exists;
+    const repoTag = ref.repo === D ? "" : `${ref.repo}: `;
+    return { key, label: `${repoTag}${ref.path}${ref.fn ? ` → ${ref.fn}()` : ""}`, ...(present ? {} : { missing: true }) };
+  };
   const nodes: Record<string, NodeInfo> = {};
   for (const [id, n] of Object.entries(model.nodes)) {
-    const { diagram: _d, anchors: _a, ...rest } = n;
-    const anchors = anchorsOf(n, D).map((a) => {
-      if (typeof a.ref === "string") { const adr = live.adrs.find((x) => x.num === a.ref); return { kind: "adrs", key: `adr:${a.ref}`, label: adr ? `ADR ${adr.num}: ${adr.title}` : `ADR ${a.ref}`, ...(adr ? {} : { missing: true }) }; }
-      const key = a.ref.fn ? fnKey(a.ref) : fileKey(a.ref);
-      const present = a.ref.fn ? !!fns[key] : !!files[key]?.exists;
-      const repoTag = a.ref.repo === D ? "" : `${a.ref.repo}: `;
-      return { kind: a.kind, key, label: `${repoTag}${a.ref.path}${a.ref.fn ? ` → ${a.ref.fn}()` : ""}`, ...(present ? {} : { missing: true }) };
-    });
-    nodes[id] = { id, ...rest, anchors, usedIn: usedIn[id] ?? [] };
+    const { diagram: _d, anchors: _a, notes: _n, ...rest } = n;
+    const anchors = anchorsOf(n, D).map((a) => ({ kind: a.kind, ...describe(a.ref) }));
+    const notes = notesOf(id, n).map((x) => ({ id: x.id, kind: x.kind, text: x.text, anchors: x.anchors.map((a) => describe(a.startsWith("adr:") ? a.slice(4).padStart(4, "0") : parseRef(a, n.anchors?.repo ?? D))) }));
+    nodes[id] = { id, ...rest, anchors, notes, usedIn: usedIn[id] ?? [], repo: null };
   }
+  // The repo a block is in: the one all its code shares, else the one it names, else that of the nearest block above
+  // it. A map of many repos shows it, so a reader always knows which checkout they are in.
+  const trail = trails(model.root, diagrams);
+  const own = (id: string) => {
+    const repos = new Set(anchorsOf(model.nodes[id], D).flatMap((a) => (typeof a.ref === "string" ? [] : [a.ref.repo])));
+    return repos.size === 1 ? [...repos][0] : model.nodes[id].anchors?.repo ?? null;
+  };
+  for (const id of Object.keys(nodes)) nodes[id].repo = (trail[id] ?? [id]).toReversed().map(own).find((r) => r !== null) ?? null;
 
   // What traces saw (fraktul traces): each block that stands for a service shows its real traffic, and the top of
   // the map says what the traces show that the model does not.
@@ -220,6 +234,26 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
   const recDir = join(model.dir, "recordings");
   const recordings = existsSync(recDir) ? readdirSync(recDir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(recDir, f), "utf8"))).filter((r) => r.file && existsSync(join(recDir, r.file))).map((r) => ({ ...r, file: `recordings/${r.file}` })) : [];
   return { voice, recordings, meta: { built: new Date().toISOString(), commit: headOf(model, D), root: model.root, home: model.home ?? process.env.FRAKTUL_HOME ?? (process.env.FRAKTUL_SITE ? "/" : null), repos, defaultRepo: D, title: model.title ?? "System map", brand: model.brand ?? model.title ?? "System map", voice: model.voice ?? null }, nodes, diagrams, files, fns, parts, live, tours: model.tours };
+}
+
+/**
+ * The way down to each block, root first, as the map page finds it: breadth-first from the root through the diagrams,
+ * in the order each one shows its boxes. Blocks come out in the order they are first reached; a block no diagram
+ * shows is not in it.
+ */
+export function trails(root: string, diagrams: Record<string, Diagram>): Record<string, string[]> {
+  const out: Record<string, string[]> = { [root]: [root] };
+  const queue = [root];
+  while (queue.length) {
+    const id = queue.shift()!;
+    for (const t of Object.values(diagrams[`node:${id}`]?.targets ?? {})) {
+      const child = t.startsWith("node:") ? t.slice(5) : null;
+      if (!child || out[child]) continue;
+      out[child] = [...out[id], child];
+      if (diagrams[t]) queue.push(child);
+    }
+  }
+  return out;
 }
 
 function fnLabel(f: FnInfo, withFile = false): string {

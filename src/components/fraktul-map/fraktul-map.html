@@ -20,6 +20,7 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
       <option value="y2k">Y2K</option>
     </select>
     <button class="btn icon theme-btn" id="theme-btn" type="button" title="Theme: follow the system" data-testid="fraktul-map-theme">◐</button>
+    <button class="btn notes-btn" id="notes-btn" type="button" aria-expanded="false" hidden data-testid="fraktul-map-notes">Notes</button>
     <button class="btn tours-btn" id="tours-btn" type="button" aria-expanded="false" data-testid="fraktul-map-tours">Tours</button>
   </header>
 
@@ -76,6 +77,19 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
       <button class="btn rec" id="rec-start" type="button" data-testid="fraktul-map-record">● Record a walkthrough</button>
       <span class="muted small">Talk while you click through the fraktul; your voice and every step you take are saved together.</span>
     </div>
+  </dialog>
+
+  <dialog class="tours notes" id="notes" aria-label="Notes" data-testid="fraktul-map-notes-dialog">
+    <div class="tours-head">
+      <h2>Notes: what the code will not tell you</h2>
+      <button class="btn icon" id="notes-close" type="button" title="Close" data-testid="fraktul-map-notes-close">×</button>
+    </div>
+    <div class="notes-tools">
+      <div class="note-filters" id="note-filters" role="group" aria-label="Kind of note"></div>
+      <label class="sr" for="notes-search">Filter by text or block</label>
+      <input id="notes-search" type="search" placeholder="Filter by text or block" autocomplete="off" data-testid="fraktul-map-notes-search" />
+    </div>
+    <ol class="note-list" id="note-list" data-testid="fraktul-map-note-list"></ol>
   </dialog>
 
   <dialog class="tours rec-save" id="rec-save" data-testid="fraktul-map-rec-save">

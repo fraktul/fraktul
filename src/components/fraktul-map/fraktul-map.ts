@@ -5,7 +5,8 @@ type Tok = { id: string; inner?: string; shape: string; cls: string };
 type Line = { t: string; tok: Tok[]; bare?: string; kind?: string };
 type Diagram = { header: string; direction: string; lines: Line[]; ids: string[]; expand: string[]; title: string; targets: Record<string, string>; generated?: boolean };
 type Anchor = { kind: string; key: string; label: string; missing?: boolean };
-type NodeInfo = { id: string; title: string; kind?: string; status?: string; summary?: string; detail?: string; live?: string[]; anchors: Anchor[]; usedIn: string[] };
+type NoteInfo = { id: string; kind: string; text: string; anchors: Omit<Anchor, "kind">[] };
+type NodeInfo = { id: string; title: string; kind?: string; status?: string; summary?: string; detail?: string; live?: string[]; anchors: Anchor[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null };
 type FileInfo = { key: string; repo: string; path: string; lang: string; lines: number; doc: string; functions: string[]; imports: string[]; importedBy: string[]; url: string | null; excerpt?: string; exists: boolean };
 type FnInfo = { key: string; file: string; name: string; line: number; end: number; doc: string; params: string; exported: boolean; code: string; calls: string[]; calledBy: string[]; url: string | null };
 type Step = { id: string; view: string; focus?: string[]; expand?: string[]; title: string; text: string; next?: string; branches?: { label: string; to: string }[] };
@@ -40,6 +41,7 @@ function webHref(s: string): string {
 const board = (document.getElementById("board") as HTMLElement), canvas = (document.getElementById("canvas") as HTMLElement), panel = (document.getElementById("panel") as HTMLElement), peek = (document.getElementById("peek") as HTMLElement), crumbsEl = (document.getElementById("crumbs") as HTMLElement);
 const tourCard = (document.getElementById("tour-card") as HTMLElement), search = (document.getElementById("search") as HTMLElement) as HTMLInputElement, results = (document.getElementById("results") as HTMLElement), noHits = (document.getElementById("no-hits") as HTMLElement);
 const toursDlg = (document.getElementById("tours") as HTMLElement) as HTMLDialogElement;
+const notesDlg = document.getElementById("notes") as HTMLDialogElement;
 
 // ───────────── small DOM helper (text only: nothing from the data is parsed as HTML) ─────────────
 function el(tag: string, cls?: string | null, ...kids: (Node | string | null | undefined | false)[]): HTMLElement {
@@ -179,21 +181,24 @@ let tour: { t: Tour; step: Step; trail: string[] } | null = null;
 let current: { boxes: Map<string, Box>; svg: SVGSVGElement | null; els: Map<string, Element> } = { boxes: new Map(), svg: null, els: new Map() };
 const view = () => stack[stack.length - 1];
 
-function pathTo(nodeId: string): string[] {
-  // Breadth-first from the root through model diagrams: the usual way down to a node.
+/** The blocks from the root down to a node, both included: breadth-first through the model's diagrams, the usual way. */
+function trailTo(nodeId: string): string[] {
   const start = `node:${SITE.meta.root}`, goal = `node:${nodeId}`;
   const prev = new Map<string, string | null>([[start, null]]);
   const q = [start];
   while (q.length) {
     const k = q.shift()!;
     if (k === goal) break;
-    for (const t of Object.values(SITE.diagrams[k]?.targets ?? {})) if (kindOf(t) === "node" && hasDiagram(t) && !prev.has(t)) { prev.set(t, k); q.push(t); }
+    // A block without a diagram ends a way down, but it is still reached: it is a box on the level above.
+    for (const t of Object.values(SITE.diagrams[k]?.targets ?? {})) if (kindOf(t) === "node" && !prev.has(t)) { prev.set(t, k); if (hasDiagram(t)) q.push(t); }
   }
-  if (!prev.has(goal)) return [start, goal].filter((k, i, a) => a.indexOf(k) === i && hasDiagram(k));
+  if (!prev.has(goal)) return [start, goal].filter((k, i, a) => a.indexOf(k) === i);
   const path: string[] = [];
   for (let k: string | null = goal; k; k = prev.get(k) ?? null) path.unshift(k);
   return path;
 }
+/** The levels on the way down to a node: its trail, without blocks that have no diagram to show. */
+const pathTo = (nodeId: string) => trailTo(nodeId).filter(hasDiagram);
 
 function openKey(key: string, o: { replace?: boolean; expanded?: string[]; push?: boolean } = {}) {
   if (kindOf(key) === "adr" || (!hasDiagram(key) && SITE.files[key])) { select(key); return; }
@@ -221,7 +226,7 @@ function back() {
   if (stack.length > 1) { stack.pop(); selected = null; syncHash(); draw(); }
 }
 // The address always says where you are, so any moment of the map can be shared as a link:
-//   #<view>[/<box>][?tour=<id>&step=<n>][&view=3d[&cam=bird]]
+//   #<view>[/<box>][?tour=<id>&step=<n>][&view=3d[&cam=bird]][&notes=<kind>]
 // <view> is a block's id (with - for _) or, for a file or function level, its key; <box> is the selected box;
 // tour and step put the reader on that stop of a tour.
 const viewSlug = (k: string) => (kindOf(k) === "node" ? k.slice(5).replace(/_/g, "-") : encodeURIComponent(k));
@@ -233,6 +238,7 @@ function syncHash() {
   if (tour) q.push(`tour=${encodeURIComponent(tour.t.id)}`, `step=${tour.t.steps.indexOf(tour.step) + 1}`);
   if (in3d) q.push("view=3d");
   if (in3d && F3D.bird) q.push("cam=bird");
+  if (notesDlg.open) q.push(`notes=${noteFilter}`);
   if (q.length) want += `?${q.join("&")}`;
   if (location.hash.slice(1) !== want) history.replaceState(null, "", `#${want}`);
   // Embedded, the brand opens what is on screen as the full fraktul, in a new tab.
@@ -269,6 +275,53 @@ function stackTo(key: string): string[] {
   const path: string[] = [];
   for (let k: string | null = key; k; k = prev.get(k) ?? null) path.unshift(k);
   return housed(path.slice(0, -1), key);
+}
+
+/**
+ * Brings up anything a key names, the way a link to it does: a level of its own when it has one; else its box,
+ * selected, on the first level that shows it; else (shown on no level) selected in the panel at the top. False when
+ * the map has no such thing.
+ */
+function reveal(key: string): boolean {
+  const k = kindOf(key);
+  if (k === "note") {
+    const block = noteBlock.get(key.slice(5));
+    if (!block) return false;
+    if (panel.hidden) setPanel(true);
+    return reveal(`node:${block}`);
+  }
+  const known = k === "node" ? !!SITE.nodes[key.slice(5)] : k === "adr" ? !!adrOf(key) : hasDiagram(key) || !!SITE.files[key];
+  if (!known) return false;
+  if (hasDiagram(key)) {
+    stack = stackTo(key).map((x) => ({ key: x, expanded: [...(SITE.diagrams[x]?.expand ?? [])] }));
+    selected = null;
+    syncHash();
+    draw();
+    return true;
+  }
+  if (panel.hidden) setPanel(true);
+  if (k === "adr" && stack.length) { select(key); return true; }
+  const level = shownOn(key) ?? `node:${SITE.meta.root}`;
+  const box = Object.entries(SITE.diagrams[level].targets).find(([, t]) => t === key)?.[0];
+  stack = stackTo(level).map((x) => ({ key: x, expanded: [...(SITE.diagrams[x]?.expand ?? [])] }));
+  selected = null;
+  linkRid = box ?? null;
+  syncHash();
+  draw().then(() => { if (!box) select(key); });
+  return true;
+}
+/** The first level, going down from the top, with a box for this key. */
+function shownOn(key: string): string | null {
+  const start = `node:${SITE.meta.root}`;
+  const seen = new Set([start]);
+  const q = [start];
+  while (q.length) {
+    const k = q.shift()!;
+    const targets = Object.values(SITE.diagrams[k]?.targets ?? {});
+    if (targets.includes(key)) return k;
+    for (const t of targets) if (hasDiagram(t) && !seen.has(t)) { seen.add(t); q.push(t); }
+  }
+  return null;
 }
 
 // ───────────── drawing ─────────────
@@ -762,6 +815,7 @@ function nodePanel(n: NodeInfo, isView: boolean): HTMLElement[] {
   const level = ({ system: "System", district: "System", service: "Service", feature: "Feature" } as Record<string, string>)[n.kind ?? ""];
   if (level) out.push(el("p", "level", level));
   if (n.summary) out.push(el("p", "summary", n.summary));
+  if (n.notes.length) out.push(el("h3", null, "Notes"), noteList(n.notes));
   for (const l of n.live ?? []) { const b = liveBlock(l); if (b) out.push(b); }
   const groups: [string, string][] = [["functions", "Functions"], ["files", "Code"], ["data", "Data"], ["docs", "Docs"], ["adrs", "Decisions (ADRs)"]];
   for (const [kind, label] of groups) {
@@ -836,7 +890,7 @@ function adrPanel(a: any): HTMLElement[] {
   if (a.url) out.push(sourceLink(SITE.meta.defaultRepo, a.url));
   out.push(markdown(a.text.replace(/^#.*\n/, "")));
   const users = Object.values(SITE.nodes).filter((n) => n.anchors.some((x) => x.key === `adr:${a.num}`));
-  if (users.length) out.push(el("h3", null, "Where it applies"), el("ul", "anchors", ...users.map((n) => el("li", null, button(n.title, "a", () => goTo(n.id))))));
+  if (users.length) out.push(el("h3", null, "Where it applies"), el("ul", "anchors", ...users.map((n) => el("li", null, button(n.title, "a", () => reveal(`node:${n.id}`))))));
   return out;
 }
 
@@ -888,6 +942,69 @@ function liveBlock(name: string): HTMLElement | null {
   if (b.source) box.append(el("p", "muted small mono", b.source));
   return box;
 }
+
+// ───────────── notes: what the code will not tell a reader, on the blocks they are about ─────────────
+const NOTE_KINDS: Record<string, { one: string; many: string }> = {
+  gotcha: { one: "Gotcha", many: "Gotchas" }, decision: { one: "Decision", many: "Decisions" }, question: { one: "Open question", many: "Open questions" },
+  todo: { one: "To do", many: "To do" }, scope: { one: "Scope", many: "Scope" },
+};
+/** Every note on the map, in model order, with its block. */
+const allNotes = Object.values(SITE.nodes).flatMap((n) => n.notes.map((x) => ({ ...x, block: n.id })));
+const noteBlock = new Map(allNotes.map((x) => [x.id, x.block]));
+function noteChip(kind: string): HTMLElement {
+  const c = el("span", "chip note-chip", NOTE_KINDS[kind]?.one ?? kind);
+  c.dataset.kind = kind;
+  return c;
+}
+/** A block's notes, grouped by kind; their anchors are links like the block's own. */
+function noteList(notes: NoteInfo[]): HTMLElement {
+  const sorted = Object.keys(NOTE_KINDS).flatMap((k) => notes.filter((x) => x.kind === k));
+  return el("ul", "block-notes", ...sorted.map((x) => {
+    const li = el("li", "note", noteChip(x.kind), el("p", null, x.text),
+      x.anchors.length ? el("ul", "anchors", ...x.anchors.map((a) => el("li", a.missing ? "missing" : null, link(a.label, a.key)))) : null);
+    li.dataset.testid = "fraktul-map-note";
+    li.dataset.kind = x.kind;
+    return li;
+  }));
+}
+
+// The Notes view: every note on the map in one list, to read all the gotchas (or open questions) at once.
+const notesBtn = document.getElementById("notes-btn") as HTMLButtonElement, notesSearch = document.getElementById("notes-search") as HTMLInputElement;
+let noteFilter = "all";
+notesBtn.hidden = !allNotes.length;
+function openNotes(kind: string) {
+  noteFilter = NOTE_KINDS[kind] ? kind : "all";
+  notesSearch.value = "";
+  drawNotes();
+  if (!notesDlg.open) notesDlg.showModal();
+  notesBtn.setAttribute("aria-expanded", "true");
+  syncHash();
+}
+function drawNotes() {
+  const count = (k: string) => allNotes.filter((x) => k === "all" || x.kind === k).length;
+  const filterChip = (k: string, label: string) => {
+    const b = button(`${label} ${count(k)}`, "btn small note-filter", () => { noteFilter = k; drawNotes(); syncHash(); });
+    b.dataset.testid = "fraktul-map-notes-filter";
+    b.dataset.kind = k;
+    b.setAttribute("aria-pressed", String(noteFilter === k));
+    return b;
+  };
+  (document.getElementById("note-filters") as HTMLElement).replaceChildren(filterChip("all", "All"), ...Object.entries(NOTE_KINDS).filter(([k]) => count(k)).map(([k, l]) => filterChip(k, l.many)));
+  const q = notesSearch.value.trim().toLowerCase();
+  const rows = allNotes.filter((x) => (noteFilter === "all" || x.kind === noteFilter) && (!q || x.text.toLowerCase().includes(q) || SITE.nodes[x.block].title.toLowerCase().includes(q)));
+  (document.getElementById("note-list") as HTMLElement).replaceChildren(...rows.map((x) => {
+    const repo = SITE.nodes[x.block].repo;
+    const row = button("", "note-row", () => { notesDlg.close(); reveal(`note:${x.id}`); });
+    row.append(noteChip(x.kind), el("span", "note-text", x.text), el("span", "muted small", SITE.nodes[x.block].title, repo ? ` · ${SITE.meta.repos[repo]?.title ?? repo}` : ""));
+    row.dataset.testid = "fraktul-map-notes-item";
+    return el("li", null, row);
+  }), ...(rows.length ? [] : [el("li", "muted", "No notes match.")]));
+}
+notesBtn.addEventListener("click", () => openNotes("all"));
+notesSearch.addEventListener("input", drawNotes);
+(document.getElementById("notes-close") as HTMLElement).addEventListener("click", () => notesDlg.close());
+notesDlg.addEventListener("click", (e) => { if (e.target === notesDlg) notesDlg.close(); });
+notesDlg.addEventListener("close", () => { notesBtn.setAttribute("aria-expanded", "false"); syncHash(); });
 
 // ───────────── tours ─────────────
 // A tour is a path through the map: each step shows one diagram with some boxes highlighted. With narration rendered
@@ -1220,6 +1337,7 @@ function find(qs: string): Hit[] {
   for (const f of Object.values(SITE.files)) { const sc = score(f.path); if (sc >= 0) out.push({ key: f.key, label: f.path, sub: SITE.meta.repos[f.repo]?.title ?? f.repo, score: sc }); }
   for (const f of Object.values(SITE.fns)) { const sc = score(f.name); if (sc >= 0) out.push({ key: f.key, label: `${f.name}()`, sub: SITE.files[f.file]?.path ?? "", score: sc + (f.exported ? 0.3 : 0) }); }
   for (const a of SITE.live.adrs) { const sc = Math.max(score(a.title), score(a.num)); if (sc >= 0) out.push({ key: `adr:${a.num}`, label: `ADR ${a.num}: ${a.title}`, sub: "decision", score: sc }); }
+  for (const x of allNotes) if (x.text.toLowerCase().includes(q)) out.push({ key: `note:${x.id}`, label: x.text.length > 80 ? `${x.text.slice(0, 79)}…` : x.text, sub: `${x.kind} · ${SITE.nodes[x.block].title}`, score: 0.5 });
   return out.sort((a, b) => b.score - a.score || a.label.length - b.label.length).slice(0, 14);
 }
 function drawHits() {
@@ -1242,7 +1360,8 @@ function drawHits() {
 }
 function pick(h: Hit) {
   search.value = ""; hits = []; drawHits(); search.blur();
-  if (kindOf(h.key) === "node") goTo(h.key.slice(5)); else openKey(h.key);
+  if (kindOf(h.key) === "note") reveal(h.key);
+  else if (kindOf(h.key) === "node") goTo(h.key.slice(5)); else openKey(h.key);
 }
 search.addEventListener("input", () => { hits = find(search.value); hitIndex = 0; drawHits(); });
 search.addEventListener("keydown", (e) => {
@@ -1511,6 +1630,8 @@ function fromHash() {
   const [slug = "", box = ""] = path.split("/");
   const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
   const params = new URLSearchParams(query);
+  // The Notes view, open over whatever the rest of the link shows.
+  if (params.has("notes")) openNotes(params.get("notes")!);
   const key = decode(slug).includes(":") ? decode(slug) : slug ? `node:${slug.replace(/-/g, "_")}` : "";
   const rid = box ? decode(box) : null;
   const to3d = params.get("view") === "3d";

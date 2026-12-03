@@ -159,6 +159,28 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .md li { margin: 4px 0; }
 .md code { font: 12px var(--mono); background: var(--paper); padding: 0 3px; border-radius: 3px; }
 
+/* Notes: on a block's panel, and the Notes view */
+.block-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.note { padding: 10px 12px; border: 1px solid var(--line); border-left-width: 3px; border-radius: 8px; background: var(--paper); }
+.note p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; }
+.note .anchors { margin-top: 6px; }
+.note[data-kind="gotcha"] { border-left-color: var(--wrong); }
+.note[data-kind="decision"] { border-left-color: var(--accent); }
+.note[data-kind="question"] { border-left-color: var(--safe); }
+.note[data-kind="todo"] { border-left-color: var(--hi); }
+.note-chip[data-kind="gotcha"] { color: var(--wrong); border-color: var(--wrong); }
+.note-chip[data-kind="decision"] { color: var(--accent); border-color: var(--accent); }
+.note-chip[data-kind="question"] { color: var(--safe); border-color: var(--safe); }
+.notes-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 20px 0; }
+.note-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.note-filter[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.notes-tools input { flex: 1 1 200px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--paper); color: var(--ink); font: inherit; }
+.note-list { list-style: none; margin: 0; padding: 12px 20px 20px; display: grid; gap: 6px; max-height: 60vh; overflow: auto; }
+.note-row { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 4px 10px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.note-row:hover, .note-row:focus-visible { border-color: var(--accent); }
+.note-row .note-text { font-size: 13.5px; line-height: 1.45; }
+.note-row .muted { grid-column: 2; }
+
 /* Tour card */
 .tour-card { position: absolute; z-index: 15; left: 16px; top: 16px; width: min(400px, calc(100% - 32px)); box-sizing: border-box; padding: 16px 18px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.2); cursor: default; }
 .tour-card.is-min { width: auto; max-width: 360px; }
