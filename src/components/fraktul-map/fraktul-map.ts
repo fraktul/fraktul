@@ -727,7 +727,7 @@ function repoChip(repo: string | null): HTMLElement | null {
   if (!manyRepos || !repo) return null;
   const c = el("span", "chip repo-chip", repoTitle(repo));
   c.dataset.testid = "fraktul-map-repo";
-  c.title = "The repo it is in";
+  c.title = `In the repo ${repoTitle(repo)}`;
   return c;
 }
 function summaryOf(key: string): string {
