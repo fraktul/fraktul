@@ -125,6 +125,27 @@ test.describe("notes", () => {
     await expect(groups(page)).toHaveText(["Voice tours"]);
   });
 
+  test("on a phone, a note with a long unbroken path wraps instead of widening the list", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.route("**/fraktuls/fraktul/", async (route) => {
+      const res = await route.fetch();
+      const html = (await res.text()).replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/, (_m, open, json, close) => {
+        const site = JSON.parse(json);
+        site.nodes.check.notes[0].text += " See contracts_and_docs/a_very_long_folder_name/and_another_one/with_a_file_name_that_never_breaks.md";
+        return open + JSON.stringify(site).replace(/</g, "\\u003c") + close;
+      });
+      await route.fulfill({ response: res, body: html });
+    });
+    await openMap(page);
+    await page.getByTestId("fraktul-map-notes").tap();
+    const list = page.getByTestId("fraktul-map-note-list");
+    await expect(rows(page).first()).toBeVisible();
+    const [scroll, client] = await list.evaluate((e) => [e.scrollWidth, e.clientWidth]);
+    expect(scroll).toBeLessThanOrEqual(client);
+    await ctx.close();
+  });
+
   test("an address without notes= closes the Notes view, so the place it names is not left under the list", async ({ page }) => {
     await openMap(page, "?notes=gotcha");
     await expect(dialog(page)).toBeVisible();
