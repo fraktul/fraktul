@@ -8,11 +8,14 @@
 //   fraktul artifact [model] [--out dir]         the page without <html>/<head>, for a claude.ai Artifact
 //   fraktul voice  [model] [--tour id] [--voice name] [--setup]   speak the tours' narration (local, Kokoro on MLX)
 //   fraktul import-recording <file.json> [model] a walkthrough saved from the fraktul's recorder → recordings/
+//   fraktul query  <words...> [--model path | --from dir] [--kind block,tour,...] [--limit 10] [--json]   find things on the map
+//   fraktul show   <target> [--model path | --from dir] [--json]   everything the map knows about a block, file, function, tour or note
 //   fraktul traces <file|folder|jaeger-url>... [--model path] [--lookback 1h] [--limit 200] [--mermaid]   → traces.json
 //   fraktul example shop [--force]               put the demo shop's map into a checkout of the OpenTelemetry Demo
 //   fraktul skill  [--dir path]                  install the fraktul agent skill, so an AI assistant can write the fraktul
 //
-// [model] defaults to ./model.yaml, then ./docs/arch/model.yaml.  --version prints the version.
+// [model] defaults to ./model.yaml, then ./docs/arch/model.yaml.  --from reads a built map's fraktul.json instead.
+// --version prints the version.
 // Installed from npm: `npx fraktul check`, or `fraktul` from a package.json script. Docs: https://fraktul.dev/docs
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -28,7 +31,7 @@ const [first, ...rest] = process.argv.slice(2);
 // `fraktul --help` and `fraktul help` print the commands; `--version` and `-v` the version.
 const cmd = first === "--help" || first === "-h" || first === "help" ? undefined : first === "-v" ? "--version" : first;
 // Only these flags take a value; any other flag is a switch, so `check --strict path/model.yaml` keeps its path.
-const VALUED = new Set(["port", "out", "dir", "model", "tour", "voice", "lookback", "limit"]);
+const VALUED = new Set(["port", "out", "dir", "model", "tour", "voice", "lookback", "limit", "from", "kind"]);
 const flags = new Map<string, string | true>();
 const args: string[] = [];
 for (let i = 0; i < rest.length; i++) {
@@ -46,7 +49,7 @@ const flagArgs = () => [...flags].flatMap(([k, v]) => (v === true ? [`--${k}`] :
 function modelPath(arg?: string): string {
   const c = arg ? [arg] : ["model.yaml", "docs/arch/model.yaml"];
   for (const p of c) if (existsSync(p)) return resolve(p);
-  console.error(`No model file: ${c.join(" or ")}. Pass its path: fraktul ${cmd} path/to/model.yaml`);
+  console.error(`No model file: ${c.join(" or ")}. Pass its path: fraktul ${cmd} ${["query", "show", "traces"].includes(cmd!) ? "--model " : ""}path/to/model.yaml`);
   process.exit(2);
 }
 /** Bascik's CLI: found the way Node finds packages, so it works from a checkout and from an installed package. */
@@ -154,6 +157,43 @@ switch (cmd) {
     const r = spawnSync(process.execPath, [join(FRAKTUL, "scripts", `voice${EXT}`), ...flagArgs()], { stdio: "inherit", env: { ...process.env, FRAKTUL_MODEL: model, FRAKTUL_PY: py } });
     process.exit(r.status ?? 1);
   }
+  case "query":
+  case "show": {
+    // The map as data: read from a built map's fraktul.json (--from, which needs no repos), or worked out from the
+    // model here, through the same function the build uses, so both give the same answers.
+    const usage = cmd === "query"
+      ? "Usage: fraktul query <words...> [--model path | --from dir] [--kind block,file,function,note,tour,step] [--limit 10] [--json]"
+      : "Usage: fraktul show <target> [--model path | --from dir] [--json]   (a key from fraktul query, a block id, tour:<id>/<n>, note:<id>, path or path#function)";
+    const fail = (msg: string) => { console.error(`${msg}\n${usage}`); process.exit(2); };
+    if (!args.length) fail(`fraktul ${cmd}: say what to look for.`);
+    if (flags.has("from") && flags.has("model")) fail(`fraktul ${cmd}: give --from or --model, not both.`);
+    const q = await import(`../src/lib/query${EXT}`);
+    let map;
+    if (flags.has("from")) {
+      const from = resolve(String(flags.get("from")));
+      const file = existsSync(join(from, "fraktul.json")) ? join(from, "fraktul.json") : from;
+      try { map = JSON.parse(readFileSync(file, "utf8")); } catch { fail(`fraktul ${cmd}: no fraktul.json at ${from}. Build the map first: fraktul build.`); }
+      if (map.format !== "fraktul-map" || map.version !== 1) fail(`fraktul ${cmd}: ${file} is not a fraktul map this fraktul can read.`);
+    } else {
+      const { loadModel } = await import(`../src/lib/model${EXT}`);
+      const { buildSite } = await import(`../src/lib/build${EXT}`);
+      const { mapJson } = await import(`../src/lib/mapjson${EXT}`);
+      const model = loadModel(modelPath(flags.has("model") ? String(flags.get("model")) : undefined));
+      map = mapJson(await buildSite(model), model);
+    }
+    if (cmd === "query") {
+      const kinds = flags.has("kind") ? String(flags.get("kind")).split(",").map((k) => k.trim()).filter(Boolean) : undefined;
+      const bad = kinds?.filter((k) => !q.HIT_TYPES.includes(k));
+      if (bad?.length) fail(`fraktul query: unknown --kind ${bad.join(", ")}.`);
+      const limit = Math.min(50, Math.max(1, Number(flags.get("limit") ?? 10) || 10));
+      const r = q.query(map, args.join(" "), { kinds, limit });
+      console.log(flags.has("json") ? JSON.stringify(r) : q.formatQuery(r));
+      break;
+    }
+    const r = q.show(map, args.join(" "));
+    console.log(flags.has("json") ? JSON.stringify(r) : q.formatShow(r));
+    process.exit("error" in r ? 1 : 0);
+  }
   case "traces": {
     // Traces in (OTLP JSON files, a folder of them, or a Jaeger address), a small summary out: services and the calls
     // between them. The check and the fraktul compare it with what the model draws.
@@ -219,6 +259,6 @@ switch (cmd) {
   }
   default:
     if (cmd) console.error(`fraktul: unknown command "${cmd}"\n`);
-    (cmd ? console.error : console.log)(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 16).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
+    (cmd ? console.error : console.log)(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 19).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
     process.exit(cmd ? 2 : 0);
 }

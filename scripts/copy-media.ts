@@ -1,9 +1,12 @@
 // Post-build: copies fraktul's own Mermaid, three.js and fonts (vendor/, no CDN), narration audio (<model dir>/.fraktul/voice/*.mp3) and recorded walkthroughs
-// (<model dir>/recordings/*.webm) into the built site, beside the page.
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+// (<model dir>/recordings/*.webm) into the built site, beside the page, and writes fraktul.json, the map as data.
+import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
+import { buildSite } from "../src/lib/build.ts";
 import { FONTS } from "../src/lib/fonts.ts";
+import { mapJson } from "../src/lib/mapjson.ts";
+import { loadModel } from "../src/lib/model.ts";
 
 const modelDir = dirname(resolve(process.env.FRAKTUL_MODEL ?? "example/model.yaml"));
 const out = process.env.BASCIK_OUT_DIR ?? "dist";
@@ -35,3 +38,11 @@ for (const f of FONTS) {
   cpSync(join(dir, "files", f.file), join(out, "vendor", "fonts", f.file));
 }
 vendor("three", "build/three.module.min.js");
+
+// fraktul.json beside the page, for tools that read the map instead of showing it (`fraktul query --from`, an
+// assistant). Written here because this script already runs after every build, dev included; fraktul.dev's own pages
+// are not a map. The site is worked out a second time (about 0.3 s): the page's copy is inside its HTML.
+if (!process.env.FRAKTUL_SITE) {
+  const model = loadModel();
+  writeFileSync(join(out, "fraktul.json"), JSON.stringify(mapJson(await buildSite(model), model)) + "\n");
+}

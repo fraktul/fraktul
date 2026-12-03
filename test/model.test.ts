@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
@@ -12,6 +12,14 @@ import { loadModel, matches } from "../src/lib/model.ts";
 import { readCode } from "../src/lib/code.ts";
 
 const EXAMPLE = join(import.meta.dirname, "..", "example", "model.yaml");
+
+/** A folder with the example model as `raw` says, and the parts it includes. */
+function exampleCopy(raw: unknown): string {
+  const dir = mkdtempSync(join(tmpdir(), "fraktul-"));
+  writeFileSync(join(dir, "model.yaml"), stringify(raw));
+  cpSync(join(import.meta.dirname, "..", "example", "parts"), join(dir, "parts"), { recursive: true });
+  return dir;
+}
 
 test("Mermaid parser: ids, shapes, labelled edges, block/inner and directives", () => {
   const p = parseFlowchart(`flowchart LR
@@ -55,8 +63,7 @@ test("the check fails on a moved file, a renamed function, a bad link, cue, focu
   raw.tours[0].steps[0].focus = ["no_such_box"];
   raw.tours[0].steps[0].next = "no-such-step";
   raw.tours[0].steps[1].say = "Hello. [[ghost]] Boo.";
-  const dir = mkdtempSync(join(tmpdir(), "fraktul-"));
-  writeFileSync(join(dir, "model.yaml"), stringify(raw));
+  const dir = exampleCopy(raw);
   const r = checkModel(loadModel(join(dir, "model.yaml")));
   const has = (s: string) => assert.ok(r.errors.some((e) => e.includes(s)), `expected an error mentioning ${s}:\n${r.errors.join("\n")}`);
   for (const s of ["scripts/moved.ts", "checkModelRenamed", "src/nowhere.ts", "no_such_box", "no-such-step", "[[ghost]]"]) has(s);
@@ -78,8 +85,7 @@ test("coverage: dir/** lists the files under it; a pattern that matches nothing 
   raw.project_root = join(import.meta.dirname, "..");
   raw.coverage[0].include = ["src/lib/**", "no/such/folder/**"];
   raw.nodes.check.anchors.files = raw.nodes.check.anchors.files.filter((f: string) => f !== "src/lib/init.ts");
-  const dir = mkdtempSync(join(tmpdir(), "fraktul-"));
-  writeFileSync(join(dir, "model.yaml"), stringify(raw));
+  const dir = exampleCopy(raw);
   const r = checkModel(loadModel(join(dir, "model.yaml")));
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.unmentioned.files, ["src/lib/init.ts"]);
@@ -118,8 +124,7 @@ test("coverage: a repo with no file to read is named once with the reason, and f
   raw.repos.starry = { path: plainDir, include: ["**/*.py"] };
   raw.repos.slashed = { path: plainDir, include: ["/scripts/"] };
   raw.coverage.push({ repo: "bare", include: ["scripts/**", "*.py"] }, { repo: "bare", include: ["other/**"] }, { repo: "starry", include: ["**"] }, { repo: "slashed", include: ["scripts/**"] });
-  const dir = mkdtempSync(join(tmpdir(), "fraktul-"));
-  writeFileSync(join(dir, "model.yaml"), stringify(raw));
+  const dir = exampleCopy(raw);
   const r = checkModel(loadModel(join(dir, "model.yaml")));
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.emptyRepos, [

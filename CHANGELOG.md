@@ -9,6 +9,12 @@
 - **Notes.** A block's `notes:` hold what the code will not tell a reader: gotchas, decisions, open questions, known
   work and scope, each with the code it is about. The panel shows them, search finds them, and the **Notes** view
   lists every note in the map by kind (`#?notes=gotcha`). The check holds their anchors to the code like any other.
+- **The map as data.** Every build (and `fraktul dev`) writes `fraktul.json` beside the page: blocks with their
+  trail, notes, code and tour stops, files, functions, and tours with their narration. A public build leaves out the
+  source, the source links and the folders on disk.
+- **`fraktul query` and `fraktul show`.** Find things on a map, and print everything it knows about one of them, as
+  text for a person or an assistant, or as JSON. They read the model, or a built map's `fraktul.json` with no repos
+  at hand (`--from`).
 - **Leaf blocks open where they are drawn.** Opening a block that has no diagram of its own (from a note, a decision
   record's "Where it applies") selects its box on the level that shows it, instead of landing on the top of the map.
 

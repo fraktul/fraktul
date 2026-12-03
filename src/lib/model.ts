@@ -70,7 +70,8 @@ export type TourStep = {
   say?: string;
 };
 
-export type Tour = { id: string; title: string; summary: string; steps: TourStep[]; voice?: Voice };
+/** `section` groups tours under a heading in the map's list of tours. */
+export type Tour = { id: string; title: string; summary: string; section?: string; steps: TourStep[]; voice?: Voice };
 export type RepoConf = {
   path: string;
   /** Shorthand for `remote: https://github.com/<owner/repo>`. */
