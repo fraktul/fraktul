@@ -60,7 +60,7 @@
     "fraktuls:build": "FRAKTUL_HOME=/fraktuls FRAKTUL_URL=https://fraktul.dev/fraktuls/fraktul/ node bin/fraktul.ts build example/model.yaml --out site-dist/fraktuls/fraktul && FRAKTUL_URL=https://fraktul.dev/fraktuls/shop/ node bin/fraktul.ts build example/shop/model.yaml --out site-dist/fraktuls/shop && cp src/site/_redirects site-dist/_redirects"
   },
   "dependencies": {
-    "@bascik/bascik": "^1.1.0",
+    "@bascik/bascik": "^1.2.0",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/manrope": "^5.3.0",
