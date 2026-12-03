@@ -180,9 +180,9 @@ export type MapStep = {
 const VERSION: string = JSON.parse(readFileSync(join(FRAKTUL, "package.json"), "utf8")).version;
 
 /** What follows "#" in the map's address to bring a thing up: the same grammar the page reads. */
-export const blockLink = (id: string) => id.replace(/_/g, "-");
-export const keyLink = (key: string) => encodeURIComponent(key);
-export const tourLink = (id: string, step = 1) => `?tour=${encodeURIComponent(id)}&step=${step}`;
+const blockLink = (id: string) => id.replace(/_/g, "-");
+const keyLink = (key: string) => encodeURIComponent(key);
+const tourLink = (id: string, step = 1) => `?tour=${encodeURIComponent(id)}&step=${step}`;
 /** The file a function key lives in: `fn:repo:path#name` → `file:repo:path`. */
 const fileOfFn = (key: string) => `file:${key.slice(3, key.lastIndexOf("#"))}`;
 
@@ -193,7 +193,9 @@ export function mapJson(site: Site, model: Model): MapJson {
   const trail = trails(site.meta.root, diagrams);
   const order = [...Object.keys(trail), ...Object.keys(site.nodes).filter((id) => !trail[id])];
 
-  const fileBlocks = new Map<string, string[]>(), fnBlocks = new Map<string, string[]>();
+  // Who names what. A file belongs to the blocks that name it or one of its functions; a function to those that name
+  // it or its file itself, not to those that name another function beside it.
+  const fileBlocks = new Map<string, string[]>(), fileNamed = new Map<string, string[]>(), fnBlocks = new Map<string, string[]>();
   const add = (m: Map<string, string[]>, key: string, id: string) => { const l = m.get(key) ?? []; if (!l.includes(id)) m.set(key, [...l, id]); };
   const blocks: MapBlock[] = order.map((id) => {
     const n = site.nodes[id];
@@ -202,7 +204,7 @@ export function mapJson(site: Site, model: Model): MapJson {
     const keysOf = (kind: string) => n.anchors.filter((a) => a.kind === kind).map((a) => a.key);
     const code = [...new Set([...keysOf("files"), ...keysOf("functions"), ...linked.filter((k) => k.startsWith("file:") || k.startsWith("fn:"))])];
     const files = code.filter((k) => k.startsWith("file:")), functions = code.filter((k) => k.startsWith("fn:"));
-    for (const k of files) add(fileBlocks, k, id);
+    for (const k of files) { add(fileBlocks, k, id); add(fileNamed, k, id); }
     for (const k of functions) { add(fnBlocks, k, id); add(fileBlocks, fileOfFn(k), id); }
     return {
       id, key: `node:${id}`, title: n.title, kind: n.kind ?? null, status: n.status ?? null, summary: n.summary ?? "", repo: n.repo,
@@ -214,9 +216,6 @@ export function mapJson(site: Site, model: Model): MapJson {
       tours: n.tours, link: blockLink(id),
     };
   });
-  // A function's blocks are those that name it or its file itself, not those that name another function beside it.
-  const fileDirect = new Map<string, string[]>();
-  for (const b of blocks) for (const k of b.files) add(fileDirect, k, b.id);
 
   return {
     format: "fraktul-map", version: 1, fraktul: VERSION, built: site.meta.built, public: pub,
@@ -236,7 +235,7 @@ export function mapJson(site: Site, model: Model): MapJson {
       const file = site.files[f.file];
       return {
         key: f.key, file: f.file, repo: file.repo, path: file.path, name: f.name, line: f.line, end: f.end, doc: f.doc, params: f.params,
-        exported: f.exported, calls: f.calls, calledBy: f.calledBy, blocks: [...new Set([...(fnBlocks.get(f.key) ?? []), ...(fileDirect.get(f.file) ?? [])])],
+        exported: f.exported, calls: f.calls, calledBy: f.calledBy, blocks: [...new Set([...(fnBlocks.get(f.key) ?? []), ...(fileNamed.get(f.file) ?? [])])],
         url: f.url, link: keyLink(f.key), ...(f.code && !pub ? { code: f.code } : {}),
       };
     }),
