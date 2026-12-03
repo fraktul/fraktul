@@ -50,9 +50,63 @@ function chunks(text: string): [string[] | null, string][] {
   return out.filter(([c, t]) => c !== null || t.trim());
 }
 
-/** What the voice is given for a sentence: `say_as` words replaced, codes read digit by digit, symbols in words. */
+/**
+ * Two- and three-letter words written in capitals for weight ("do NOT", "NO data"): words, not letters. "AI", "ID",
+ * "UI" or "US" are not here, so they are spelled.
+ */
+const CAPITAL_WORDS = new Set((
+  "NO DO GO SO TO IN ON OR IF IS BE WE MY UP BY OF ME HE AN AT AS AM " +
+  "AND ALL ANY ARE CAN HAS HAD WAS MAY WAY THAT WHAT THAN SAME LAST EACH WHY TRY"
+).split(" "));
+const VOWEL = /[AEIOU]/;
+/** Two consonants a word may start with and still be read as a word: "STAR", "PRO", "SHA". */
+const ONSET = /^(?:BL|BR|CH|CL|CR|DR|FL|FR|GL|GR|KN|PH|PL|PR|SC|SH|SK|SL|SM|SN|SP|ST|SW|TH|TR|TW|WH|WR)/;
+
+/**
+ * Whether Kokoro can read an acronym as a word and be right: three letters or more, with a vowel, no three consonants
+ * in a row, and a start a word could have ("ZEN", "BRIEF", "TOML"). "CPT", "HTTP", "PHI" ("fy"), "SDK" are not. When it
+ * gets it wrong anyway ("SOW" is a pig), `say_as` says what it is.
+ */
+function pronounceable(w: string): boolean {
+  if (w.length < 3 || !VOWEL.test(w)) return false;
+  if (/[^AEIOUY]{3}/.test(w.replace(/Y(?=[^AEIOU]|$)/g, "I"))) return false;
+  // The last letter is the one to read after an I or a Y: "PHI" and "SPY" sound like other words, "TIE" does not.
+  if (/^[^AEIOU]{2}/.test(w) && !ONSET.test(w)) return false;
+  return !/^[^AEIOU]+[IY]$/.test(w);
+}
+
+/** One letter as Kokoro should say it: a capital A alone is the article ("uh"); "eh" is always the letter. */
+const letter = (c: string) => (c === "A" ? "eh" : c);
+
+/**
+ * Acronyms Kokoro would misread, spelled letter by letter: a word of 2 to 5 capitals that has an A ("BAA", "API": a
+ * lone A is read as "uh") or that cannot be read as a word ("CPT", "PHI"); a plural keeps its s with the last letter
+ * ("IDs" is "I D's": "I Ds" says "I dee ess"). Letters a sentence already spells ("B A A", "I Ds") get the same. A
+ * lone capital A (the article) and words such as "NOT" are left as they are.
+ */
+export function spellAcronyms(s: string): string {
+  // First the letters a sentence already spells, two or more single capitals in a row: "B A A review", "G A", "trace
+  // I Ds". A first A of only two ("A T-shirt", "A B-tree", "A C library") is the article.
+  s = s.replace(new RegExp(`${B}[A-Z](?: [A-Z])*(?: [A-Z]s)?${B}(?![-'])`, "gu"), (run) => {
+    const parts = run.split(" ");
+    if (parts.length < 2) return run;
+    return parts.map((p, i) => (p.length === 2 ? `${letter(p[0])}'s` : i === 0 && parts.length === 2 ? p : letter(p))).join(" ");
+  });
+  return s.replace(new RegExp(`${B}([A-Z]{2,5})(s?)${B}`, "gu"), (all, caps: string, plural: string) => {
+    if (!plural && CAPITAL_WORDS.has(caps)) return all;
+    if (!caps.includes("A") && pronounceable(caps)) return all;
+    return `${[...caps].map(letter).join(" ")}${plural ? "'s" : ""}`;
+  });
+}
+
+/**
+ * What the voice is given for a sentence: `say_as` words replaced, acronyms spelled (spellAcronyms), codes read digit
+ * by digit, symbols in words. `say_as` comes first, so it is the way to say an acronym any other way.
+ */
 export function spoken(s: string, sayAs: Record<string, string> = {}): string {
-  for (const [k, v] of Object.entries(sayAs)) s = s.replace(new RegExp(`${B}${escape(k)}${B}`, "gu"), () => v);
+  // What say_as wrote is kept from spellAcronyms (between \uE000 and \uE001): "A PDF" with PDF as "P D F" is not "eh P D F".
+  for (const [k, v] of Object.entries(sayAs)) s = s.replace(new RegExp(`${B}${escape(k)}${B}`, "gu"), () => `\uE000${v}\uE001`);
+  s = s.split(/(\uE000[^\uE001]*\uE001)/u).map((part, i) => (i % 2 ? part : spellAcronyms(part))).join("").replace(/[\uE000\uE001]/gu, "");
   // 77427 → 7 7 4 2 7, G2212 → G 2 2 1 2. Years stay years.
   s = s.replace(new RegExp(`${B}[A-Z]?\\p{Nd}{4,5}${B}`, "gu"), (w) => (/^(19|20)\d\d$/.test(w) ? w : [...w].join(" ")));
   return s.replaceAll("→", " to ").replaceAll("×", " times ").replaceAll("≥", " at least ").replaceAll("–", " to ");

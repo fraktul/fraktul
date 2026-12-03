@@ -26,6 +26,10 @@
   `#?tour=<id>&step=<n>&play=1` starts a stop with its narration playing, embedded or not. With `ask=1`, blocks,
   files and functions get **Ask about this**, which hands the thing to the page (an assistant's chat, say) as an
   `ask` message.
+- **Acronyms in narration.** The voice spells a word of two to five capitals letter by letter when it has an A or
+  cannot be read as a word, with the letter A as "eh" (Kokoro reads a lone A as "uh") and a plural as "I D's";
+  letters a sentence already spells get the same. `say_as` still comes first. fraktul's own map pins `HTML`, `GPU`
+  and `W A S D` to themselves in `say_as`, so its committed audio stays.
 - **A tour in a small frame.** Each stop's diagram is fitted to the area the open tour card leaves, beside it or
   under it, on any page size. On a short page or frame (a fraktul in a chat, 560 pixels tall) the card is tighter
   and the search shares the bar's row; a narrow but wide frame keeps the card over the diagram instead of pushing it

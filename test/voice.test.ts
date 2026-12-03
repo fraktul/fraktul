@@ -11,7 +11,7 @@ import { parse, stringify } from "yaml";
 import { buildSite } from "../src/lib/build.ts";
 import { checkModel } from "../src/lib/check.ts";
 import { loadModel, tourIdErrors } from "../src/lib/model.ts";
-import { linesOf, spoken, updateVoice, voiceDir, type RenderJob, type StepAudio } from "../src/lib/voice.ts";
+import { linesOf, narration, spellAcronyms, spoken, updateVoice, voiceDir, type RenderJob, type StepAudio } from "../src/lib/voice.ts";
 
 const EXAMPLE = join(import.meta.dirname, "..", "example", "model.yaml");
 
@@ -120,6 +120,43 @@ test("voice: narration is split into cues and sentences as it is spoken", () => 
   assert.equal(spoken("G2212 → done", {}), "G 2 2 1 2  to  done");
   assert.equal(spoken("SKUs and SKU", { SKU: "S K U" }), "SKUs and S K U", "say_as replaces whole words only");
   assert.equal(spoken("3D view", { "3D": "three D" }), "three D view");
+});
+
+test("voice: acronyms are spelled for Kokoro, with A as eh and a plural as 's; words, the article and say_as are left be", () => {
+  const cases: [string, string][] = [
+    // An A in an acronym: a lone A is read as "uh".
+    ["the API and the BAA", "the eh P I and the B eh eh"],
+    ["AI, not a", "eh I, not a"],
+    // Not a word Kokoro can read: letter by letter.
+    ["a CPT code over HTTP, with PHI", "a C P T code over H T T P, with P H I"],
+    ["the UI, the ID and the DB", "the U I, the I D and the D B"],
+    // Plurals keep the s with the last letter.
+    ["trace IDs and APIs", "trace I D's and eh P I's"],
+    // Letters the narration already spells.
+    ["a B A A review", "a B eh eh review"],
+    ["trace I Ds", "trace I D's"],
+    ["press W A S D", "press W eh S D"],
+    // Left be: the article, acronyms read as words, capitals for weight, mixed and longer words, codes.
+    ["A diagnosis. A CPT code. A T-shirt, A B-tree.", "A diagnosis. A C P T code. A T-shirt, A B-tree."],
+    ["ZEN, BRIEF and TOML", "ZEN, BRIEF and TOML"],
+    ["do NOT run it, NO data, ALL of them", "do NOT run it, NO data, ALL of them"],
+    ["GA4, SHA1, NEED_INPUT, ReveLution, iOS, CAPTCHA", "GA4, SHA1, NEED_INPUT, ReveLution, iOS, CAPTCHA"],
+  ];
+  for (const [said, heard] of cases) assert.equal(spellAcronyms(said), heard, said);
+  // say_as comes first and what it writes is kept: "A PDF" with PDF as "P D F" is the article and three letters.
+  assert.equal(spoken("A PDF and the HIPAA rules", { PDF: "P D F", HIPAA: "hippa" }), "A P D F and the hippa rules");
+  assert.equal(spoken("the SOW", { SOW: "S O W" }), "the S O W");
+  assert.equal(spoken("the HTML file", { HTML: "HTML" }), "the HTML file", "a word given as itself stays as written");
+  assert.equal(spoken("CPT 77427 → done"), "C P T 7 7 4 2 7  to  done");
+});
+
+test("voice: the rule leaves fraktul's own committed narration as it was spoken", () => {
+  for (const path of [EXAMPLE, join(import.meta.dirname, "..", "example", "shop", "model.yaml")]) {
+    const m = loadModel(path);
+    const had = JSON.parse(readFileSync(join(voiceDir(m), "voice.json"), "utf8"));
+    const stale = m.tours.flatMap((t) => narration(m, t).filter((s) => had.tours[t.id]?.steps?.[s.id]?.words !== s.words).map((s) => `${t.id}/${s.id}`));
+    assert.deepEqual(stale, [], `${path}: these steps no longer say what their audio says`);
+  }
 });
 
 test("check: a narrated step without an id is named, since its audio file is named by its position", () => {
