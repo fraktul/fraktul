@@ -180,7 +180,9 @@ export function checkModel(model: Model): Report {
   const main = basename(model.file);
   const located = (e: string) => {
     const m = e.match(/^(node|tour) "?([\w-]+)"?/);
-    const file = m ? model.sources[m[1] === "node" ? "nodes" : "tours"][m[2]] : undefined;
+    const from = m ? model.sources[m[1] === "node" ? "nodes" : "tours"] : undefined;
+    // Own keys only: an id such as `constructor` must not find Object's member.
+    const file = m && Object.hasOwn(from!, m[2]) ? from![m[2]] : undefined;
     return file && file !== main ? `${file}: ${e}` : e;
   };
   return {
