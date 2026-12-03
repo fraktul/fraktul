@@ -199,7 +199,9 @@ nodes:
 | `notes` | What the code will not tell a reader: gotchas, decisions, open questions. See [Notes](#notes). |
 
 The id is also the box's id in every diagram, so it must be lowercase letters, digits and underscores, starting with
-a letter: `billing_api`, not `billing-api`.
+a letter: `billing_api`, not `billing-api`. No box in a diagram may be named a Mermaid keyword (`graph`, `end`,
+`subgraph`, `style`, `class`, `classDef`, `click`, `linkStyle`, `direction`, `flowchart`): Mermaid draws nothing, so
+`fraktul check` fails on one.
 
 ### Anchors
 

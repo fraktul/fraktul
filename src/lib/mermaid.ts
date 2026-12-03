@@ -24,6 +24,11 @@ export type Parsed = {
 
 export const MARK = (i: number) => `\u0001${i}\u0002`;
 const KEYWORDS = new Set(["end", "subgraph", "direction", "classDef", "class", "style", "linkStyle", "click", "flowchart", "graph", "TD", "TB", "LR", "RL", "BT"]);
+/**
+ * Mermaid keywords a box must not be named: Mermaid fails to draw the diagram, and a reference to the box without a
+ * shape reads here as the keyword (`fraktul check` says so).
+ */
+export const RESERVED_IDS: ReadonlySet<string> = new Set(["end", "subgraph", "direction", "classDef", "class", "style", "linkStyle", "click", "flowchart", "graph"]);
 const OPEN: Record<string, string> = { "[": "]", "(": ")", "{": "}" };
 
 function skipQuoted(s: string, i: number): number {
