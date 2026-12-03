@@ -208,6 +208,8 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .tour-list h3 { margin: 0 0 6px; font: 600 15px/1.35 var(--display); }
 .tour-list p { margin: 0 0 8px; font-size: 13px; }
 .tour-list .btn { margin-top: auto; align-self: flex-start; }
+.tour-list .tour-progress { margin: 0 0 8px; font: 600 12px/1 var(--body); color: var(--accent); }
+.tour-list .tour-progress.is-done { color: var(--right); }
 .tour-list li.tour-section { grid-column: 1 / -1; padding: 6px 0 0; border: 0; background: none; }
 .tour-section h3 { margin: 0; font: 600 12px/1 var(--body); text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-2); }
 .tours-tools { padding: 14px 20px 0; }
