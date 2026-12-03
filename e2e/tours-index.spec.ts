@@ -87,4 +87,18 @@ test.describe("the tours index", () => {
     await other.getByTestId("fraktul-map-tours").click();
     await expect(other.getByTestId("fraktul-map-tours-dialog")).toBeVisible();
   });
+
+  test("a block's panel lists the tour stops that show it, and one click starts the tour there", async ({ page }) => {
+    await openMap(page, "check");
+    const stops = page.getByTestId("fraktul-map-panel").getByTestId("fraktul-map-block-tour");
+    // Its own level on all six stops of Keep the map true, and named by the second stop of How fraktul works.
+    await expect(stops).toHaveText(["How fraktul works, stop 2", ...[1, 2, 3, 4, 5, 6].map((n) => `Keep the map true, stop ${n}`)]);
+    await stops.filter({ hasText: "Keep the map true, stop 3" }).click();
+    await expect(page.getByTestId("fraktul-map-tour-card")).toContainText("Keep the map true · 3 of 6");
+    await expect(page).toHaveURL(/tour=keep-it-true&step=3/);
+
+    await page.evaluate(() => { location.hash = "skill"; });
+    await expect(page.getByTestId("fraktul-map-panel").getByRole("heading", { level: 2 })).toHaveText("The agent skill");
+    await expect(page.getByTestId("fraktul-map-panel").getByRole("heading", { name: "On tours" })).toHaveCount(0);
+  });
 });
