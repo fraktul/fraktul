@@ -149,6 +149,10 @@ repos:
 | `private` | Show file names only, never their contents. |
 | `include` | Globs that limit which files fraktul reads, written as in [Coverage](#coverage). A folder that is not a git repo is read only through them. |
 
+In a map of several repos, the details panel names the repo of every block, file and function, and search results
+say it too. A block is in the repo all its files, functions, data and docs share; else the one its `anchors.repo`
+names; else the repo of the nearest block above it.
+
 A repo that isn't checked out (on CI, say) is skipped and named in the check's output. Set
 `FRAKTUL_REPO_<KEY>=/some/path` to point a repo somewhere else for one run, for example `FRAKTUL_REPO_BILLING`.
 

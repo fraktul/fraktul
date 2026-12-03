@@ -717,6 +717,16 @@ function chip(key: string): HTMLElement {
   const label = st ?? (k === "fn" ? "function" : k === "file" ? (SITE.files[key]?.lang === "other" ? "file" : "code") : k === "adr" ? "decision" : k === "part" ? "group" : "");
   return el("span", `chip chip-${st ?? k}`, label);
 }
+/** A map of several repos says which one a block, file or function is in. */
+const manyRepos = Object.keys(SITE.meta.repos).length > 1;
+const repoTitle = (repo: string | null) => (repo ? SITE.meta.repos[repo]?.title ?? repo : "");
+function repoChip(repo: string | null): HTMLElement | null {
+  if (!manyRepos || !repo) return null;
+  const c = el("span", "chip repo-chip", repoTitle(repo));
+  c.dataset.testid = "fraktul-map-repo";
+  c.title = "The repo it is in";
+  return c;
+}
 function summaryOf(key: string): string {
   const k = kindOf(key);
   if (k === "node") return SITE.nodes[key.slice(5)]?.summary ?? "";
@@ -761,7 +771,7 @@ function drawPanel() {
   const eyebrow = el("span", "eyebrow", isView ? "You are looking at" : "Selected"), kind = chip(key);
   const hide = button("⟩", "btn icon small panel-hide", () => setPanel(false), "Hide the details panel (\\)");
   eyebrow.dataset.testid = "fraktul-map-panel-eyebrow"; kind.dataset.testid = "fraktul-map-panel-chip"; hide.dataset.testid = "fraktul-map-panel-hide";
-  parts.push(el("div", "panel-top", eyebrow, kind, hide), askButton(key));
+  parts.push(el("div", "panel-top", eyebrow, ["node", "file", "fn"].includes(k) ? repoChip(repoOf(key)) : null, kind, hide), askButton(key));
   if (k === "box") parts.push(el("h2", null, key.slice(4)), el("p", "muted", "A plain box: nothing is linked to it yet. Add a node with this id, or a %% @link line, to make it a block."));
   if (k === "node") parts.push(...nodePanel(SITE.nodes[key.slice(5)], isView));
   if (k === "file") parts.push(...filePanel(SITE.files[key]));
@@ -1388,11 +1398,11 @@ function find(qs: string): Hit[] {
   if (!q) return [];
   const out: Hit[] = [];
   const score = (s: string) => { const i = s.toLowerCase().indexOf(q); return i < 0 ? -1 : i === 0 ? 3 : 1; };
-  for (const n of Object.values(SITE.nodes)) { const sc = Math.max(score(n.title) * 2, score(n.id), n.summary && n.summary.toLowerCase().includes(q) ? 0.5 : -1); if (sc >= 0) out.push({ key: `node:${n.id}`, label: n.title, sub: n.status ?? "", score: sc + 1 }); }
+  for (const n of Object.values(SITE.nodes)) { const sc = Math.max(score(n.title) * 2, score(n.id), n.summary && n.summary.toLowerCase().includes(q) ? 0.5 : -1); if (sc >= 0) out.push({ key: `node:${n.id}`, label: n.title, sub: [n.status, manyRepos && repoTitle(n.repo)].filter(Boolean).join(" · "), score: sc + 1 }); }
   for (const f of Object.values(SITE.files)) { const sc = score(f.path); if (sc >= 0) out.push({ key: f.key, label: f.path, sub: SITE.meta.repos[f.repo]?.title ?? f.repo, score: sc }); }
-  for (const f of Object.values(SITE.fns)) { const sc = score(f.name); if (sc >= 0) out.push({ key: f.key, label: `${f.name}()`, sub: SITE.files[f.file]?.path ?? "", score: sc + (f.exported ? 0.3 : 0) }); }
+  for (const f of Object.values(SITE.fns)) { const sc = score(f.name); if (sc >= 0) out.push({ key: f.key, label: `${f.name}()`, sub: [manyRepos && repoTitle(SITE.files[f.file]?.repo ?? null), SITE.files[f.file]?.path].filter(Boolean).join(" · "), score: sc + (f.exported ? 0.3 : 0) }); }
   for (const a of SITE.live.adrs) { const sc = Math.max(score(a.title), score(a.num)); if (sc >= 0) out.push({ key: `adr:${a.num}`, label: `ADR ${a.num}: ${a.title}`, sub: "decision", score: sc }); }
-  for (const x of allNotes) if (x.text.toLowerCase().includes(q)) out.push({ key: `note:${x.id}`, label: x.text.length > 80 ? `${x.text.slice(0, 79)}…` : x.text, sub: `${x.kind} · ${SITE.nodes[x.block].title}`, score: 0.5 });
+  for (const x of allNotes) if (x.text.toLowerCase().includes(q)) out.push({ key: `note:${x.id}`, label: x.text.length > 80 ? `${x.text.slice(0, 79)}…` : x.text, sub: [x.kind, SITE.nodes[x.block].title, manyRepos && repoTitle(SITE.nodes[x.block].repo)].filter(Boolean).join(" · "), score: 0.5 });
   return out.sort((a, b) => b.score - a.score || a.label.length - b.label.length).slice(0, 14);
 }
 function drawHits() {

@@ -388,6 +388,8 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .stage.panel-closed { grid-template-columns: minmax(0, 1fr) 0; }
 .panel[hidden] { display: none; }
 .panel-top .chip { margin-left: auto; }
+.panel-top .repo-chip + .chip { margin-left: 0; }
+.repo-chip { font-family: var(--mono); text-transform: none; letter-spacing: 0; }
 .panel-hide { width: 26px; height: 26px; padding: 0; font-size: 14px; line-height: 1; flex: none; }
 .panel-btn { display: inline-grid; place-items: center; }
 .panel-glyph { width: 15px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; box-sizing: border-box; }

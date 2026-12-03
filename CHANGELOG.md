@@ -23,6 +23,8 @@
 - **Tours by section.** A tour's `section:` puts it under that heading in the Tours dialog, which also gets a box
   that filters the tours by title and summary. Each tour remembers, in the browser, the furthest stop reached and
   whether it was finished: the dialog says `3 of 7` or done, and **Continue** goes on from there.
+- **Which repo.** In a map of several repos, the panel names the repo of each block, file and function, and search
+  results say it too.
 - **Leaf blocks open where they are drawn.** Opening a block that has no diagram of its own (from a note, a decision
   record's "Where it applies", search, a link) selects its box on the level that shows it, instead of landing on the
   top of the map. A link to a file with no functions shows it in the panel.
