@@ -1069,12 +1069,17 @@ function drawTourList() {
   const rec = document.getElementById("rec-start") as HTMLButtonElement;
   rec.hidden = !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined";
 }
-/** One tour in the Tours dialog: what it is, and the ways to start it. */
+/** One tour in the Tours dialog: what it is, how far the reader got, and the ways to start it. */
 function tourItem(t: Tour): HTMLElement {
+  const p = progress()[t.id];
+  const furthest = Math.min(p?.step ?? 0, t.steps.length);
+  const mark = p?.done ? "✓ Done" : furthest > 1 ? `${furthest} of ${t.steps.length}` : "";
   const li = testId(el("li", null,
     el("h3", null, t.title), el("p", null, t.summary),
     el("p", "muted small", `${t.steps.length} stops${t.steps.some((s) => s.branches?.length) ? ", with branches" : ""}${voiced(t) ? ` · narrated, about ${tourMinutes(t)} min` : ""}`),
+    mark ? testId(el("p", `tour-progress${p?.done ? " is-done" : ""}`, mark), "tour-progress") : null,
     el("div", "tour-buttons",
+      !p?.done && furthest > 1 ? testId(button("Continue", "btn", () => { toursDlg.close(); startTour(t.id, t.steps[furthest - 1].id); }, `Go on from stop ${furthest}`), "tour-continue") : null,
       voiced(t) ? testId(button("▶ Listen", "btn primary", () => { toursDlg.close(); startTour(t.id, undefined, true); }), "tour-listen") : null,
       testId(button(voiced(t) ? "Read" : "Start →", voiced(t) ? "btn" : "btn primary", () => { toursDlg.close(); startTour(t.id); }), "tour-start"))), "tour-item");
   li.dataset.tour = t.id;
@@ -1113,6 +1118,7 @@ async function showStep() {
   await goTo(s.view, s.expand ?? []);
   const t = tour.t;
   const n = t.steps.indexOf(s) + 1;
+  saveProgress(t, n);
   const nx = nextOf();
   const nar = narrationOf(t, s);
   const listen = !!(tour as any).listen && !!nar;
@@ -1131,7 +1137,7 @@ async function showStep() {
     listen ? caption : null,
     s.branches?.length ? el("div", "branches", el("span", "eyebrow", "Or branch"), ...s.branches.map((b) => testId(button(`${b.label} →`, "btn branch", () => go(b.to)), "tour-branch"))) : null,
     dives.length ? el("div", "dives", el("span", "eyebrow", "Dive in"), ...dives.slice(0, 4).map((b) => testId(button(`${b.title} ↘`, "btn small", () => { audio.pause(); tourCard.classList.add("is-min"); openKey(b.target!); }), "tour-dive"))) : null,
-    el("div", "tour-nav", prevBtn, nx ? testId(button("Next →", "btn primary", () => go(nx)), "tour-next") : button("Finish", "btn primary", endTour)),
+    el("div", "tour-nav", prevBtn, nx ? testId(button("Next →", "btn primary", () => go(nx)), "tour-next") : button("Finish", "btn primary", () => { saveProgress(t, n, true); endTour(); })),
   ].filter((x): x is HTMLElement => !!x));
   if (listen) {
     audio.src = nar!.file;
@@ -1191,7 +1197,7 @@ audio.addEventListener("ended", () => {
   if (replay) { replay.ended = true; replayTick(); return; }
   if (!tour || !(tour as any).listen) return;
   const nx = nextOf();
-  if (!nx) { playerBits!.caption.textContent = "End of the tour."; return; }
+  if (!nx) { playerBits!.caption.textContent = "End of the tour."; saveProgress(tour.t, tour.t.steps.indexOf(tour.step) + 1, true); return; }
   const wait = tour.step.branches?.length ? 6000 : 1500;
   if (tour.step.branches?.length) playerBits!.caption.textContent = "Pick a branch, or the tour carries on in a few seconds.";
   autoTimer = window.setTimeout(() => { autoTimer = 0; go(nx); }, wait);
@@ -1212,6 +1218,19 @@ function applyTourFocus() {
   if (!tour || view().key !== `node:${tour.step.view}`) { if (tour) tourCard.classList.add("is-min"); return; }
   tourCard.classList.remove("is-min");
   setFocus(tour.step.focus ?? []);
+}
+
+// How far the reader got in each tour, so a long index of tours can be worked through over days. It is not a
+// preference: an embedded map keeps it too. One JSON object per map, in this browser only.
+type Progress = Record<string, { step: number; done?: boolean }>;
+const PROGRESS_KEY = `fraktul-progress:${SITE.meta.root}`;
+function progress(): Progress {
+  try { const p = JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? "{}"); return p && typeof p === "object" ? p : {}; } catch { return {}; }
+}
+function saveProgress(t: Tour, step: number, done = false) {
+  const p = progress(), was = p[t.id];
+  p[t.id] = { step: Math.max(was?.step ?? 0, step), ...(done || was?.done ? { done: true } : {}) };
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch { /* storage refused: nothing is kept */ }
 }
 
 // ───────────── recorded walkthroughs: record (mic + clicks) and replay ─────────────

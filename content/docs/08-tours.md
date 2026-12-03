@@ -61,6 +61,11 @@ Sections appear in the order the model first names them, and tours keep their mo
 a section come first, under **Tours**; when no tour has a section there are no headings at all. The box at the top of
 the dialog filters the tours by title and summary.
 
+The dialog also keeps track of how far you got: a tour you left part way says `3 of 7` and has a **Continue** button
+that goes on from the furthest stop you reached, and a tour you finished (with **Finish**, or by listening to its last
+stop to the end) is marked done. This is kept in your browser only, one record per map, also when the map is
+embedded in another page.
+
 ### Step fields
 
 | Field | What it does |
