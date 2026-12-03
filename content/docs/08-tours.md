@@ -176,6 +176,20 @@ tours:
 
 Codes like `77427` or `G2212` (an order number, a part number) are read digit by digit. Four-digit years starting with 19 or 20 stay years.
 
+### Acronyms
+
+Kokoro reads a capital A on its own as the article ("uh"), and a spelled plural such as "I Ds" as "I dee ess". So
+fraktul spells acronyms for it: a word of two to five capitals is given letter by letter when it has an A (`API` is
+said "eh P I", `BAA` "B eh eh") or cannot be read as a word (`CPT`, `HTTP`, `PHI`), and a plural keeps its s with the
+last letter (`IDs` is "I D's"). Letters the narration already spells get the same (`B A A`, `I Ds`). Left alone: a
+lone `A` (the article), acronyms read as words (`ZEN`, `BRIEF`, `TOML`), and capitals written for weight (`NOT`,
+`ALL`, `NO`). `say_as` comes first and what it writes is kept as written, so it is the way to say one any other way:
+`{ HIPAA: "hippa", SOW: "S O W", NASA: "nasa" }`.
+
+Rules like this change what a step says, so a fraktul that adds one makes the build leave out audio of steps it
+changes until `fraktul voice` speaks them again. To keep committed audio as it is, give the word to `say_as` as
+itself (`{ HTML: "HTML" }`) until the tour is voiced again.
+
 ## Listening
 
 In the fraktul, **Listen** plays a tour. Captions follow the voice, the highlight moves with the cues, and the tour moves on

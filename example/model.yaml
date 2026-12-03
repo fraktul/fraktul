@@ -5,7 +5,9 @@ brand: fraktul
 root: fraktul
 # One block lives in its own file, to show how a map is split into parts.
 include: ["parts/*.yaml"]
-voice: { voice: bf_emma, speed: 1, say_as: { YAML: "yammel", JSON: "jason", CLI: "C L I", CI: "C I", ADR: "A D R", ADRs: "A D Rs", WASD: "W A S D", npm: "N P M", MLX: "M L X", "3D": "three D" } }
+# HTML, GPU and "W A S D" say_as themselves: the committed audio was spoken before fraktul spelled acronyms on its own
+# (docs: Tours, Acronyms), and these entries keep it. Drop them when the tours are voiced again.
+voice: { voice: bf_emma, speed: 1, say_as: { YAML: "yammel", JSON: "jason", CLI: "C L I", CI: "C I", ADR: "A D R", ADRs: "A D Rs", WASD: "W A S D", npm: "N P M", MLX: "M L X", "3D": "three D", HTML: "HTML", GPU: "GPU", "W A S D": "W A S D" } }
 
 repos:
   fraktul: { path: ".", github: fraktul/fraktul, title: fraktul }
