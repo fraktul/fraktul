@@ -17,6 +17,8 @@ export type SiteRepo = { title: string; github: string | null; present: boolean;
 export type Diagram = Parsed & { title: string; targets: Record<string, string>; generated?: boolean };
 export type FileInfo = { key: string; repo: string; path: string; lang: string; lines: number; doc: string; functions: string[]; imports: string[]; importedBy: string[]; url: string | null; excerpt?: string; exists: boolean };
 export type FnInfo = { key: string; file: string; name: string; line: number; end: number; doc: string; params: string; exported: boolean; code: string; calls: string[]; calledBy: string[]; url: string | null };
+/** Text never holds a NUL byte in its first few kilobytes; pictures, PDFs, archives and Office files do. */
+export const isBinary = (b: Uint8Array) => b.subarray(0, 8000).includes(0);
 /** A group of a big file's functions, drawn as its own level (groups.ts). */
 export type PartInfo = { key: string; file: string; title: string; note: string; functions: string[] };
 export type AnchorInfo = { key: string; label: string; missing?: boolean };
@@ -84,7 +86,10 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
     files[key] = info;
     // Repos marked private: the site names the file, never its contents.
     if (!exists || !root || model.repos[r.repo]?.private) continue;
-    const text = readFileSync(join(root, r.path), "utf8");
+    const bytes = readFileSync(join(root, r.path));
+    // A picture, a PDF or a Word file has no lines to count or show: its "first lines" would be bytes as text.
+    if (isBinary(bytes)) continue;
+    const text = bytes.toString("utf8");
     if (lang === "other") {
       info.lines = text.split("\n").length;
       if (text.length < 400_000) info.excerpt = text.split("\n").slice(0, 80).join("\n").slice(0, 6000);

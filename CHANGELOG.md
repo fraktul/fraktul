@@ -27,6 +27,8 @@
   tour there.
 - **Which repo.** In a map of several repos, the panel names the repo of each block, file and function, and search
   results say it too.
+- **No bytes as text.** A picture, PDF or Word file that a block names is listed with its link, but the build no
+  longer reads it as text: its panel showed binary "first lines" and the page and `fraktul.json` carried them.
 - **Leaf blocks open where they are drawn.** Opening a block that has no diagram of its own (from a note, a decision
   record's "Where it applies", search, a link) selects its box on the level that shows it, instead of landing on the
   top of the map. A link to a file with no functions shows it in the panel.
