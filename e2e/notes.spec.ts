@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openMap } from "./map.ts";
 
 // Notes: what the code will not tell a reader (a gotcha, a decision, an open question), on the block they are about.
-// fraktul's own map has six: three gotchas (Check, The map page, Voice tours), two decisions and a scope note.
+// fraktul's own map has eight: three gotchas (Check, The map page, Voice tours), four decisions and a scope note.
 
 const panel = (page: Page) => page.getByTestId("fraktul-map-panel");
 const crumbs = (page: Page) => page.getByTestId("fraktul-map-crumb");
@@ -46,11 +46,11 @@ test.describe("notes", () => {
     await openMap(page);
     await page.getByTestId("fraktul-map-notes").click();
     await expect(dialog(page)).toBeVisible();
-    await expect(rows(page)).toHaveCount(6);
-    await expect(filter(page, "all")).toHaveText("All 6");
+    await expect(rows(page)).toHaveCount(8);
+    await expect(filter(page, "all")).toHaveText("All 8");
     await expect(filter(page, "all")).toHaveAttribute("aria-pressed", "true");
     // Only kinds that have notes get a filter.
-    await expect(page.getByTestId("fraktul-map-notes-filter")).toHaveText(["All 6", "Gotchas 3", "Decisions 2", "Scope 1"]);
+    await expect(page.getByTestId("fraktul-map-notes-filter")).toHaveText(["All 8", "Gotchas 3", "Decisions 4", "Scope 1"]);
     await expect(page).toHaveURL(/notes=all/);
 
     await filter(page, "gotcha").click();

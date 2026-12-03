@@ -1,0 +1,35 @@
+# The map as data, for assistants and other tools: included by ../model.yaml (include: ["parts/*.yaml"]).
+nodes:
+  ai:
+    title: For AI assistants
+    kind: component
+    status: built
+    summary: >-
+      Every build also writes fraktul.json, the whole map as data. fraktul query finds blocks, files, functions, notes
+      and tours in it, and fraktul show prints everything the map knows about one of them, so an assistant can read
+      the map before it reads the code.
+    diagram: |
+      flowchart LR
+        json[("fraktul.json beside the page")]:::data
+        query["fraktul query: find things"]:::code
+        show["fraktul show: one thing in full"]:::code
+        assistant(["An assistant, or a person in a terminal"]):::ext
+        json --> query --> assistant
+        json --> show --> assistant
+        %% @link json src/lib/mapjson.ts#mapJson
+        %% @link query src/lib/query.ts#search
+        %% @link show src/lib/query.ts#show
+    anchors:
+      files: [src/lib/mapjson.ts, src/lib/query.ts]
+      functions: ["src/lib/query.ts#resolve"]
+    notes:
+      - kind: decision
+        text: >-
+          fraktul.json is written by the script that copies media after every build, not by a script of its own: the
+          npm package lists the Node scripts it ships by name, and this one is already on that list.
+        anchors: [scripts/build-package.ts, scripts/copy-media.ts]
+      - kind: decision
+        text: >-
+          query and show work on the JSON alone. Read from a built folder (--from) or worked out from the model
+          (--model), the map goes through the same function, so both give the same answers.
+        anchors: ["src/lib/query.ts#show"]

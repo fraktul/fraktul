@@ -32,7 +32,9 @@ npx fraktul skill      # install the agent skill: then ask your AI assistant to 
 npx fraktul init       # or start by hand: a starter model at docs/arch/model.yaml, from your project's folders
 npx fraktul check      # every file, function, diagram box and tour step it names must exist
 npx fraktul dev        # the live fraktul at http://localhost:8080
-npx fraktul build      # a static folder (fraktul-dist/) for any host
+npx fraktul build      # a static folder (fraktul-dist/) for any host, with fraktul.json, the map as data
+npx fraktul query how does checkout pay   # find blocks, files, functions, notes and tours on the map
+npx fraktul show checkout                 # everything the map knows about one of them
 npx fraktul voice      # speak the tours (local; the first run sets up the voice engine)
 npx fraktul traces http://jaeger:16686   # what OpenTelemetry traces saw, for the fraktul and the check
 ```
@@ -51,6 +53,10 @@ The model is a text file with a check that says when it is wrong, so an AI codin
 skill` (and `fraktul init`) install an agent skill into `.claude/skills` and `.agents/skills` that teaches the
 assistant the levels, the conventions and the check loop. Then ask it to map the system. Details:
 [Map it with AI](https://fraktul.dev/docs/ai). The skill's source is `skills/fraktul/SKILL.md`.
+
+An assistant also reads the map: `fraktul query` and `fraktul show` print what the map knows (the trail down to a
+block, its notes, its files and functions with their lines, the tours that visit it) before it opens the code. They
+work from the model, or from a built map's `fraktul.json` with no repos at hand (`--from fraktul-dist`).
 
 ## Levels
 
@@ -80,6 +86,7 @@ adrs_dir: docs/adr                    # NNNN-title.md files with a "- Status:" l
 live_module: live.ts                  # facts read at build time (optional, see below)
 voice: { voice: bf_emma, speed: 1, say_as: { SKU: "S K U" } }
 expect: { tours: 3, depth: { checkout: 3, "*": 2 } }       # requirements the check enforces (optional)
+include: ["parts/*.yaml"]             # more files with nodes, tours, repos and coverage: one per repo or team (optional)
 
 repos:
   main: { path: "." }                                       # source links from the checkout's git origin
@@ -106,6 +113,8 @@ nodes:
       docs: [src/checkout/README.md]
       adrs: ["0009"]
       repo: main                      # default repo for these paths; `other:path` names another
+    notes:                            # what the code will not tell a reader: gotcha · decision · question · todo · scope
+      - { kind: gotcha, text: The card is charged before the order is saved., anchors: ["src/checkout/pay.ts#chargeCard"] }
     diagram: |                        # plain Mermaid flowchart
       flowchart LR
         cart["Read the cart"] --> pay["Charge the card"] --> payments

@@ -43,6 +43,49 @@ Checks every anchor, diagram box, narration cue and tour step against the code. 
 | `--strict` | Also fail on files and decision records the model doesn't mention, and on calls and services the traces show that the fraktul does not. |
 | `--json` | Print the report as JSON. |
 
+## query
+
+```bash
+fraktul query <words...> [--model path | --from dir] [--kind list] [--limit 10] [--json]
+```
+
+Finds blocks, files, functions, notes, tours and tour stops on the map, best first. Words like "how", "does" and
+"the" are left out, so a question works: `fraktul query how does checkout pay`. A title or a name that matches
+counts most, then a path, a note's text, a summary or a doc comment, then a stop's narration.
+
+| Flag | Does |
+|---|---|
+| `--from <dir or file>` | Read a built map's `fraktul.json` (the folder `fraktul build` wrote, or the file). Needs no repos. |
+| `--model <path>` | Work the map out from the model here, as a build would. Default when `--from` is not given: the usual two places. |
+| `--kind <list>` | Only these, comma-separated: `block`, `file`, `function`, `note`, `tour`, `step`. Default: all. |
+| `--limit <n>` | At most this many results (default `10`, at most `50`). |
+| `--json` | Print one JSON object: `{ query, map, count, hits }`, each hit with its `type`, `key`, `title`, `summary`, `where`, `path`, `line` and `link`. |
+
+Each result ends with the `fraktul show` line that prints it in full. A query that finds nothing exits `0`.
+
+## show
+
+```bash
+fraktul show <target> [--model path | --from dir] [--json]
+```
+
+Prints everything the map knows about one thing. The target is a key from `fraktul query`, or a shorthand, tried in
+this order:
+
+| Target | Is |
+|---|---|
+| `checkout` | A block, by its id |
+| `tour:one-order`, `tour:one-order/3`, `note:api-1` | A tour, one of its stops, a note |
+| `billing:src/pay.ts#charge`, `src/pay.ts#charge` | A function (without a repo, any repo that has the file) |
+| `billing:src/pay.ts`, `src/pay.ts` | A file |
+
+A block shows its place on the map, summary, notes, what it contains and where it is drawn, its files and functions,
+the tour stops that visit it and its diagram. A function shows where it is on disk, its callers and callees, the
+notes about it and its source lines. A tour shows every stop with its narration. With `--json` it prints one JSON
+object with a `type` field. When the map has no such thing, `show` exits `1` and lists the closest matches.
+
+Both commands exit `2` on wrong usage: no words, `--from` and `--model` together, an unknown `--kind`, or no map.
+
 ## traces
 
 ```bash

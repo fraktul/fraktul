@@ -210,6 +210,21 @@ payloads and no attribute values. Commit it.
 - A database or queue shows up under its system name (`postgresql`, `kafka`, `redis`); map it with `service:` too.
 - "Unseen" arrows (drawn, never traced) are worth a second look, but a short capture misses rare calls.
 
+## Reading a map
+
+When the project already has a map, read it before you read code. To answer "how does X work", "where is Y" or
+"why", start with:
+
+```bash
+npx fraktul query how does checkout pay     # best matches: blocks, files, functions, notes, tours
+npx fraktul show checkout                    # one of them in full: trail, summary, notes, files, tour stops, diagram
+npx fraktul show src/pay.ts#charge           # a function: path and lines on disk, callers, callees, notes, source
+```
+
+Then open the files it names and check them: the map is a guide, the code is the truth. When they differ, say so,
+and fix the map in the same change. `--json` gives the same as one JSON object; `--from <built folder>` reads a
+built map's `fraktul.json` without the repos.
+
 ## Commands
 
 | Command | Does |
@@ -218,6 +233,8 @@ payloads and no attribute values. Commit it.
 | `fraktul check [model] [--strict] [--json]` | Every reference must exist; `--strict` also fails on unmapped files, calls and services |
 | `fraktul dev [model] [--port 8080]` | The live fraktul, rebuilt when anything in the model's folder changes |
 | `fraktul build [model] [--out dir]` | A static folder for any host. `FRAKTUL_PUBLIC=1` leaves the source out |
+| `fraktul query <words> [--kind block,note,...]` | Find blocks, files, functions, notes and tours on the map |
+| `fraktul show <target>` | Everything the map knows about one block, file, function, tour or note |
 | `fraktul traces <source>... [--model path] [--mermaid]` | Traces into `traces.json` |
 | `fraktul voice [model]` | Speak the tours' narration (Apple silicon) |
 | `fraktul skill` | Install or update this skill in a project |

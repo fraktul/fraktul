@@ -16,6 +16,7 @@ fraktul build --out fraktul-dist
 | Path | What it is |
 |---|---|
 | `index.html` | The fraktul: styles, diagrams and all the model and code data in one page. |
+| `fraktul.json` | The same map as data, for tools and AI assistants. See [The map as data](#the-map-as-data). |
 | `vendor/` | fraktul's own copies of Mermaid, three.js and the fonts. The page loads nothing from a CDN or a font service. |
 | `voice/` | Narration audio, when you ran `fraktul voice`. |
 | `recordings/` | Audio of recorded walkthroughs, when the model has any. |
@@ -40,6 +41,27 @@ FRAKTUL_PUBLIC=1 fraktul build --out fraktul-dist
 
 With `FRAKTUL_PUBLIC=1`, the page keeps the fraktul's structure (blocks, files, functions and who calls whom) but leaves out
 source code, file excerpts and links into the repos. fraktul.dev publishes fraktul's own map this way.
+
+`fraktul.json` leaves out the same things: no function source (`code`), every source link (`url`) is `null`, and
+no repo has its folder on the build machine (`root`), its web address (`remote`) or its host. It says
+`"public": true`. Narration text stays, as in the page.
+
+## The map as data
+
+Every build, and `fraktul dev`, also writes `fraktul.json` beside `index.html`: one JSON object with every block (its
+summary, diagram, trail from the top, notes, code and the tour stops that show it), every note, file, function (with
+its source lines) and tour (with each stop's narration as plain text). `fraktul query --from` and
+`fraktul show --from` read it without the repos (see the [CLI](/docs/cli)), and any other tool can too.
+
+```json
+{ "format": "fraktul-map", "version": 1, "title": "Demo shop", "root": "shop",
+  "blocks": [{ "id": "api", "title": "API", "trail": ["shop", "api"], "notes": ["api-1"], "link": "api", ... }],
+  "notes": [...], "files": [...], "functions": [...], "tours": [...] }
+```
+
+Each thing has a `link`: what goes after `#` in the map's address to bring it up (`index.html#api`). A reader must
+check that `format` is `"fraktul-map"` and `version` is `1`, and ignore fields it does not know. The full format is
+the `MapJson` type in `src/lib/mapjson.ts`.
 
 ## Static hosting
 

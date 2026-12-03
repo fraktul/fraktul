@@ -3,6 +3,8 @@ version: 1
 title: fraktul, mapped with fraktul
 brand: fraktul
 root: fraktul
+# One block lives in its own file, to show how a map is split into parts.
+include: ["parts/*.yaml"]
 voice: { voice: bf_emma, speed: 1, say_as: { YAML: "yammel", JSON: "jason", CLI: "C L I", CI: "C I", ADR: "A D R", ADRs: "A D Rs", WASD: "W A S D", npm: "N P M", MLX: "M L X", "3D": "three D" } }
 
 repos:
@@ -254,6 +256,7 @@ nodes:
         host(["Any static host, CI deploys"]):::ext
         cli --> dev
         cli --> static --> host
+        static --> ai
         cli --> artifact
         public -.-> static
         %% @link cli bin/fraktul.ts#build
