@@ -267,6 +267,7 @@ tours:
   - id: how-it-works
     title: How fraktul works
     summary: The whole idea in six stops, from one model file to a map anyone can dive into.
+    section: Start here
     steps:
       - id: how-it-works-1
         view: fraktul
@@ -332,6 +333,7 @@ tours:
   - id: write-a-model
     title: Write a model
     summary: What goes in model.yaml, block by block, and how each part shows up on the map.
+    section: Write a map
     steps:
       - id: write-a-model-1
         view: model_file
@@ -396,6 +398,7 @@ tours:
   - id: diagrams-that-chain
     title: Diagrams that chain
     summary: Small diagrams that open into each other, and bigger pictures built from them, without copying.
+    section: Write a map
     steps:
       - id: diagrams-that-chain-1
         view: chaining
@@ -454,6 +457,7 @@ tours:
   - id: explore-the-map
     title: Explore the map
     summary: Every way to move around the map, from clicking and peeking to search, 3D and the details panel.
+    section: Explore and listen
     steps:
       - id: explore-the-map-1
         view: page
@@ -523,6 +527,7 @@ tours:
   - id: voice-tours
     title: Make a tour talk
     summary: How narration is written, spoken by a local neural voice, and kept in sync with the highlights.
+    section: Explore and listen
     steps:
       - id: voice-tours-1
         view: voice
@@ -573,6 +578,7 @@ tours:
   - id: keep-it-true
     title: Keep the map true
     summary: What the check catches, how coverage works, and how CI keeps the map from drifting.
+    section: Keep it true and share it
     steps:
       - id: keep-it-true-1
         view: check
@@ -628,6 +634,7 @@ tours:
   - id: record-a-walkthrough
     title: Record a walkthrough
     summary: Your own voice and clicks, saved together and replayed on the map.
+    section: Keep it true and share it
     steps:
       - id: record-a-walkthrough-1
         view: page
@@ -658,6 +665,7 @@ tours:
   - id: publish-the-map
     title: Publish the map
     summary: Run it live, build a static site, send one HTML file, and keep private code private.
+    section: Keep it true and share it
     steps:
       - id: publish-the-map-1
         view: publish
