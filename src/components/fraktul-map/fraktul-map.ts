@@ -1021,8 +1021,10 @@ const NOTES_FIRST = 150;
 notesBtn.hidden = !allNotes.length;
 const noteRepoOf = (x: { block: string }) => SITE.nodes[x.block].repo ?? "";
 function openNotes(kind: string, repo = "all") {
-  noteFilter = NOTE_KINDS[kind] ? kind : "all";
-  noteRepo = manyRepos && SITE.meta.repos[repo] ? repo : "all";
+  // Only a kind fraktul knows (not an Object member such as "constructor"), and only a repo that has notes: the menu
+  // has no entry for any other, so it would show blank over an empty list.
+  noteFilter = Object.hasOwn(NOTE_KINDS, kind) ? kind : "all";
+  noteRepo = manyRepos && repo !== "all" && allNotes.some((x) => noteRepoOf(x) === repo) ? repo : "all";
   notesSearch.value = "";
   drawNotes();
   if (!notesDlg.open) notesDlg.showModal();
@@ -1047,8 +1049,8 @@ function drawNotes() {
   notesRepo.value = noteRepo;
   const words = notesSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const rows = inRepo.filter((x) => (noteFilter === "all" || x.kind === noteFilter) && hasAll(`${x.text} ${SITE.nodes[x.block].title} ${repoTitle(noteRepoOf(x))}`, words));
-  const all = allNotes.length.toLocaleString("en");
-  (document.getElementById("notes-count") as HTMLElement).textContent = rows.length === allNotes.length ? `${all} notes` : `${rows.length.toLocaleString("en")} of ${all} notes`;
+  const all = `${allNotes.length.toLocaleString("en")} ${allNotes.length === 1 ? "note" : "notes"}`;
+  (document.getElementById("notes-count") as HTMLElement).textContent = rows.length === allNotes.length ? all : `${rows.length.toLocaleString("en")} of ${all}`;
   const items: HTMLElement[] = [];
   let block = "";
   for (const x of rows) {
@@ -1178,9 +1180,13 @@ function drawTourList() {
 }
 /** The tour the reader was on most recently and has not finished, and how far they got in it. */
 function lastTour(p: Progress): { t: Tour; at: number } | null {
-  for (const id of Object.keys(p).reverse()) {
-    const t = SITE.tours.find((x) => x.id === id);
-    if (t && !p[id].done && p[id].step >= 1) return { t, at: Math.min(p[id].step, t.steps.length) };
+  // By `seen`, not by the record's place in the object: a tour id of digits ("2", "10") is an integer key, which
+  // JavaScript keeps first, in number order, however recently it was written. Records without `seen` come last.
+  const seen = (id: string) => (typeof p[id]?.seen === "number" ? p[id].seen! : 0);
+  const ids = Object.keys(p).reverse().sort((a, b) => seen(b) - seen(a));
+  for (const id of ids) {
+    const t = SITE.tours.find((x) => x.id === id), r = p[id];
+    if (t && r && !r.done && r.step >= 1) return { t, at: Math.min(r.step, t.steps.length) };
   }
   return null;
 }
@@ -1337,16 +1343,17 @@ function applyTourFocus() {
 
 // How far the reader got in each tour, so a long index of tours can be worked through over days. It is not a
 // preference: an embedded map keeps it too. One JSON object per map, in this browser only.
-type Progress = Record<string, { step: number; done?: boolean }>;
+// `seen` counts up with every save, so the Tours dialog knows which tour was read most recently.
+type Progress = Record<string, { step: number; done?: boolean; seen?: number }>;
 const PROGRESS_KEY = `fraktul-progress:${SITE.meta.root}`;
 function progress(): Progress {
   try { const p = JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? "{}"); return p && typeof p === "object" ? p : {}; } catch { return {}; }
 }
 function saveProgress(t: Tour, step: number, done = false) {
   const p = progress(), was = p[t.id];
-  // Last in the object is the tour read most recently: the Tours dialog offers to continue it.
-  delete p[t.id];
-  p[t.id] = { step: Math.max(was?.step ?? 0, step), ...(done || was?.done ? { done: true } : {}) };
+  // The highest `seen` is the tour read most recently: the Tours dialog offers to continue it.
+  const seen = 1 + Math.max(0, ...Object.values(p).map((r) => (typeof r?.seen === "number" ? r.seen : 0)));
+  p[t.id] = { step: Math.max(was?.step ?? 0, step), ...(done || was?.done ? { done: true } : {}), seen };
   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch { /* storage refused: nothing is kept */ }
 }
 
@@ -1527,9 +1534,12 @@ function around(text: string, words: string[], n = 80): string {
   const l = text.toLowerCase();
   const i = Math.min(...words.map((w) => l.indexOf(w)).filter((x) => x >= 0));
   if (!Number.isFinite(i) || i < n - 30) return `${text.slice(0, n - 1)}…`;
-  const from = text.lastIndexOf(" ", i - 24) + 1;
+  // From a space a little before the word; with none near (a long path or address), from just before the word, so
+  // the word is always in the part shown.
+  let from = text.lastIndexOf(" ", i - 24) + 1;
+  if (i - from > 40) from = i - 24;
   const bit = text.slice(from, from + n - 2);
-  return `…${bit}${from + n - 2 < text.length ? "…" : ""}`;
+  return `${from > 0 ? "…" : ""}${bit}${from + n - 2 < text.length ? "…" : ""}`;
 }
 function find(qs: string): Hit[] {
   const q = qs.trim().toLowerCase().replace(/\s+/g, " ");

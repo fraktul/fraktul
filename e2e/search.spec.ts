@@ -103,6 +103,21 @@ test.describe("search", () => {
     await expect(note.locator("span").first()).toHaveText(/^….*dashes/);
   });
 
+  test("a note whose word comes after a long unbroken path still shows that word", async ({ page }) => {
+    await page.route("**/fraktuls/fraktul/", async (route) => {
+      const res = await route.fetch();
+      const html = (await res.text()).replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/, (_m, open, json, close) => {
+        const site = JSON.parse(json);
+        site.nodes.check.notes[0].text = `See contracts_and_docs/${"a_very_long_folder_name/".repeat(6)}file.md for the zebrafish rule, and more words after it to cut.`;
+        return open + JSON.stringify(site).replace(/</g, "\\u003c") + close;
+      });
+      await route.fulfill({ response: res, body: html });
+    });
+    await openMap(page);
+    await searchFor(page, "zebrafish");
+    await expect(items(page).first().locator("span").first()).toHaveText(/^….*zebrafish/);
+  });
+
   test("tours are found too, and picking one starts it", async ({ page }) => {
     await openMap(page);
     await searchFor(page, "tour talk");
