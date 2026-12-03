@@ -125,6 +125,27 @@ test.describe("notes", () => {
     await expect(groups(page)).toHaveText(["Voice tours"]);
   });
 
+  test("a link naming an unknown kind or a repo without notes shows every note, and says so in the address", async ({ page }) => {
+    await page.route("**/fraktuls/fraktul/", async (route) => {
+      const res = await route.fetch();
+      const html = (await res.text()).replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/, (_m, open, json, close) => {
+        const site = JSON.parse(json);
+        site.meta.repos.docs = { ...site.meta.repos.fraktul, title: "fraktul docs" };
+        site.meta.repos.empty = { ...site.meta.repos.fraktul, title: "no notes here" };
+        site.nodes.voice.repo = "docs";
+        return open + JSON.stringify(site).replace(/</g, "\\u003c") + close;
+      });
+      await route.fulfill({ response: res, body: html });
+    });
+    // "constructor" is an Object member, not a kind of note.
+    await openMap(page, "?notes=constructor&notes-repo=empty");
+    await expect(dialog(page)).toBeVisible();
+    await expect(filter(page, "all")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("fraktul-map-notes-repo")).toHaveValue("all");
+    await expect(page.getByTestId("fraktul-map-notes-count")).toHaveText("8 notes");
+    await expect(page).toHaveURL(/notes=all$/);
+  });
+
   test("on a phone, a note with a long unbroken path wraps instead of widening the list", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();

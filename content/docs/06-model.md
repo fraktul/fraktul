@@ -246,7 +246,8 @@ The panel shows a block's notes under its summary, gotchas first. Search finds n
 button in the top bar (shown when the map has notes) lists every note in the map under the block it is on, with a
 filter for each kind, a count, and a text box whose words may be anywhere in the note, its block or its repo; a row
 opens its block. In a map of several repos a menu shows one repo's notes. A link can open that list:
-`#?notes=gotcha` (or `notes=all`), and `&notes-repo=<repo>` picks the repo. While it is open the address says so, and
+`#?notes=gotcha` (or `notes=all`), and `&notes-repo=<repo>` picks the repo; an unknown kind, or a repo with no notes,
+shows them all. While it is open the address says so, and
 going to an address without `notes=` closes it.
 
 The check fails on an unknown kind, a note with no text, a note id used twice, and an anchor that no longer exists,

@@ -64,7 +64,7 @@ test.describe("the tours index", () => {
     await expect(entry(page, "Diagrams that chain").getByTestId("fraktul-map-tour-progress")).toHaveCount(0);
     await entry(page, "Write a model").getByTestId("fraktul-map-tour-continue").click();
     await expect(card.getByTestId("fraktul-map-tour-step")).toContainText("Write a model · 3 of 6");
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("fraktul-progress:fraktul")!))).toEqual({ "write-a-model": { step: 3 } });
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("fraktul-progress:fraktul")!))).toEqual({ "write-a-model": { step: 3, seen: expect.any(Number) } });
   });
 
   test("Finish marks a tour done; the index shows it and offers no Continue", async ({ page }) => {
@@ -78,7 +78,7 @@ test.describe("the tours index", () => {
   test("an embedded map keeps progress too, and storage that refuses changes nothing", async ({ page }) => {
     await page.goto("/fraktuls/fraktul/?embed#?tour=write-a-model&step=2");
     await expect(page.getByTestId("fraktul-map-tour-card")).toContainText("2 of 6");
-    expect(await page.evaluate(() => localStorage.getItem("fraktul-progress:fraktul"))).toBe('{"write-a-model":{"step":2}}');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("fraktul-progress:fraktul")!))).toEqual({ "write-a-model": { step: 2, seen: expect.any(Number) } });
 
     const other = await page.context().newPage();
     await other.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error("full"); }; });
@@ -128,6 +128,29 @@ test.describe("the tours index", () => {
     await expect(jump.nth(1)).toHaveText("Write a map1/6");
     await resume.click();
     await expect(page.getByTestId("fraktul-map-tour-card")).toContainText("Diagrams that chain 2 · 2 of");
+  });
+
+  test("Continue offers the tour read last, also when tour ids are digits", async ({ page }) => {
+    // Twenty-four tours, two of them with ids of digits. JavaScript keeps integer keys first and in number order, so
+    // the place of a record in the stored object cannot say which tour was read last.
+    await page.route("**/fraktuls/fraktul/", async (route) => {
+      const res = await route.fetch();
+      const html = (await res.text()).replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/, (_m, open, json, close) => {
+        const site = JSON.parse(json);
+        site.tours = [...site.tours, ...[2, 3].flatMap((n) => site.tours.map((t: any) => ({ ...t, id: `${t.id}-${n}`, title: `${t.title} ${n}` })))];
+        site.tours[8].id = "10"; site.tours[9].id = "2";
+        return open + JSON.stringify(site).replace(/</g, "\\u003c") + close;
+      });
+      await route.fulfill({ response: res, body: html });
+    });
+    await openMap(page, "?tour=10&step=2");
+    await expect(page.getByTestId("fraktul-map-tour-card")).toContainText("2 of");
+    await page.evaluate(() => { location.hash = "?tour=2&step=1"; });
+    await expect(page.getByTestId("fraktul-map-tour-card")).toContainText("1 of");
+    const second = await page.getByTestId("fraktul-map-tour-step").textContent();
+    await page.getByTestId("fraktul-map-tour-card").getByTestId("fraktul-map-tour-end").click();
+    await openTours(page);
+    await expect(page.getByTestId("fraktul-map-tours-continue-last")).toHaveText(new RegExp(`^Continue ${second!.split(" · ")[0]}, stop 1 of`));
   });
 
   test("a short index has no section list, count or continue", async ({ page }) => {
