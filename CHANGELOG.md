@@ -27,6 +27,9 @@
   tour there.
 - **Which repo.** In a map of several repos, the panel names the repo of each block, file and function, and search
   results say it too. A long repo title is cut short in the panel, with the whole of it in its tooltip.
+- **Search for a big map.** Every word of a query must match, in any order (`version by date`), and words find names
+  in camelCase or snake_case (`trace id` finds `traceId()`). A whole word ranks above the same letters starting a
+  longer one, tours are found and start when picked, and a note shows the part of its text that matched.
 - **No bytes as text.** A picture, PDF or Word file that a block names is listed with its link, but the build no
   longer reads it as text: its panel showed binary "first lines" and the page and `fraktul.json` carried them.
 - **Leaf blocks open where they are drawn.** Opening a block that has no diagram of its own (from a note, a decision

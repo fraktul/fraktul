@@ -108,7 +108,8 @@ In the fraktul:
 
 - **Click** a box with a badge to go inside. **Esc** or **Backspace** goes back up.
 - **Hover** a box to peek at what's inside.
-- **/** jumps to search. **0** fits the diagram to the screen. **3** switches to the 3D view.
+- **/** jumps to search. It finds blocks, files, functions, notes and tours; every word you type must match, in any
+  order, and `trace id` finds `traceId()`. **0** fits the diagram to the screen. **3** switches to the 3D view.
 
 ## 5. Build it
 
