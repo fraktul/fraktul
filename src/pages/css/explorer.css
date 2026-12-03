@@ -215,9 +215,26 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .tour-list .btn { margin-top: auto; align-self: flex-start; }
 .tour-list .tour-progress { margin: 0 0 8px; font: 600 12px/1 var(--body); color: var(--accent); }
 .tour-list .tour-progress.is-done { color: var(--right); }
-.tour-list li.tour-section { grid-column: 1 / -1; padding: 6px 0 0; border: 0; background: none; }
+.tour-list li.tour-section { grid-column: 1 / -1; padding: 6px 0 0; border: 0; border-radius: 0; background: none; }
 .tour-section h3 { margin: 0; font: 600 12px/1 var(--body); text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-2); }
 .tours-tools { padding: 14px 20px 0; }
+/* A long index or list: the title and tools stay put and the list scrolls under them. */
+.tours.index[open] { display: flex; flex-direction: column; max-height: calc(100dvh - 32px); }
+.tours.index > .tours-body, .tours.index > .note-list { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; }
+.tours-body { display: grid; grid-template-columns: minmax(0, 1fr); }
+.tours-body > .tour-list { overflow: auto; min-height: 0; }
+.tour-list li.tour-section { position: sticky; top: -16px; z-index: 1; flex-direction: row; align-items: baseline; gap: 10px; padding: 10px 0 6px; background: var(--sheet); }
+.tour-section .muted { white-space: nowrap; }
+/* Many tours: a wider dialog, with the sections down the left to jump to, each with how many tours or how many done. */
+.tours.is-long { width: min(1040px, calc(100% - 32px)); }
+.tours.is-long > .tours-body { grid-template-columns: 230px minmax(0, 1fr); overflow: hidden; }
+.tour-jump { display: flex; flex-direction: column; gap: 2px; padding: 12px 0 16px 12px; overflow: auto; }
+.jump { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 500 13px/1.3 var(--body); text-align: left; cursor: pointer; }
+.jump:hover, .jump:focus-visible { background: var(--paper); }
+.jump .muted { flex: none; }
+.tours-resume { margin: 10px 0 0; }
+.tours-count { margin: 10px 0 0; }
+.tours-count:empty { display: none; }
 .tours-tools input { width: 100%; box-sizing: border-box; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--paper); color: var(--ink); font: inherit; }
 
 @media (max-width: 860px) {
@@ -240,7 +257,8 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 }
 
 /* Listening and recording */
-.tour-buttons { display: flex; gap: 8px; margin-top: auto; }
+.tour-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.tour-buttons .btn { white-space: nowrap; }
 .tour-list .rec-item { border-style: dashed; }
 .tours-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 0 20px 18px; }
 .btn.rec { border-color: var(--wrong); color: var(--wrong); }
@@ -438,6 +456,11 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .tours { width: calc(100vw - 24px); max-width: none; }
   /* A narrow list gives the note's text the whole width, with its kind above it. */
   .note-row { grid-template-columns: 1fr; justify-items: start; }
+  /* Eighty tours one under another: three lines of each summary keep the list walkable. */
+  .tour-list li > p:first-of-type { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .tours.is-long > .tours-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .tour-jump { flex-direction: row; gap: 6px; padding: 10px 20px 0; overflow-x: auto; scrollbar-width: none; }
+  .jump { flex: none; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 5px 10px; }
 }
 
 /* Embedded (?embed): the host page sets the theme and style, so their controls are not shown. */

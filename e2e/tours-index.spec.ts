@@ -88,6 +88,56 @@ test.describe("the tours index", () => {
     await expect(other.getByTestId("fraktul-map-tours-dialog")).toBeVisible();
   });
 
+  test("a long index lists its sections to jump to, counts the tours, and offers to continue the last one", async ({ page }) => {
+    // fraktul's map has eight tours: each is copied twice more, so the page sees 24, a long index.
+    await page.route("**/fraktuls/fraktul/", async (route) => {
+      const res = await route.fetch();
+      const html = (await res.text()).replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/, (_m, open, json, close) => {
+        const site = JSON.parse(json);
+        site.tours = [...site.tours, ...[2, 3].flatMap((n) => site.tours.map((t: any) => ({ ...t, id: `${t.id}-${n}`, title: `${t.title} ${n}` })))];
+        return open + JSON.stringify(site).replace(/</g, "\\u003c") + close;
+      });
+      await route.fulfill({ response: res, body: html });
+    });
+    await openMap(page);
+    await openTours(page);
+    const jump = page.getByTestId("fraktul-map-tours-section");
+    await expect(jump).toHaveText(["Start here3", "Write a map6", "Explore and listen6", "Keep it true and share it9"]);
+    await expect(page.getByTestId("fraktul-map-tours-count")).toHaveText("24 tours");
+    await expect(page.getByTestId("fraktul-map-tours-resume")).toBeHidden();
+    // A section far down the list comes to the top of it.
+    await jump.last().click();
+    const list = page.getByTestId("fraktul-map-tour-list");
+    const head = sections(page).filter({ hasText: "Keep it true and share it" });
+    await expect.poll(async () => (await head.boundingBox())!.y - (await list.boundingBox())!.y).toBeLessThan(30);
+    // Words in any order; the count says how many of all the tours are left.
+    await page.getByTestId("fraktul-map-tours-search").fill("2 model write");
+    await expect(titles(page)).toHaveText(["Write a model 2"]);
+    await expect(page.getByTestId("fraktul-map-tours-count")).toHaveText("1 of 24 tours");
+
+    // Read two stops of one tour, then a stop of another and finish it: Continue offers the unfinished one.
+    await page.getByTestId("fraktul-map-tours-close").click();
+    await page.evaluate(() => { location.hash = "?tour=diagrams-that-chain-2&step=2"; });
+    await expect(page.getByTestId("fraktul-map-tour-card")).toContainText("Diagrams that chain 2 · 2 of");
+    await page.evaluate(() => { location.hash = "?tour=write-a-model&step=6"; });
+    await page.getByTestId("fraktul-map-tour-card").getByRole("button", { name: "Finish" }).click();
+    await openTours(page);
+    const resume = page.getByTestId("fraktul-map-tours-continue-last");
+    await expect(resume).toHaveText(/^Continue Diagrams that chain 2, stop 2 of \d+$/);
+    await expect(page.getByTestId("fraktul-map-tours-count")).toHaveText("24 tours · 1 done");
+    await expect(jump.nth(1)).toHaveText("Write a map1/6");
+    await resume.click();
+    await expect(page.getByTestId("fraktul-map-tour-card")).toContainText("Diagrams that chain 2 · 2 of");
+  });
+
+  test("a short index has no section list, count or continue", async ({ page }) => {
+    await openMap(page, "?tour=write-a-model&step=2");
+    await openTours(page);
+    await expect(page.getByTestId("fraktul-map-tours-sections")).toBeHidden();
+    await expect(page.getByTestId("fraktul-map-tours-resume")).toBeHidden();
+    await expect(page.getByTestId("fraktul-map-tours-count")).toBeHidden();
+  });
+
   test("a block's panel lists the tour stops that show it, and one click starts the tour there", async ({ page }) => {
     await openMap(page, "check");
     const stops = page.getByTestId("fraktul-map-panel").getByTestId("fraktul-map-block-tour");

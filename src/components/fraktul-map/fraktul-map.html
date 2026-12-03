@@ -67,7 +67,7 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
     <aside class="panel" id="panel" aria-label="Details" data-testid="fraktul-map-panel"></aside>
   </main>
 
-  <dialog class="tours" id="tours" data-testid="fraktul-map-tours-dialog">
+  <dialog class="tours index" id="tours" data-testid="fraktul-map-tours-dialog">
     <div class="tours-head">
       <h2>Tours: follow the data</h2>
       <button class="btn icon" id="tours-close" type="button" title="Close" data-testid="fraktul-map-tours-close">×</button>
@@ -75,15 +75,20 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
     <div class="tours-tools">
       <label class="sr" for="tours-search">Filter the tours</label>
       <input id="tours-search" type="search" placeholder="Filter by title or summary" autocomplete="off" data-testid="fraktul-map-tours-search" />
+      <p class="tours-resume" id="tours-resume" hidden data-testid="fraktul-map-tours-resume"></p>
+      <p class="tours-count muted small" id="tours-count" role="status" data-testid="fraktul-map-tours-count"></p>
     </div>
-    <ol class="tour-list" id="tour-list" data-testid="fraktul-map-tour-list"></ol>
+    <div class="tours-body">
+      <nav class="tour-jump" id="tour-jump" aria-label="Sections" hidden data-testid="fraktul-map-tours-sections"></nav>
+      <ol class="tour-list" id="tour-list" data-testid="fraktul-map-tour-list"></ol>
+    </div>
     <div class="tours-foot">
       <button class="btn rec" id="rec-start" type="button" data-testid="fraktul-map-record">● Record a walkthrough</button>
       <span class="muted small">Talk while you click through the fraktul; your voice and every step you take are saved together.</span>
     </div>
   </dialog>
 
-  <dialog class="tours notes" id="notes" aria-label="Notes" data-testid="fraktul-map-notes-dialog">
+  <dialog class="tours notes index" id="notes" aria-label="Notes" data-testid="fraktul-map-notes-dialog">
     <div class="tours-head">
       <h2>Notes: what the code will not tell you</h2>
       <button class="btn icon" id="notes-close" type="button" title="Close" data-testid="fraktul-map-notes-close">×</button>

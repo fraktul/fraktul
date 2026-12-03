@@ -24,7 +24,9 @@
   `ask` message.
 - **Tours by section.** A tour's `section:` puts it under that heading in the Tours dialog, which also gets a box
   that filters the tours by title and summary. Each tour remembers, in the browser, the furthest stop reached and
-  whether it was finished: the dialog says `3 of 7` or done, and **Continue** goes on from there.
+  whether it was finished: the dialog says `3 of 7` or done, and **Continue** goes on from there. With more than twelve
+  tours the dialog is an index: the sections down its side to jump to, a count of tours and of those done, and a
+  button that continues the last tour left unfinished.
 - **Tours from a block.** A block's panel lists the tour stops that show it, under **On tours**; a click starts the
   tour there.
 - **Which repo.** In a map of several repos, the panel names the repo of each block, file and function, and search
