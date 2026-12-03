@@ -53,44 +53,207 @@ export type ShowResult =
 export type ShowMiss = { error: "not_found"; target: string; suggestions: Hit[] };
 
 // ───────────── ranking ─────────────
+//
+// A question in speech ("how does the coding database work out a fee") names a place and a topic. On a big map the
+// place's words are on hundreds of things and the topic's word on a few, so each word counts by how rare it is on
+// the map (inverse document frequency). A word is matched as a whole word with its endings ("fees", "corrected"),
+// so "fee" does not find "feedback" first; a name in code is read as words ("scrubPhi" is "scrub phi"), as the map
+// page's search does; a hyphenated name ("gpt-6-luna") counts as one; and how a question is asked picks the kind of
+// note it wants ("why" a decision, "what breaks" a gotcha). Frontdesk's map search uses the same recipe.
 
-/** Words that say how a question is asked, not what it is about. Dropped while other words remain. */
-const FILLER = new Set("the a an of in on to for and is are do does how what where why which show me about work works play tour".split(" "));
+/**
+ * Words that say how a question is asked, not what it is about, small words of speech among them ("why did we
+ * pick"): on a big map each matches hundreds of things. Dropped while other words remain.
+ */
+const FILLER = new Set((
+  "the a an of in on to for and or is are was were be been being do does did done how what whats where why which who when " +
+  "show me about work works working play tour tell explain explains walk through us we our i you your it its this that these those " +
+  "there here can could would should will with from by at as so just please s t out up still not yet any some " +
+  "pick picked picks chose chosen choose decide decided miss misses missed"
+).split(" "));
+
+/** "built" in "not built" asks for a kind of note (a to-do, noteIntent), it does not name a topic. */
+const AFTER_NOT = new Set("built done finished made".split(" "));
 
 export function wordsOf(query: string): string[] {
   const all = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const kept = all.filter((w) => !FILLER.has(w));
+  const kept = all.filter((w, i) => !FILLER.has(w) && !(AFTER_NOT.has(w) && (all[i - 1] === "not" || all[i - 1] === "yet")));
   return kept.length ? kept : all;
 }
 
-type Field = [text: string, weight: number, name?: boolean];
+/**
+ * The kind of note a question is after, from how it is asked: "why did we pick X" wants a decision, "what is not
+ * built" a to-do, "what breaks" a gotcha, "what is still open" a question; null when it does not say. Not the
+ * word "decision" itself, which often names a place ("the decision model").
+ */
+export function noteIntent(query: string): MapNote["kind"] | null {
+  const t = query.toLowerCase();
+  if (/\b(?:why|pick(?:ed|s)?|chose|chosen|choose|decided?|rejected|instead of)\b/.test(t)) return "decision";
+  if (/\b(?:not (?:yet )?built|unbuilt|to-?dos?|left to (?:do|build)|missing|not done|unfinished)\b/.test(t)) return "todo";
+  if (/\b(?:gotchas?|miss(?:es|ed)?|wrong|risks?|traps?|pitfalls?|break(?:s|ing)?|fail(?:s|ing|ures?)?|careful)\b/.test(t)) return "gotcha";
+  if (/\b(?:open questions?|unknowns?|undecided|unsure|still open)\b/.test(t)) return "question";
+  return null;
+}
+
+/** Hyphenated, dotted or underscored names in a query ("gpt-6-luna", "phi.ts"): a field holding one whole counts it as a name. */
+const compounds = (query: string) => [...query.toLowerCase().matchAll(/[\p{L}\p{N}]+(?:[-._][\p{L}\p{N}]+)+/gu)].map((m) => m[0]);
+
+/**
+ * Runs of two or more words the query names together ("the Teams bot", "date of service"), with at most one filler
+ * word between them: a title that is exactly one of them names what the question is about.
+ */
+function namedRuns(query: string): string[] {
+  const all = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const runs = new Set<string>();
+  for (let i = 0; i < all.length; i++) {
+    if (FILLER.has(all[i])) continue;
+    for (let j = i + 1; j < all.length; j++) {
+      if (FILLER.has(all[j])) { if (FILLER.has(all[j - 1])) break; continue; }
+      const run = all.slice(i, j + 1);
+      runs.add(run.join(" "));
+      runs.add(run.filter((w) => !FILLER.has(w)).join(" "));
+    }
+  }
+  return [...runs];
+}
+
+/** "scrubPhi" and "scrub_phi" read as "scrub phi", so a query in words finds a name in code (as the map page's search does). */
+export const spaced = (s: string) => s.replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2").replace(/_+/g, " ");
+
+/** Endings a query word may lose or gain and still be the same word ("corrections", "correcting", "corrected"). */
+const ENDINGS = ["ions", "ion", "ings", "ing", "ers", "er", "es", "ed", "s"];
+const ENDING = "(?:s|es|ed|d|ing|ings|ion|ions|er|ers|ly)?";
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const B = "(?:^|[^\\p{L}\\p{N}])";
+
+/**
+ * Whether `word` may lose `ending`: the stem left must have 4 letters or more, but a short plural loses its "s"
+ * down to 3 ("fees" is "fee", "bots" "bot"), unless it is not a plural ("class", "status", "analysis").
+ */
+function endsWithEnding(word: string, ending: string): boolean {
+  if (!word.endsWith(ending)) return false;
+  if (ending === "s") return word.length >= 4 && !/(?:ss|us|is)$/.test(word);
+  return word.length - ending.length >= 4;
+}
+
+type Matcher = { stem: string; whole: RegExp; start: RegExp };
+function matcher(word: string): Matcher {
+  const ending = ENDINGS.find((e) => endsWithEnding(word, e));
+  const stem = ending ? word.slice(0, -ending.length) : word;
+  return {
+    stem,
+    // A short stem takes only a plural: "fee" is "fees", never "feed" or "feeing".
+    whole: new RegExp(`${B}(?:${esc(word)}|${esc(stem)}${stem.length < 4 ? "(?:s|es)?" : ENDING})(?![\\p{L}\\p{N}])`, "u"),
+    start: new RegExp(`${B}${esc(stem)}`, "u"),
+  };
+}
+
+type Field = {
+  /** Lowercased, and a name in code also spelled as words. */
+  text: string;
+  weight: number;
+  /** A title, name or id: the whole of it equal to the query adds 10. */
+  name?: boolean;
+  /** Where the thing sits (the titles above it): adds to the score, but a thing must match a word in its own fields. */
+  place?: boolean;
+};
+type WordHit = { score: number; own: boolean; whole: boolean };
+
+/**
+ * A word's score in one field: the field's weight times 1.5 as a whole word (with its endings), 0.75 at the start
+ * of a longer word ("feedback" for "fee"), 0.4 inside a word, 0 when it is not there.
+ */
+function wordScore(m: Matcher, f: Field): { score: number; whole: boolean } {
+  if (!f.text.includes(m.stem)) return { score: 0, whole: false };
+  if (m.whole.test(f.text)) return { score: f.weight * 1.5, whole: true };
+  // A short word is only itself: "fee" in "feedback" or "bot" in "both" is another word.
+  if (m.stem.length < 4) return { score: 0, whole: false };
+  return { score: f.weight * (m.start.test(f.text) ? 0.75 : 0.4), whole: false };
+}
+
+function wordHits(words: Matcher[], fields: Field[]): WordHit[] {
+  return words.map((m) => {
+    const best: WordHit = { score: 0, own: false, whole: false };
+    for (const f of fields) {
+      const s = wordScore(m, f);
+      if (!s.score) continue;
+      best.score = Math.max(best.score, s.score);
+      if (!f.place) { best.own = true; if (s.whole) best.whole = true; }
+    }
+    return best;
+  });
+}
+
+/**
+ * How much each word counts, from how many of the map's things have it as a whole word: the rarest word of the
+ * query counts fully and a word on nearly everything about a quarter, so a one-word query ranks as it always did.
+ */
+function wordWeights(matching: number[], total: number): number[] {
+  const raw = matching.map((n) => 0.25 + 0.75 * Math.max(0, Math.log((total + 1) / (n + 1)) / Math.log(total + 1)));
+  const top = Math.max(...raw);
+  return raw.map((w) => (total < 2 || top <= 0 ? 1 : w / top));
+}
+
+/** "Coding database (rs-rl-code-data)" is named "coding database": a title's last part in brackets only says where. */
+const withoutBrackets = (t: string) => t.replace(/\s*\([^()]*\)\s*$/, "").trim();
+
+function scoreOf(hits: WordHit[], weights: number[], whole: string, runs: string[], phrases: string[], fields: Field[]): number {
+  if (!hits.some((h) => h.own)) return 0;
+  let total = 0, matched = 0;
+  hits.forEach((h, i) => { if (h.score) { matched++; total += h.score * weights[i]; } });
+  // Every word there, the more the better: a thing that has the place and the topic beats one with a longer
+  // title that only names the place.
+  if (matched === hits.length) total += Math.min(11, 3 + 2 * hits.length);
+  const named = (t: string) => fields.some((f) => f.name && (f.text === t || withoutBrackets(f.text) === t));
+  if (named(whole)) total += 10;
+  // A title that is the words the question names together, when it has every word: "the Teams bot" is the block
+  // "Teams bot", but "the coding database ... a fee" is not the coding database, which never says "fee".
+  else if (matched === hits.length && runs.some(named)) total += 5;
+  // "gpt-6-luna" as one name, not three words that each match elsewhere; more when the thing starts with it.
+  if (phrases.some((p) => fields.some((f) => !f.place && f.text.includes(p)))) {
+    total += 5;
+    if (phrases.some((p) => fields[0].text.slice(0, 60).includes(p))) total += 3;
+  }
+  return total;
+}
+
 const ORDER: HitType[] = ["block", "tour", "note", "step", "file", "function"];
 const BONUS: Record<HitType, number> = { block: 2, tour: 2, note: 1, step: 0, file: 0, function: 0 };
 const cut = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1)}…`);
 
-/** How well an item's fields match the words: 0 when none does. */
-function scoreOf(words: string[], whole: string, fields: Field[]): number {
-  let total = 0, matched = 0;
-  for (const w of words) {
-    // "notes" finds "note", and "notes" in a field is found by "note".
-    const forms = w.length > 1 && w.endsWith("s") ? [w, w.slice(0, -1)] : [w];
-    let best = 0;
-    for (const [text, weight] of fields) {
-      const t = text.toLowerCase();
-      for (const f of forms) {
-        const i = t.indexOf(f);
-        if (i < 0) continue;
-        // At the start of a word counts more: "pay" in "payment" beats "pay" in "repay".
-        const start = new RegExp(`(^|[^\\p{L}\\p{N}])${f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "u").test(t);
-        best = Math.max(best, weight * (start ? 1.5 : 1));
-      }
-    }
-    if (best) { total += best; matched++; }
+type Candidate = { type: HitType; hit: Omit<Hit, "type" | "score">; fields: Field[]; bonus: number; noteKind?: MapNote["kind"] };
+
+/**
+ * Every block, tour, stop, note, file and function, with the fields a query is matched against. Besides its own
+ * words each is matched (weight 1) against where it sits, the titles above it: "fees in the coding database"
+ * then finds the price look-up inside the coding database before the coding database itself.
+ */
+function candidates(map: MapJson): Candidate[] {
+  const blocks = new Map(map.blocks.map((b) => [b.id, b]));
+  const repoTitle = (r: string | null) => (r ? map.repos[r]?.title ?? r : "");
+  const above = (id: string | null | undefined, self: boolean) => {
+    const b = id ? blocks.get(id) : undefined;
+    return b ? (self ? b.trail : b.trail.slice(0, -1)).map((x) => blocks.get(x)?.title ?? x).join(" › ") : "";
+  };
+  const code = (s: string) => { const w = spaced(s); return w === s ? s : `${s} ${w}`; };
+  const out: Candidate[] = [];
+  const add = (type: HitType, hit: Omit<Hit, "type" | "score">, fields: Field[], bonus = BONUS[type], noteKind?: MapNote["kind"]) =>
+    out.push({ type, hit: { ...hit, summary: cut(hit.summary, 300) }, fields: fields.filter((f) => f.text).map((f) => ({ ...f, text: f.text.toLowerCase() })), bonus, noteKind });
+  for (const b of map.blocks) add("block", { key: b.key, title: b.title, summary: b.summary, block: b.id, repo: b.repo, path: null, line: null, link: b.link, where: trailText(map, b) },
+    [{ text: b.title, weight: 5, name: true }, { text: b.id, weight: 5, name: true }, { text: b.summary, weight: 2 }, { text: above(b.id, false), weight: 1, place: true }]);
+  for (const t of map.tours) {
+    add("tour", { key: `tour:${t.id}`, title: t.title, summary: t.summary, block: null, repo: null, path: null, line: null, link: t.link, where: t.section ?? "Tours" },
+      [{ text: t.title, weight: 5, name: true }, { text: t.id, weight: 5, name: true }, { text: t.summary, weight: 2 }, { text: t.section ?? "", weight: 1, place: true }]);
+    for (const s of t.steps) add("step", { key: `tour:${t.id}/${s.n}`, title: s.title, summary: s.text, block: s.view, repo: blocks.get(s.view)?.repo ?? null, path: null, line: null, link: s.link, where: t.title },
+      [{ text: s.title, weight: 2 }, { text: s.text, weight: 1 }, { text: s.say ?? "", weight: 1 }, { text: t.title, weight: 1, place: true }]);
   }
-  if (!matched) return 0;
-  if (matched === words.length) total += 5;
-  if (fields.some(([text, , name]) => name && text.toLowerCase() === whole)) total += 10;
-  return total;
+  for (const n of map.notes) add("note", { key: `note:${n.id}`, title: cut(n.text, 80), summary: n.text, block: n.block, repo: blocks.get(n.block)?.repo ?? null, path: null, line: null, link: n.link, where: blocks.get(n.block)?.title ?? n.block },
+    [{ text: n.text, weight: 3 }, { text: above(n.block, true), weight: 1, place: true }], BONUS.note, n.kind);
+  for (const f of map.files) add("file", { key: f.key, title: f.path, summary: f.doc, block: f.blocks[0] ?? null, repo: f.repo, path: f.path, line: null, link: f.link, where: repoTitle(f.repo) },
+    [{ text: code(f.path.split("/").pop()!), weight: 5, name: true }, { text: code(f.path), weight: 3 }, { text: f.doc, weight: 2 }, { text: above(f.blocks[0], true), weight: 1, place: true }]);
+  for (const f of map.functions) add("function", { key: f.key, title: `${f.name}()`, summary: f.doc, block: f.blocks[0] ?? null, repo: f.repo, path: f.path, line: f.line, link: f.link, where: f.path },
+    [{ text: code(f.name), weight: 5, name: true }, { text: code(f.path), weight: 3 }, { text: f.doc, weight: 2 }, { text: above(f.blocks[0], true), weight: 1, place: true }], f.exported ? 0.3 : 0);
+  return out;
 }
 
 /** The map's things that match the words, best first. */
@@ -99,24 +262,23 @@ export function search(map: MapJson, query: string, opts: { kinds?: HitType[]; l
   if (!words.length) return [];
   const whole = query.trim().toLowerCase();
   const kinds = new Set(opts.kinds?.length ? opts.kinds : HIT_TYPES);
-  const hits: Hit[] = [];
-  const consider = (type: HitType, fields: Field[], hit: Omit<Hit, "type" | "score">, bonus = BONUS[type]) => {
-    if (!kinds.has(type)) return;
-    const s = scoreOf(words, whole, fields);
-    if (s) hits.push({ type, ...hit, summary: cut(hit.summary, 300), score: Math.round((s + bonus) * 100) / 100 });
-  };
-  const blocks = new Map(map.blocks.map((b) => [b.id, b]));
-  const repoTitle = (r: string | null) => (r ? map.repos[r]?.title ?? r : "");
-  for (const b of map.blocks) consider("block", [[b.title, 5, true], [b.id, 5, true], [b.summary, 2]], { key: b.key, title: b.title, summary: b.summary, block: b.id, repo: b.repo, path: null, line: null, link: b.link, where: trailText(map, b) });
-  for (const f of map.files) consider("file", [[f.path.split("/").pop()!, 5, true], [f.path, 3], [f.doc, 2]], { key: f.key, title: f.path, summary: f.doc, block: f.blocks[0] ?? null, repo: f.repo, path: f.path, line: null, link: f.link, where: repoTitle(f.repo) });
-  for (const f of map.functions) consider("function", [[f.name, 5, true], [f.path, 3], [f.doc, 2]], { key: f.key, title: `${f.name}()`, summary: f.doc, block: f.blocks[0] ?? null, repo: f.repo, path: f.path, line: f.line, link: f.link, where: f.path }, f.exported ? 0.3 : 0);
-  for (const n of map.notes) consider("note", [[n.text, 3]], { key: `note:${n.id}`, title: cut(n.text, 80), summary: n.text, block: n.block, repo: blocks.get(n.block)?.repo ?? null, path: null, line: null, link: n.link, where: blocks.get(n.block)?.title ?? n.block });
-  for (const t of map.tours) {
-    consider("tour", [[t.title, 5, true], [t.id, 5, true], [t.summary, 2]], { key: `tour:${t.id}`, title: t.title, summary: t.summary, block: null, repo: null, path: null, line: null, link: t.link, where: t.section ?? "Tours" });
-    for (const s of t.steps) consider("step", [[s.title, 2], [s.text, 1], [s.say ?? "", 1]], { key: `tour:${t.id}/${s.n}`, title: s.title, summary: s.text, block: s.view, repo: blocks.get(s.view)?.repo ?? null, path: null, line: null, link: s.link, where: t.title });
+  const phrases = compounds(query);
+  const runs = namedRuns(query);
+  const intent = noteIntent(query);
+  const matchers = words.map(matcher);
+  // Every word in every thing first: how many things have a word decides how much it counts.
+  const all = candidates(map).map((c) => ({ c, hits: wordHits(matchers, c.fields) }));
+  const weights = wordWeights(words.map((_, i) => all.filter((x) => x.hits[i].whole).length), all.length);
+  const out: Hit[] = [];
+  for (const { c, hits } of all) {
+    if (!kinds.has(c.type)) continue;
+    const s = scoreOf(hits, weights, whole, runs, phrases, c.fields);
+    // A note of the kind the question asks for comes before one that only shares its words.
+    const asked = intent && c.noteKind === intent ? 4 : 0;
+    if (s) out.push({ type: c.type, ...c.hit, score: Math.round((s + c.bonus + asked) * 100) / 100 });
   }
-  hits.sort((a, b) => b.score - a.score || ORDER.indexOf(a.type) - ORDER.indexOf(b.type) || a.title.length - b.title.length);
-  return hits.slice(0, opts.limit ?? 10);
+  out.sort((a, b) => b.score - a.score || ORDER.indexOf(a.type) - ORDER.indexOf(b.type) || a.title.length - b.title.length);
+  return out.slice(0, opts.limit ?? 10);
 }
 
 export function query(map: MapJson, q: string, opts: { kinds?: HitType[]; limit?: number } = {}): QueryResult {
@@ -214,6 +376,9 @@ export function formatQuery(r: QueryResult): string {
   return lines.join("\n");
 }
 
+/** "(12 lines)", or nothing for a file with no lines to count (a PDF, an image, a zip). */
+const lineCount = (n: number, before: string, after: string) => (n ? `${before}${n} ${n === 1 ? "line" : "lines"}${after}` : "");
+
 export function formatShow(r: ShowResult | ShowMiss): string {
   if ("error" in r) {
     return [`Nothing on the map is "${r.target}".`, ...(r.suggestions.length ? ["", "Did you mean:", ...r.suggestions.map((h) => `  ${h.key}  ${h.title}`)] : [])].join("\n");
@@ -229,7 +394,7 @@ export function formatShow(r: ShowResult | ShowMiss): string {
     notes(r.notes);
     list("Inside it", r.children.map((c) => `${c.id}: ${c.title}${c.summary ? `. ${cut(c.summary, 120)}` : ""}`));
     list("Shown in", r.parents.map((p) => `${p.id}: ${p.title}`));
-    list("Files", r.files.map((f) => `${f.repo}:${f.path} (${f.lines} lines)${f.doc ? `. ${cut(f.doc, 100)}` : ""}`));
+    list("Files", r.files.map((f) => `${f.repo}:${f.path}${lineCount(f.lines, " (", ")")}${f.doc ? `. ${cut(f.doc, 100)}` : ""}`));
     list("Functions", r.functions.map((f) => `${f.name}() ${f.path}:${f.line}-${f.end}${f.doc ? `. ${cut(f.doc, 100)}` : ""}`));
     if (b.data.length || b.docs.length) list("Data and docs", [...b.data, ...b.docs]);
     list("On tours", r.tours.map((t) => `${t.title}, stop ${t.step}: ${t.stepTitle}  (fraktul show tour:${t.tour}/${t.step})`));
@@ -237,7 +402,7 @@ export function formatShow(r: ShowResult | ShowMiss): string {
     if (b.missing.length) list("Not found on the build machine", b.missing);
   } else if (r.type === "file") {
     const f = r.file;
-    out.push(`${f.path}  [file in ${f.repo}, ${f.lines} lines]`, `Where: ${where || "(no block names it)"}`, `On disk: ${r.absolutePath ?? "(not on this machine, or a public map)"}`);
+    out.push(`${f.path}  [file in ${f.repo}${lineCount(f.lines, ", ", "")}]`, `Where: ${where || "(no block names it)"}`, `On disk: ${r.absolutePath ?? "(not on this machine, or a public map)"}`);
     if (f.doc) out.push("", f.doc);
     notes(r.notes);
     list("Blocks", r.blocks.map((b) => `${b.id}: ${b.title}`));

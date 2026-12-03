@@ -17,7 +17,10 @@
   source, the source links and the folders on disk.
 - **`fraktul query` and `fraktul show`.** Find things on a map, and print everything it knows about one of them, as
   text for a person or an assistant, or as JSON. They read the model, or a built map's `fraktul.json` with no repos
-  at hand (`--from`).
+  at hand (`--from`). A question ranks by its topic, not the place it names: each word counts by how rare it is on
+  the map, words match whole with their endings ("fees", never "feedback"), a name in code reads as words
+  (`createOrder` is "create order"), a hyphenated name is one name, and "why" or "not built" asks for a decision or
+  a to-do note. A file with no lines to count (a PDF, an image) shows no line count.
 - **Talking to an embedded map.** `?embed&host=<origin>` lets the page around the map follow it and steer it with
   window messages: `ready`, `location` and `audio` from the map; `goto`, `tour` and `control` to it.
   `#?tour=<id>&step=<n>&play=1` starts a stop with its narration playing, embedded or not. With `ask=1`, blocks,
