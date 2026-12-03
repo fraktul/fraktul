@@ -243,9 +243,11 @@ nodes:
 | `id` | Optional, letters, digits, `-` and `_`. Default: `<block id>-<n>`, by its place in the block. Give one when other tools refer to the note. |
 
 The panel shows a block's notes under its summary, gotchas first. Search finds notes by their text. The **Notes**
-button in the top bar (shown when the map has notes) lists every note in the map, with a filter for each kind and a
-text box that matches the note or its block; a row opens its block. A link can open that list: `#?notes=gotcha` (or
-`notes=all`). While it is open the address says so, and going to an address without `notes=` closes it.
+button in the top bar (shown when the map has notes) lists every note in the map under the block it is on, with a
+filter for each kind, a count, and a text box whose words may be anywhere in the note, its block or its repo; a row
+opens its block. In a map of several repos a menu shows one repo's notes. A link can open that list:
+`#?notes=gotcha` (or `notes=all`), and `&notes-repo=<repo>` picks the repo. While it is open the address says so, and
+going to an address without `notes=` closes it.
 
 The check fails on an unknown kind, a note with no text, a note id used twice, and an anchor that no longer exists,
 like any other anchor. A file a note names counts as mentioned for [coverage](#coverage).

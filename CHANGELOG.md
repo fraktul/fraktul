@@ -8,7 +8,9 @@
   from it.
 - **Notes.** A block's `notes:` hold what the code will not tell a reader: gotchas, decisions, open questions, known
   work and scope, each with the code it is about. The panel shows them, search finds them, and the **Notes** view
-  lists every note in the map by kind (`#?notes=gotcha`). The check holds their anchors to the code like any other.
+  lists every note in the map by kind (`#?notes=gotcha`), under the block each is on, with a count and, in a map of
+  several repos, a menu for one repo's notes (`&notes-repo=<repo>`). The check holds their anchors to the code like
+  any other.
 - **The map as data.** Every build (and `fraktul dev`) writes `fraktul.json` beside the page: blocks with their
   trail, notes, code and tour stops, files, functions, and tours with their narration. A public build leaves out the
   source, the source links and the folders on disk.

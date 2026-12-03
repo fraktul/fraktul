@@ -61,6 +61,9 @@ function button(label: string, cls: string, on: () => void, title?: string): HTM
   return b;
 }
 
+/** Search and filters: every word of the query is somewhere in the text, in any order: "version by date" finds "versions, by their date". */
+const hasAll = (text: string, words: string[]) => { const l = text.toLowerCase(); return words.every((w) => l.includes(w)); };
+
 // ───────────── what a key is ─────────────
 const kindOf = (key: string) => key.split(":")[0];
 const nodeOf = (key: string) => (kindOf(key) === "node" ? SITE.nodes[key.slice(5)] : undefined);
@@ -229,7 +232,7 @@ function back() {
   if (stack.length > 1) { stack.pop(); selected = null; syncHash(); draw(); }
 }
 // The address always says where you are, so any moment of the map can be shared as a link:
-//   #<view>[/<box>][?tour=<id>&step=<n>][&view=3d[&cam=bird]][&notes=<kind>]
+//   #<view>[/<box>][?tour=<id>&step=<n>][&view=3d[&cam=bird]][&notes=<kind>[&notes-repo=<repo>]]
 // <view> is a block's id (with - for _) or, for a file or function level, its key; <box> is the selected box;
 // tour and step put the reader on that stop of a tour.
 const viewSlug = (k: string) => (kindOf(k) === "node" ? k.slice(5).replace(/_/g, "-") : encodeURIComponent(k));
@@ -242,6 +245,7 @@ function syncHash() {
   if (in3d) q.push("view=3d");
   if (in3d && F3D.bird) q.push("cam=bird");
   if (notesDlg.open) q.push(`notes=${noteFilter}`);
+  if (notesDlg.open && noteRepo !== "all") q.push(`notes-repo=${encodeURIComponent(noteRepo)}`);
   if (q.length) want += `?${q.join("&")}`;
   if (location.hash.slice(1) !== want) history.replaceState(null, "", `#${want}`);
   // Embedded, the brand opens what is on screen as the full fraktul, in a new tab.
@@ -993,12 +997,17 @@ function noteList(notes: NoteInfo[]): HTMLElement {
   }));
 }
 
-// The Notes view: every note on the map in one list, to read all the gotchas (or open questions) at once.
+// The Notes view: every note on the map in one list, to read all the gotchas (or open questions) at once. A big map
+// has thousands, so they come under the block they are on, a map of several repos can show one repo's, and the count
+// says how many the filters leave.
 const notesBtn = document.getElementById("notes-btn") as HTMLButtonElement, notesSearch = document.getElementById("notes-search") as HTMLInputElement;
-let noteFilter = "all";
+const notesRepo = document.getElementById("notes-repo") as HTMLSelectElement;
+let noteFilter = "all", noteRepo = "all";
 notesBtn.hidden = !allNotes.length;
-function openNotes(kind: string) {
+const noteRepoOf = (x: { block: string }) => SITE.nodes[x.block].repo ?? "";
+function openNotes(kind: string, repo = "all") {
   noteFilter = NOTE_KINDS[kind] ? kind : "all";
+  noteRepo = manyRepos && SITE.meta.repos[repo] ? repo : "all";
   notesSearch.value = "";
   drawNotes();
   if (!notesDlg.open) notesDlg.showModal();
@@ -1006,7 +1015,8 @@ function openNotes(kind: string) {
   syncHash();
 }
 function drawNotes() {
-  const count = (k: string) => allNotes.filter((x) => k === "all" || x.kind === k).length;
+  const inRepo = allNotes.filter((x) => noteRepo === "all" || noteRepoOf(x) === noteRepo);
+  const count = (k: string) => inRepo.filter((x) => k === "all" || x.kind === k).length;
   const filterChip = (k: string, label: string) => {
     const b = button(`${label} ${count(k)}`, "btn small note-filter", () => { noteFilter = k; drawNotes(); syncHash(); });
     b.dataset.testid = "fraktul-map-notes-filter";
@@ -1014,17 +1024,41 @@ function drawNotes() {
     b.setAttribute("aria-pressed", String(noteFilter === k));
     return b;
   };
-  (document.getElementById("note-filters") as HTMLElement).replaceChildren(filterChip("all", "All"), ...Object.entries(NOTE_KINDS).filter(([k]) => count(k)).map(([k, l]) => filterChip(k, l.many)));
-  const q = notesSearch.value.trim().toLowerCase();
-  const rows = allNotes.filter((x) => (noteFilter === "all" || x.kind === noteFilter) && (!q || x.text.toLowerCase().includes(q) || SITE.nodes[x.block].title.toLowerCase().includes(q)));
-  (document.getElementById("note-list") as HTMLElement).replaceChildren(...rows.map((x) => {
-    const repo = SITE.nodes[x.block].repo;
+  (document.getElementById("note-filters") as HTMLElement).replaceChildren(filterChip("all", "All"), ...Object.entries(NOTE_KINDS).filter(([k]) => count(k) || noteFilter === k).map(([k, l]) => filterChip(k, l.many)));
+  // The repos that have notes, by title, each with how many.
+  const repos = [...new Set(allNotes.map(noteRepoOf).filter(Boolean))].sort((a, b) => repoTitle(a).localeCompare(repoTitle(b)));
+  notesRepo.hidden = !manyRepos || repos.length < 2;
+  notesRepo.replaceChildren(new Option(`All repos`, "all"), ...repos.map((r) => new Option(`${repoTitle(r)} (${allNotes.filter((x) => noteRepoOf(x) === r).length})`, r)));
+  notesRepo.value = noteRepo;
+  const words = notesSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const rows = inRepo.filter((x) => (noteFilter === "all" || x.kind === noteFilter) && hasAll(`${x.text} ${SITE.nodes[x.block].title} ${repoTitle(noteRepoOf(x))}`, words));
+  const all = allNotes.length.toLocaleString("en");
+  (document.getElementById("notes-count") as HTMLElement).textContent = rows.length === allNotes.length ? `${all} notes` : `${rows.length.toLocaleString("en")} of ${all} notes`;
+  const items: HTMLElement[] = [];
+  let block = "";
+  for (const x of rows) {
+    // Notes come in model order, so a block's notes are together: its title heads them once.
+    if (x.block !== block) {
+      block = x.block;
+      const repo = noteRepo === "all" && manyRepos ? repoTitle(noteRepoOf(x)) : "";
+      const head = el("li", "note-group", el("h3", null, SITE.nodes[block].title, repo ? el("span", "muted", ` · ${repo}`) : null));
+      // Not a list item: the list's items are the notes.
+      head.setAttribute("role", "presentation");
+      head.dataset.testid = "fraktul-map-notes-group";
+      items.push(head);
+    }
     const row = button("", "note-row", () => { notesDlg.close(); reveal(`note:${x.id}`); });
-    row.append(noteChip(x.kind), el("span", "note-text", x.text), el("span", "muted small", SITE.nodes[x.block].title, repo ? ` · ${repoTitle(repo)}` : ""));
+    row.append(noteChip(x.kind), el("span", "note-text", x.text));
+    row.title = `Open ${SITE.nodes[x.block].title}`;
     row.dataset.testid = "fraktul-map-notes-item";
-    return el("li", null, row);
-  }), ...(rows.length ? [] : [el("li", "muted", "No notes match.")]));
+    items.push(el("li", null, row));
+  }
+  const list = document.getElementById("note-list") as HTMLElement;
+  list.replaceChildren(...items, ...(rows.length ? [] : [el("li", "muted", "No notes match.")]));
+  // Other filters, another list: it starts at its top.
+  list.scrollTop = 0;
 }
+notesRepo.addEventListener("change", () => { noteRepo = notesRepo.value; drawNotes(); syncHash(); });
 notesBtn.addEventListener("click", () => openNotes("all"));
 notesSearch.addEventListener("input", drawNotes);
 (document.getElementById("notes-close") as HTMLElement).addEventListener("click", () => notesDlg.close());
@@ -1426,8 +1460,6 @@ function nameFit(name: string, q: string, words: string[]): number {
   }
   return best;
 }
-/** Every word of the query is somewhere in the text, in any order: "version by date" finds "versions, by their date". */
-const hasAll = (text: string, words: string[]) => { const l = text.toLowerCase(); return words.every((w) => l.includes(w)); };
 /** A long text cut to the part around the first word the query found, so the reader sees why it matched. */
 function around(text: string, words: string[], n = 80): string {
   if (text.length <= n) return text;
@@ -1850,7 +1882,7 @@ function fromHash() {
   const params = new URLSearchParams(query);
   // The Notes view, open over whatever the rest of the link shows. A link without notes= closes it: the address
   // says what is on screen, and a modal list left open would hide the place the link asked for.
-  if (params.has("notes")) openNotes(params.get("notes")!);
+  if (params.has("notes")) openNotes(params.get("notes")!, params.get("notes-repo") ?? "all");
   else if (notesDlg.open) notesDlg.close();
   const key = decode(slug).includes(":") ? decode(slug) : slug ? `node:${slug.replace(/-/g, "_")}` : "";
   const rid = box ? decode(box) : null;
