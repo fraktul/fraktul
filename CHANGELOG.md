@@ -20,6 +20,8 @@
   `#?tour=<id>&step=<n>&play=1` starts a stop with its narration playing, embedded or not. With `ask=1`, blocks,
   files and functions get **Ask about this**, which hands the thing to the page (an assistant's chat, say) as an
   `ask` message.
+- **Tours by section.** A tour's `section:` puts it under that heading in the Tours dialog, which also gets a box
+  that filters the tours by title and summary.
 - **Leaf blocks open where they are drawn.** Opening a block that has no diagram of its own (from a note, a decision
   record's "Where it applies", search, a link) selects its box on the level that shows it, instead of landing on the
   top of the map. A link to a file with no functions shows it in the panel.

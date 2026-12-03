@@ -72,6 +72,10 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
       <h2>Tours: follow the data</h2>
       <button class="btn icon" id="tours-close" type="button" title="Close" data-testid="fraktul-map-tours-close">×</button>
     </div>
+    <div class="tours-tools">
+      <label class="sr" for="tours-search">Filter the tours</label>
+      <input id="tours-search" type="search" placeholder="Filter by title or summary" autocomplete="off" data-testid="fraktul-map-tours-search" />
+    </div>
     <ol class="tour-list" id="tour-list" data-testid="fraktul-map-tour-list"></ol>
     <div class="tours-foot">
       <button class="btn rec" id="rec-start" type="button" data-testid="fraktul-map-record">● Record a walkthrough</button>

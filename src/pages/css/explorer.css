@@ -208,6 +208,10 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .tour-list h3 { margin: 0 0 6px; font: 600 15px/1.35 var(--display); }
 .tour-list p { margin: 0 0 8px; font-size: 13px; }
 .tour-list .btn { margin-top: auto; align-self: flex-start; }
+.tour-list li.tour-section { grid-column: 1 / -1; padding: 6px 0 0; border: 0; background: none; }
+.tour-section h3 { margin: 0; font: 600 12px/1 var(--body); text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-2); }
+.tours-tools { padding: 14px 20px 0; }
+.tours-tools input { width: 100%; box-sizing: border-box; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--paper); color: var(--ink); font: inherit; }
 
 @media (max-width: 860px) {
   /* minmax(0, 1fr): a plain 1fr column grows to its widest content (the tour player, a code line) past a small phone. */

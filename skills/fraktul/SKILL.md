@@ -170,6 +170,8 @@ tours:
           [[checkout]] and hands it to checkout when the customer pays.
 ```
 
+- Many tours (one set per repo or audience): give each a `section: <heading>`, such as `Start here`, so the Tours
+  dialog groups them.
 - Five to nine steps. One idea per step. `text` is one or two sentences; `say` can be four or five.
 - Start at the top level, go down into the part that matters, come back up.
 - `[[box]]` in `say` moves the highlight at that word. Every cue and every `focus` must be a box in that step's

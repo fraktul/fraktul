@@ -85,7 +85,7 @@ tours:
 | `voice` | no | Narration settings. See [Tours and narration](/docs/tours). |
 | `expect` | no | Promises the check enforces. See [Expectations](#expectations). |
 | `coverage` | no | Files the check expects the model to mention. See [Coverage](#coverage). |
-| `tours` | no | Guided paths through the fraktul. See [Tours and narration](/docs/tours). |
+| `tours` | no | Guided paths through the fraktul, each with an optional `section` heading. See [Tours and narration](/docs/tours). |
 | `include` | no | More model files to read, such as one per repo. See [Several files](#several-files). |
 
 ## Several files

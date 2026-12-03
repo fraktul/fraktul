@@ -44,6 +44,23 @@ tours:
 These tours assume `shop`'s diagram has boxes `web` and `api`, and `api`'s diagram has `charge` and `store`. The
 branch jumps into the second tour, whose step goes back to `pay` with `next`.
 
+### Sections
+
+A map with many tours, one set per repo or per audience, is easier to pick from in sections. Give a tour a
+`section`, and the Tours dialog lists it under that heading:
+
+```yaml
+tours:
+  - id: one-order
+    title: Follow one order
+    summary: From the cart to the receipt.
+    section: Start here
+```
+
+Sections appear in the order the model first names them, and tours keep their model order inside each. Tours without
+a section come first, under **Tours**; when no tour has a section there are no headings at all. The box at the top of
+the dialog filters the tours by title and summary.
+
 ### Step fields
 
 | Field | What it does |

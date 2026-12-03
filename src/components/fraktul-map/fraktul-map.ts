@@ -10,7 +10,7 @@ type NodeInfo = { id: string; title: string; kind?: string; status?: string; sum
 type FileInfo = { key: string; repo: string; path: string; lang: string; lines: number; doc: string; functions: string[]; imports: string[]; importedBy: string[]; url: string | null; excerpt?: string; exists: boolean };
 type FnInfo = { key: string; file: string; name: string; line: number; end: number; doc: string; params: string; exported: boolean; code: string; calls: string[]; calledBy: string[]; url: string | null };
 type Step = { id: string; view: string; focus?: string[]; expand?: string[]; title: string; text: string; next?: string; branches?: { label: string; to: string }[] };
-type Tour = { id: string; title: string; summary: string; steps: Step[] };
+type Tour = { id: string; title: string; summary: string; section?: string; steps: Step[] };
 type Site = {
   meta: { built: string; commit: string | null; root: string; repos: Record<string, { title: string; github: string | null; present: boolean; remote: string | null; host: string | null; restricted: boolean }>; defaultRepo: string; title: string; brand: string; voice: any };
   nodes: Record<string, NodeInfo>;
@@ -1041,25 +1041,44 @@ function testId<T extends HTMLElement>(e: T, id: string): T {
   return e;
 }
 
+const toursSearch = document.getElementById("tours-search") as HTMLInputElement;
 function drawTourList() {
   const recs: any[] = (SITE as any).recordings ?? [];
   const list = document.getElementById("tour-list") as HTMLElement;
-  list.replaceChildren(...SITE.tours.map((t) => {
-    const li = testId(el("li", null,
-      el("h3", null, t.title), el("p", null, t.summary),
-      el("p", "muted small", `${t.steps.length} stops${t.steps.some((s) => s.branches?.length) ? ", with branches" : ""}${voiced(t) ? ` · narrated, about ${tourMinutes(t)} min` : ""}`),
-      el("div", "tour-buttons",
-        voiced(t) ? testId(button("▶ Listen", "btn primary", () => { toursDlg.close(); startTour(t.id, undefined, true); }), "tour-listen") : null,
-        testId(button(voiced(t) ? "Read" : "Start →", voiced(t) ? "btn" : "btn primary", () => { toursDlg.close(); startTour(t.id); }), "tour-start"))), "tour-item");
-    li.dataset.tour = t.id;
+  const q = toursSearch.value.trim().toLowerCase();
+  const shown = (title: string, summary?: string) => !q || `${title} ${summary ?? ""}`.toLowerCase().includes(q);
+  // Sections in the order the model first names them, after the tours that have none. A map whose tours have no
+  // sections shows no headings at all.
+  const sections = [...new Set(SITE.tours.map((t) => t.section ?? ""))].sort((a, b) => Number(!!a) - Number(!!b));
+  const headed = sections.some(Boolean);
+  const heading = (title: string) => {
+    // Not a list item: the list's items are the tours.
+    const li = el("li", "tour-section", el("h3", null, title));
+    li.setAttribute("role", "presentation");
     return li;
+  };
+  const rows = [...sections.flatMap((sec) => {
+    const tours = SITE.tours.filter((t) => (t.section ?? "") === sec && shown(t.title, t.summary));
+    return tours.length ? [...(headed ? [heading(sec || "Tours")] : []), ...tours.map(tourItem)] : [];
   }),
-    ...recs.map((r) => testId(el("li", "rec-item",
+    ...recs.filter((r) => shown(r.title, r.summary)).map((r) => testId(el("li", "rec-item",
       el("span", "eyebrow", "Recorded walkthrough"), el("h3", null, r.title), r.summary ? el("p", null, r.summary) : null,
       el("p", "muted small", `${r.by ? `${r.by} · ` : ""}${fmt(r.duration)}${r.recorded ? ` · ${r.recorded.slice(0, 10)}` : ""}`),
-      el("div", "tour-buttons", button("▶ Play", "btn primary", () => { toursDlg.close(); playRecording(r); }))), "recording-item")));
+      el("div", "tour-buttons", button("▶ Play", "btn primary", () => { toursDlg.close(); playRecording(r); }))), "recording-item"))];
+  list.replaceChildren(...rows, ...(rows.length ? [] : [el("li", "muted", "No tour matches.")]));
   const rec = document.getElementById("rec-start") as HTMLButtonElement;
   rec.hidden = !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined";
+}
+/** One tour in the Tours dialog: what it is, and the ways to start it. */
+function tourItem(t: Tour): HTMLElement {
+  const li = testId(el("li", null,
+    el("h3", null, t.title), el("p", null, t.summary),
+    el("p", "muted small", `${t.steps.length} stops${t.steps.some((s) => s.branches?.length) ? ", with branches" : ""}${voiced(t) ? ` · narrated, about ${tourMinutes(t)} min` : ""}`),
+    el("div", "tour-buttons",
+      voiced(t) ? testId(button("▶ Listen", "btn primary", () => { toursDlg.close(); startTour(t.id, undefined, true); }), "tour-listen") : null,
+      testId(button(voiced(t) ? "Read" : "Start →", voiced(t) ? "btn" : "btn primary", () => { toursDlg.close(); startTour(t.id); }), "tour-start"))), "tour-item");
+  li.dataset.tour = t.id;
+  return li;
 }
 const findStep = (id: string) => { for (const t of SITE.tours) { const s = t.steps.find((x) => x.id === id); if (s) return { t, s }; } return null; };
 function startTour(id: string, stepId?: string, listen = false) {
@@ -1335,7 +1354,8 @@ function stopReplay() {
 (document.getElementById("rec-discard") as HTMLElement).addEventListener("click", () => { lastBlob = null; saveDlg.close(); });
 
 const toursBtn = document.getElementById("tours-btn") as HTMLElement;
-toursBtn.addEventListener("click", () => { drawTourList(); toursDlg.showModal(); toursBtn.setAttribute("aria-expanded", "true"); });
+toursBtn.addEventListener("click", () => { toursSearch.value = ""; drawTourList(); toursDlg.showModal(); toursBtn.setAttribute("aria-expanded", "true"); });
+toursSearch.addEventListener("input", drawTourList);
 // Every way the dialog closes (×, Escape, the backdrop, starting a tour) ends in its close event.
 toursDlg.addEventListener("close", () => toursBtn.setAttribute("aria-expanded", "false"));
 (document.getElementById("tours-close") as HTMLElement).addEventListener("click", () => toursDlg.close());
