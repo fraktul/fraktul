@@ -72,7 +72,8 @@ stop to the end) is marked done. This is kept in your browser only, one record p
 embedded in another page.
 
 A block's details panel lists the tour stops that show it, **On tours**: every stop whose view is the block's own
-diagram, or whose `focus` or narration cues name the block. A click starts that tour at that stop.
+diagram, or whose `focus` or narration cues name the block. Each tour is one line with its stops as numbers, and
+past eight tours the rest fold away. A click starts that tour at that stop.
 
 ### Step fields
 

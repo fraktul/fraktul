@@ -847,11 +847,25 @@ function nodePanel(n: NodeInfo, isView: boolean): HTMLElement[] {
   }
   // The tour stops that show this block: a way in that someone already wrote down.
   const stops = n.tours.flatMap((v) => { const t = SITE.tours.find((x) => x.id === v.tour), s = t?.steps[v.step - 1]; return t && s ? [{ t, s, at: v.step }] : []; });
-  if (stops.length) out.push(el("h3", null, "On tours"), el("ul", "anchors", ...stops.map(({ t, s, at }) => {
-    const b = button(`${t.title}, stop ${at}`, "a", () => startTour(t.id, s.id), `Start ${t.title} at this stop`);
-    b.dataset.testid = "fraktul-map-block-tour";
-    return el("li", null, b, el("span", "muted small", ` ${s.title}`));
-  })));
+  if (stops.length) {
+    // One line per tour, its stops as numbers (the stop's title in the tooltip): a block on thirty stops of twenty
+    // tours stays a short list. Past eight tours the rest fold away.
+    const tours = [...new Set(stops.map((x) => x.t))];
+    const rows = tours.map((t) => {
+      const mine = stops.filter((x) => x.t === t);
+      const li = el("li", "on-tour", el("span", null, mine.length === 1 ? `${t.title}: ${mine[0].s.title}, ` : `${t.title}, `),
+        ...mine.flatMap(({ s, at }, i) => {
+          const b = button(mine.length === 1 ? `stop ${at}` : i ? String(at) : `stops ${at}`, "a", () => startTour(t.id, s.id), `Start at stop ${at}: ${s.title}`);
+          b.setAttribute("aria-label", `${t.title}, stop ${at}`);
+          b.dataset.testid = "fraktul-map-block-tour";
+          return i ? [" ", b] : [b];
+        }));
+      return li;
+    });
+    const FOLD = 8;
+    out.push(el("h3", null, "On tours"), el("ul", "anchors", ...rows.slice(0, FOLD)));
+    if (rows.length > FOLD) out.push(el("details", "more-tours", el("summary", "small", `${rows.length - FOLD} more tours`), el("ul", "anchors", ...rows.slice(FOLD))));
+  }
   if (!isView && n.usedIn.length) out.push(el("h3", null, "Appears in"), el("ul", "anchors", ...n.usedIn.map((u) => el("li", null, button(SITE.nodes[u].title, "a", () => goTo(u))))));
   if (isView && stack.length > 1) {
     const d = SITE.diagrams[view().key];

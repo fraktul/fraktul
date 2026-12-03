@@ -128,6 +128,9 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 .anchors li.missing .a { color: var(--ink-2); }
 .a { background: none; border: 0; padding: 1px 0; color: var(--accent); font: inherit; text-align: left; cursor: pointer; }
 .a.mono { font-family: var(--mono); font-size: 12.5px; }
+.on-tour .a { font-variant-numeric: tabular-nums; }
+.more-tours { margin-top: 4px; }
+.more-tours > summary { cursor: pointer; color: var(--accent); }
 .a:hover { text-decoration: underline; }
 .a:disabled { color: var(--ink-2); cursor: default; text-decoration: none; }
 .ext { color: var(--accent); font-weight: 500; }

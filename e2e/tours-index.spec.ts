@@ -142,13 +142,39 @@ test.describe("the tours index", () => {
     await openMap(page, "check");
     const stops = page.getByTestId("fraktul-map-panel").getByTestId("fraktul-map-block-tour");
     // Its own level on all six stops of Keep the map true, and named by the second stop of How fraktul works.
-    await expect(stops).toHaveText(["How fraktul works, stop 2", ...[1, 2, 3, 4, 5, 6].map((n) => `Keep the map true, stop ${n}`)]);
-    await stops.filter({ hasText: "Keep the map true, stop 3" }).click();
+    expect(await stops.evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")))).toEqual(["How fraktul works, stop 2", ...[1, 2, 3, 4, 5, 6].map((n) => `Keep the map true, stop ${n}`)]);
+    // One line per tour: a single stop with its title, several as numbers.
+    const lines = page.getByTestId("fraktul-map-panel").locator(".on-tour");
+    await expect(lines).toHaveCount(2);
+    await expect(lines.first()).toHaveText(/^How fraktul works: .+, stop 2$/);
+    await expect(lines.last()).toHaveText("Keep the map true, stops 1 2 3 4 5 6");
+    await page.getByTestId("fraktul-map-panel").getByRole("button", { name: "Keep the map true, stop 3", exact: true }).click();
     await expect(page.getByTestId("fraktul-map-tour-card")).toContainText("Keep the map true · 3 of 6");
     await expect(page).toHaveURL(/tour=keep-it-true&step=3/);
 
     await page.evaluate(() => { location.hash = "skill"; });
     await expect(page.getByTestId("fraktul-map-panel").getByRole("heading", { level: 2 })).toHaveText("The agent skill");
     await expect(page.getByTestId("fraktul-map-panel").getByRole("heading", { name: "On tours" })).toHaveCount(0);
+  });
+
+  test("a block on many tours shows eight and folds the rest", async ({ page }) => {
+    // Every tour gets a copy whose first stop is the Check block's own level: Check is then on sixteen tours.
+    await page.route("**/fraktuls/fraktul/", async (route) => {
+      const res = await route.fetch();
+      const html = (await res.text()).replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/, (_m, open, json, close) => {
+        const site = JSON.parse(json);
+        const copies = site.tours.map((t: any) => ({ ...t, id: `${t.id}-2`, title: `${t.title} 2` }));
+        site.tours.push(...copies);
+        site.nodes.check.tours = site.tours.map((t: any) => ({ tour: t.id, step: 1 }));
+        return open + JSON.stringify(site).replace(/</g, "\\u003c") + close;
+      });
+      await route.fulfill({ response: res, body: html });
+    });
+    await openMap(page, "check");
+    const panel = page.getByTestId("fraktul-map-panel");
+    await expect(panel.locator(".on-tour")).toHaveCount(16);
+    await expect(panel.locator(".on-tour:visible")).toHaveCount(8);
+    await panel.getByText("8 more tours").click();
+    await expect(panel.locator(".on-tour:visible")).toHaveCount(16);
   });
 });
