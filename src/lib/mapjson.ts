@@ -185,8 +185,6 @@ export const keyLink = (key: string) => encodeURIComponent(key);
 export const tourLink = (id: string, step = 1) => `?tour=${encodeURIComponent(id)}&step=${step}`;
 /** The file a function key lives in: `fn:repo:path#name` → `file:repo:path`. */
 const fileOfFn = (key: string) => `file:${key.slice(3, key.lastIndexOf("#"))}`;
-/** The box ids a narration's cues name, `[[a, b/c]]`. */
-export const cuesOf = (say: string) => [...say.matchAll(/\[\[([^\]]*)\]\]/g)].flatMap((m) => m[1].split(",").map((x) => x.trim()).filter(Boolean));
 
 /** The map as data, from what buildSite read: nothing here reads a file of the project again. */
 export function mapJson(site: Site, model: Model): MapJson {
@@ -194,19 +192,6 @@ export function mapJson(site: Site, model: Model): MapJson {
   const diagrams = site.diagrams;
   const trail = trails(site.meta.root, diagrams);
   const order = [...Object.keys(trail), ...Object.keys(site.nodes).filter((id) => !trail[id])];
-  /** The block a box on a level opens, if it opens one: `box` or `box/inner`. */
-  const blockAt = (view: string, box: string): string[] => {
-    const [outer, inner] = box.split("/");
-    const t = diagrams[`node:${view}`]?.targets[outer];
-    const innerT = inner && t ? diagrams[t]?.targets[inner] : undefined;
-    return [t, innerT].filter((x): x is string => !!x?.startsWith("node:")).map((x) => x.slice(5));
-  };
-
-  const visits = new Map<string, { tour: string; step: number }[]>();
-  for (const t of site.tours) t.steps.forEach((s, i) => {
-    const shown = new Set([s.view, ...[...(s.focus ?? []), ...cuesOf(s.say ?? "")].flatMap((f) => blockAt(s.view, f))]);
-    for (const id of shown) visits.set(id, [...(visits.get(id) ?? []), { tour: t.id, step: i + 1 }]);
-  });
 
   const fileBlocks = new Map<string, string[]>(), fnBlocks = new Map<string, string[]>();
   const add = (m: Map<string, string[]>, key: string, id: string) => { const l = m.get(key) ?? []; if (!l.includes(id)) m.set(key, [...l, id]); };
@@ -226,7 +211,7 @@ export function mapJson(site: Site, model: Model): MapJson {
       diagram: model.nodes[id].diagram?.trim() ?? null,
       files, functions, data: keysOf("data"), docs: keysOf("docs"), adrs: [...new Set([...keysOf("adrs"), ...linked.filter((k) => k.startsWith("adr:"))])].map((k) => k.slice(4)),
       missing: n.anchors.filter((a) => a.missing).map((a) => a.key), notes: n.notes.map((x) => x.id),
-      tours: visits.get(id) ?? [], link: blockLink(id),
+      tours: n.tours, link: blockLink(id),
     };
   });
   // A function's blocks are those that name it or its file itself, not those that name another function beside it.

@@ -6,7 +6,7 @@ type Line = { t: string; tok: Tok[]; bare?: string; kind?: string };
 type Diagram = { header: string; direction: string; lines: Line[]; ids: string[]; expand: string[]; title: string; targets: Record<string, string>; generated?: boolean };
 type Anchor = { kind: string; key: string; label: string; missing?: boolean };
 type NoteInfo = { id: string; kind: string; text: string; anchors: Omit<Anchor, "kind">[] };
-type NodeInfo = { id: string; title: string; kind?: string; status?: string; summary?: string; detail?: string; live?: string[]; anchors: Anchor[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null };
+type NodeInfo = { id: string; title: string; kind?: string; status?: string; summary?: string; detail?: string; live?: string[]; anchors: Anchor[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null; tours: { tour: string; step: number }[] };
 type FileInfo = { key: string; repo: string; path: string; lang: string; lines: number; doc: string; functions: string[]; imports: string[]; importedBy: string[]; url: string | null; excerpt?: string; exists: boolean };
 type FnInfo = { key: string; file: string; name: string; line: number; end: number; doc: string; params: string; exported: boolean; code: string; calls: string[]; calledBy: string[]; url: string | null };
 type Step = { id: string; view: string; focus?: string[]; expand?: string[]; title: string; text: string; next?: string; branches?: { label: string; to: string }[] };
@@ -838,6 +838,13 @@ function nodePanel(n: NodeInfo, isView: boolean): HTMLElement[] {
     if (!items.length) continue;
     out.push(el("h3", null, label), el("ul", "anchors", ...items.map((a) => el("li", a.missing ? "missing" : null, link(a.label, a.key), a.missing ? el("span", "muted", " (not on this machine)") : null))));
   }
+  // The tour stops that show this block: a way in that someone already wrote down.
+  const stops = n.tours.flatMap((v) => { const t = SITE.tours.find((x) => x.id === v.tour), s = t?.steps[v.step - 1]; return t && s ? [{ t, s, n: v.step }] : []; });
+  if (stops.length) out.push(el("h3", null, "On tours"), el("ul", "anchors", ...stops.map(({ t, s, n }) => {
+    const b = button(`${t.title}, stop ${n}`, "a", () => startTour(t.id, s.id), `Start ${t.title} at this stop`);
+    b.dataset.testid = "fraktul-map-block-tour";
+    return el("li", null, b, el("span", "muted small", ` ${s.title}`));
+  })));
   if (!isView && n.usedIn.length) out.push(el("h3", null, "Appears in"), el("ul", "anchors", ...n.usedIn.map((u) => el("li", null, button(SITE.nodes[u].title, "a", () => goTo(u))))));
   if (isView && stack.length > 1) {
     const d = SITE.diagrams[view().key];

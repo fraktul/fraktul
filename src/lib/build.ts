@@ -21,8 +21,11 @@ export type FnInfo = { key: string; file: string; name: string; line: number; en
 export type PartInfo = { key: string; file: string; title: string; note: string; functions: string[] };
 export type AnchorInfo = { key: string; label: string; missing?: boolean };
 export type NoteInfo = { id: string; kind: NoteKind; text: string; anchors: AnchorInfo[] };
-/** `repo`: the repo a block is in (trails() and buildSite say how it is worked out), or null. */
-export type NodeInfo = Omit<ModelNode, "diagram" | "anchors" | "notes"> & { id: string; anchors: (AnchorInfo & { kind: string })[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null };
+/**
+ * `repo`: the repo a block is in (buildSite says how it is worked out), or null. `tours`: the stops that show it, with
+ * `step` from 1.
+ */
+export type NodeInfo = Omit<ModelNode, "diagram" | "anchors" | "notes"> & { id: string; anchors: (AnchorInfo & { kind: string })[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null; tours: { tour: string; step: number }[] };
 export type Site = {
   meta: { built: string; commit: string | null; root: string; home: string | null; repos: Record<string, SiteRepo>; defaultRepo: string; title: string; brand: string; voice: unknown };
   nodes: Record<string, NodeInfo>;
@@ -160,7 +163,7 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
     const { diagram: _d, anchors: _a, notes: _n, ...rest } = n;
     const anchors = anchorsOf(n, D).map((a) => ({ kind: a.kind, ...describe(a.ref) }));
     const notes = notesOf(id, n).map((x) => ({ id: x.id, kind: x.kind, text: x.text, anchors: x.anchors.map((a) => describe(a.startsWith("adr:") ? a.slice(4).padStart(4, "0") : parseRef(a, n.anchors?.repo ?? D))) }));
-    nodes[id] = { id, ...rest, anchors, notes, usedIn: usedIn[id] ?? [], repo: null };
+    nodes[id] = { id, ...rest, anchors, notes, usedIn: usedIn[id] ?? [], repo: null, tours: [] };
   }
   // The repo a block is in: the one all its code shares, else the one it names, else that of the nearest block above
   // it. A map of many repos shows it, so a reader always knows which checkout they are in.
@@ -170,6 +173,17 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
     return repos.size === 1 ? [...repos][0] : model.nodes[id].anchors?.repo ?? null;
   };
   for (const id of Object.keys(nodes)) nodes[id].repo = (trail[id] ?? [id]).toReversed().map(own).find((r) => r !== null) ?? null;
+  // The tour stops that show a block: its diagram is the stop's view, or the stop's focus or narration cues name it
+  // (`box`, or `box/inner` inside an expanded block).
+  const blocksAt = (view: string, box: string) => {
+    const [outer, inner] = box.split("/");
+    const t = diagrams[`node:${view}`]?.targets[outer];
+    return [t, inner && t ? diagrams[t]?.targets[inner] : undefined].filter((x): x is string => !!x?.startsWith("node:")).map((x) => x.slice(5));
+  };
+  for (const t of model.tours) t.steps.forEach((s, i) => {
+    const cues = [...(s.say ?? "").matchAll(/\[\[([^\]]*)\]\]/g)].flatMap((m) => m[1].split(",").map((x) => x.trim()));
+    for (const id of new Set([s.view, ...[...(s.focus ?? []), ...cues].flatMap((f) => blocksAt(s.view, f))])) nodes[id]?.tours.push({ tour: t.id, step: i + 1 });
+  });
 
   // What traces saw (fraktul traces): each block that stands for a service shows its real traffic, and the top of
   // the map says what the traces show that the model does not.
