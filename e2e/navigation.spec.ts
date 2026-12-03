@@ -339,7 +339,7 @@ test.describe("the address", () => {
     await expect(page).toHaveURL(/#model-file$/);
   });
 
-  for (const [name, hash] of [["an unknown block", "no-such-block"], ["an unknown file", enc("file:fraktul:nope.ts")], ["a malformed link", "%E0%A4%A"], ["a box id in place of a block", "author"]] as const) {
+  for (const [name, hash] of [["an unknown block", "no-such-block"], ["an unknown file", enc("file:fraktul:nope.ts")], ["a malformed link", "%E0%A4%A"], ["a box id in place of a block", "author"], ["an Object member's name", "constructor"], ["__proto__", "__proto__"], ["toString", "toString"]] as const) {
     test(`${name} falls back to the top`, async ({ page }) => {
       await openMap(page, hash);
       await expectTrail(page, ["fraktul"]);

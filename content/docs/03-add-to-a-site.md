@@ -181,6 +181,8 @@ To the fraktul:
 
 The frame needs `allow="autoplay"` for `play: true` to start narration, and a browser may still refuse until the reader
 has clicked or pressed a key in the page: you then get `audio` `blocked`, and the stop's play button works as usual.
+Only that refusal is `blocked`. A pause (or a move to another stop) that comes before the audio has started is not:
+you get `paused`, or nothing.
 
 ## Before you publish
 
