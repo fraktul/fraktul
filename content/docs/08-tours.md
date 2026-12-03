@@ -58,8 +58,13 @@ tours:
 ```
 
 Sections appear in the order the model first names them, and tours keep their model order inside each. Tours without
-a section come first, under **Tours**; when no tour has a section there are no headings at all. The box at the top of
-the dialog filters the tours by title and summary.
+a section come first, under **Tours**; when no tour has a section there are no headings at all. Each heading says
+how many tours it holds and how many you finished. The box at the top of the dialog filters the tours by title and
+summary; every word you type must be in one of them, in any order.
+
+With more than twelve tours the dialog becomes an index: the sections are listed down its side (along the top on a
+phone) to jump to, a count says how many tours the filter leaves, and a button continues the tour you were on most
+recently and have not finished.
 
 The dialog also keeps track of how far you got: a tour you left part way says `3 of 7` and has a **Continue** button
 that goes on from the furthest stop you reached, and a tour you finished (with **Finish**, or by listening to its last

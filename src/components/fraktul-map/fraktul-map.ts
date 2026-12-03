@@ -1098,32 +1098,70 @@ function testId<T extends HTMLElement>(e: T, id: string): T {
 }
 
 const toursSearch = document.getElementById("tours-search") as HTMLInputElement;
+/** Past this many tours the dialog is an index to find your way in: a list of its sections to jump to. */
+const MANY_TOURS = 12;
 function drawTourList() {
   const recs: any[] = (SITE as any).recordings ?? [];
   const list = document.getElementById("tour-list") as HTMLElement;
-  const q = toursSearch.value.trim().toLowerCase();
-  const shown = (title: string, summary?: string) => !q || `${title} ${summary ?? ""}`.toLowerCase().includes(q);
+  const words = toursSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = (title: string, summary?: string) => hasAll(`${title} ${summary ?? ""}`, words);
+  const prog = progress();
   // Sections in the order the model first names them, after the tours that have none. A map whose tours have no
   // sections shows no headings at all.
   const sections = [...new Set(SITE.tours.map((t) => t.section ?? ""))].sort((a, b) => Number(!!a) - Number(!!b));
   const headed = sections.some(Boolean);
-  const heading = (title: string) => {
+  const doneIn = (tours: Tour[]) => tours.filter((t) => prog[t.id]?.done).length;
+  const heading = (title: string, all: Tour[]) => {
+    const done = doneIn(all);
     // Not a list item: the list's items are the tours.
-    const li = el("li", "tour-section", el("h3", null, title));
+    const li = el("li", "tour-section", el("h3", null, title), el("span", "muted small", `${all.length} ${all.length === 1 ? "tour" : "tours"}${done ? ` · ${done} done` : ""}`));
     li.setAttribute("role", "presentation");
     return li;
   };
+  const heads: { title: string; li: HTMLElement; all: Tour[] }[] = [];
   const rows = [...sections.flatMap((sec) => {
-    const tours = SITE.tours.filter((t) => (t.section ?? "") === sec && shown(t.title, t.summary));
-    return tours.length ? [...(headed ? [heading(sec || "Tours")] : []), ...tours.map(tourItem)] : [];
+    const all = SITE.tours.filter((t) => (t.section ?? "") === sec);
+    const tours = all.filter((t) => shown(t.title, t.summary));
+    if (!tours.length) return [];
+    if (!headed) return tours.map(tourItem);
+    const h = heading(sec || "Tours", all);
+    heads.push({ title: sec || "Tours", li: h, all });
+    return [h, ...tours.map(tourItem)];
   }),
     ...recs.filter((r) => shown(r.title, r.summary)).map((r) => testId(el("li", "rec-item",
       el("span", "eyebrow", "Recorded walkthrough"), el("h3", null, r.title), r.summary ? el("p", null, r.summary) : null,
       el("p", "muted small", `${r.by ? `${r.by} · ` : ""}${fmt(r.duration)}${r.recorded ? ` · ${r.recorded.slice(0, 10)}` : ""}`),
       el("div", "tour-buttons", button("▶ Play", "btn primary", () => { toursDlg.close(); playRecording(r); }))), "recording-item"))];
   list.replaceChildren(...rows, ...(rows.length ? [] : [el("li", "muted", "No tour matches.")]));
+  const many = SITE.tours.length > MANY_TOURS;
+  // A long index: its sections to jump to, how many tours there are, and the one the reader was last on.
+  const jump = document.getElementById("tour-jump") as HTMLElement;
+  jump.hidden = !many || heads.length < 2;
+  jump.replaceChildren(...heads.map(({ title, li, all }) => {
+    const done = doneIn(all);
+    const b = button("", "jump", () => li.scrollIntoView({ block: "start" }));
+    b.append(el("span", null, title), el("span", "muted small", done === all.length ? "✓" : done ? `${done}/${all.length}` : String(all.length)));
+    b.dataset.testid = "fraktul-map-tours-section";
+    return b;
+  }));
+  toursDlg.classList.toggle("is-long", !jump.hidden);
+  const total = SITE.tours.length, matching = SITE.tours.filter((t) => shown(t.title, t.summary)).length, done = doneIn(SITE.tours);
+  (document.getElementById("tours-count") as HTMLElement).textContent = !many ? "" : `${matching === total ? `${total} tours` : `${matching} of ${total} tours`}${done ? ` · ${done} done` : ""}`;
+  const resume = document.getElementById("tours-resume") as HTMLElement;
+  const last = lastTour(prog);
+  resume.hidden = !many || !last || !!words.length;
+  resume.replaceChildren(...(last ? [testId(button(`Continue ${last.t.title}, stop ${last.at} of ${last.t.steps.length}`, "btn primary small", () => { toursDlg.close(); startTour(last.t.id, last.t.steps[last.at - 1].id); }), "tours-continue-last")] : []));
+  list.scrollTop = 0;
   const rec = document.getElementById("rec-start") as HTMLButtonElement;
   rec.hidden = !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined";
+}
+/** The tour the reader was on most recently and has not finished, and how far they got in it. */
+function lastTour(p: Progress): { t: Tour; at: number } | null {
+  for (const id of Object.keys(p).reverse()) {
+    const t = SITE.tours.find((x) => x.id === id);
+    if (t && !p[id].done && p[id].step >= 1) return { t, at: Math.min(p[id].step, t.steps.length) };
+  }
+  return null;
 }
 /** One tour in the Tours dialog: what it is, how far the reader got, and the ways to start it. */
 function tourItem(t: Tour): HTMLElement {
@@ -1285,6 +1323,8 @@ function progress(): Progress {
 }
 function saveProgress(t: Tour, step: number, done = false) {
   const p = progress(), was = p[t.id];
+  // Last in the object is the tour read most recently: the Tours dialog offers to continue it.
+  delete p[t.id];
   p[t.id] = { step: Math.max(was?.step ?? 0, step), ...(done || was?.done ? { done: true } : {}) };
   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch { /* storage refused: nothing is kept */ }
 }
