@@ -1002,7 +1002,8 @@ function noteList(notes: NoteInfo[]): HTMLElement {
 // says how many the filters leave.
 const notesBtn = document.getElementById("notes-btn") as HTMLButtonElement, notesSearch = document.getElementById("notes-search") as HTMLInputElement;
 const notesRepo = document.getElementById("notes-repo") as HTMLSelectElement;
-let noteFilter = "all", noteRepo = "all";
+let noteFilter = "all", noteRepo = "all", notesJob = 0;
+const NOTES_FIRST = 150;
 notesBtn.hidden = !allNotes.length;
 const noteRepoOf = (x: { block: string }) => SITE.nodes[x.block].repo ?? "";
 function openNotes(kind: string, repo = "all") {
@@ -1054,9 +1055,15 @@ function drawNotes() {
     items.push(el("li", null, row));
   }
   const list = document.getElementById("note-list") as HTMLElement;
-  list.replaceChildren(...items, ...(rows.length ? [] : [el("li", "muted", "No notes match.")]));
+  // Thousands of rows: the first screenfuls now, so a keystroke in the filter answers at once, and the rest a frame
+  // at a time after it. A newer draw stops an older one's tail.
+  const job = ++notesJob;
+  list.replaceChildren(...items.slice(0, NOTES_FIRST), ...(rows.length ? [] : [el("li", "muted", "No notes match.")]));
   // Other filters, another list: it starts at its top.
   list.scrollTop = 0;
+  const rest = items.slice(NOTES_FIRST);
+  const more = () => { if (job === notesJob && rest.length) { list.append(...rest.splice(0, 400)); requestAnimationFrame(more); } };
+  requestAnimationFrame(more);
 }
 notesRepo.addEventListener("change", () => { noteRepo = notesRepo.value; drawNotes(); syncHash(); });
 notesBtn.addEventListener("click", () => openNotes("all"));
