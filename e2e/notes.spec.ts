@@ -85,4 +85,13 @@ test.describe("notes", () => {
     await expect(dialog(page)).toBeHidden();
     await expect(page).not.toHaveURL(/notes=/);
   });
+
+  test("an address without notes= closes the Notes view, so the place it names is not left under the list", async ({ page }) => {
+    await openMap(page, "?notes=gotcha");
+    await expect(dialog(page)).toBeVisible();
+    await page.evaluate(() => { location.hash = "skill"; });
+    await expect(dialog(page)).toBeHidden();
+    await expect(panel(page)).toContainText("The agent skill");
+    await expect(page).not.toHaveURL(/notes=/);
+  });
 });

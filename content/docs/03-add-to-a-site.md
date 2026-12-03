@@ -116,7 +116,7 @@ Options after `?embed`:
 After `#`, besides the level: `?tour=<id>&step=<n>` opens a stop of a tour, and adding `&play=1` starts it in Listen
 mode, its narration playing (`#?tour=one-order&step=1&play=1`). If the browser will not start audio without a click
 first, the stop's play button is there as usual. `?notes=gotcha` (or another kind, or `all`) opens the list of
-[notes](/docs/model#notes).
+[notes](/docs/model#notes), and an address without `notes=` closes it.
 
 Inside the frame, search, tours, hover cards, 3D and keyboard keys all work once the reader clicks into it. The brand
 opens what is on screen as the full fraktul in a new tab. An embedded fraktul saves no preferences, so it never
@@ -175,8 +175,8 @@ To the fraktul:
 
 | `type` | Fields | Does |
 |---|---|---|
-| `goto` | `key` or `link`, not both | `key` (from [fraktul.json](/docs/publishing#the-map-as-data) or `fraktul query`) brings that thing up, even a block that is only a box on another level. `link` does what setting the address to `#<link>` does. A tour on another level folds its card, as when the reader walks away. An unknown key answers `error`. |
-| `tour` | `tour`, `step` (default 1), `play` (default false) | Starts that tour at that stop; `play: true` in Listen mode. An unknown tour or stop answers `error`. |
+| `goto` | `key` or `link`, not both | `key` (from [fraktul.json](/docs/publishing#the-map-as-data) or `fraktul query`) brings that thing up, even a block that is only a box on another level. `link` does what setting the address to `#<link>` does. A tour on another level folds its card, as when the reader walks away. An open Notes or Tours list is closed first, so it does not cover what you asked for (a `link` with `notes=` opens Notes again). An unknown key answers `error`. |
+| `tour` | `tour`, `step` (default 1), `play` (default false) | Starts that tour at that stop; `play: true` in Listen mode. An open Notes or Tours list is closed first. An unknown tour or stop answers `error`. |
 | `control` | `action`: `pause`, `play` or `end` | `pause` pauses the narration and holds back the move to the next stop. `play` goes on, and makes a move that a pause held back. `end` ends the tour or the recording. With nothing playing it does nothing. |
 
 The frame needs `allow="autoplay"` for `play: true` to start narration, and a browser may still refuse until the reader

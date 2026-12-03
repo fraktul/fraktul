@@ -1749,6 +1749,8 @@ if (HOST) window.addEventListener("message", (e) => {
   const m = e.data;
   if (!m || typeof m !== "object" || m.fraktul !== 1) return;
   const fail = (message: string) => tell("error", { for: m.type, message });
+  // The host asked to see something: a Notes or Tours list the reader left open is modal and would cover it.
+  if (m.type === "goto" || m.type === "tour") { if (toursDlg.open) toursDlg.close(); if (notesDlg.open && m.link === undefined) notesDlg.close(); }
   if (m.type === "goto") {
     if (typeof m.link === "string" && m.key === undefined) location.hash = m.link;
     else if (typeof m.key !== "string" || m.link !== undefined) fail("goto takes one of key or link");
@@ -1798,8 +1800,10 @@ function fromHash() {
   const [slug = "", box = ""] = path.split("/");
   const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
   const params = new URLSearchParams(query);
-  // The Notes view, open over whatever the rest of the link shows.
+  // The Notes view, open over whatever the rest of the link shows. A link without notes= closes it: the address
+  // says what is on screen, and a modal list left open would hide the place the link asked for.
   if (params.has("notes")) openNotes(params.get("notes")!);
+  else if (notesDlg.open) notesDlg.close();
   const key = decode(slug).includes(":") ? decode(slug) : slug ? `node:${slug.replace(/-/g, "_")}` : "";
   const rid = box ? decode(box) : null;
   const to3d = params.get("view") === "3d";
