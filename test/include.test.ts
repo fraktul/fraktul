@@ -2,9 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { buildSite } from "../src/lib/build.ts";
 import { checkModel } from "../src/lib/check.ts";
 import { loadModel } from "../src/lib/model.ts";
 
@@ -75,6 +76,62 @@ test("include: every problem with a part is collected, never thrown, and comes f
   assert.equal(m.nodes.api.title, "API", "the first definition is kept");
   assert.equal(m.nodes.top.title, "Top");
   assert.deepEqual(checkModel(m).errors.slice(0, m.loadErrors.length), m.loadErrors);
+});
+
+test("include: a half-written part (the shape an agent leaves mid-edit) is a load error, never a throw, and the rest still loads", async () => {
+  const m = loadModel(folder({
+    "model.yaml": MAIN,
+    "parts/a-nosteps.yaml": "tours:\n  - id: half\n    title: Half\n",
+    "parts/b-nulltour.yaml": "tours:\n  -\n",
+    "parts/c-toursmap.yaml": "tours:\n  x: 1\n",
+    "parts/d-nullnode.yaml": "nodes:\n  half:\n  whole: { title: Whole }\n",
+    "parts/e-nodeslist.yaml": "nodes: [a, b]\n",
+    "parts/f-coveragemap.yaml": "coverage: { repo: main }\n",
+    "parts/g-nullstep.yaml": "tours:\n  - id: gaps\n    title: Gaps\n    steps:\n      -\n",
+    "parts/h-repos.yaml": "repos: { bad: , list: [1] }\ncoverage: [null]\n",
+    "parts/i-reposlist.yaml": "repos: [x]\n",
+  }));
+  assert.deepEqual(m.loadErrors, [
+    'parts/a-nosteps.yaml: tour "half" has no steps list yet, so it is left out',
+    "parts/b-nulltour.yaml: tour 1 is not a mapping (id, title, steps), so it is left out",
+    "parts/c-toursmap.yaml: tours must be a list",
+    'parts/d-nullnode.yaml: node "half" is not a mapping (title, summary, ...), so it is left out',
+    "parts/e-nodeslist.yaml: nodes must be a mapping of block ids",
+    "parts/f-coveragemap.yaml: coverage must be a list",
+    'parts/g-nullstep.yaml: tour "gaps" step 1 is not a mapping (view, title, text), so the tour is left out',
+    'parts/h-repos.yaml: repo "bad" is not a mapping (path, ...), so it is left out',
+    'parts/h-repos.yaml: repo "list" is not a mapping (path, ...), so it is left out',
+    "parts/h-repos.yaml: coverage entry 1 is not a mapping (repo, include), so it is left out",
+    "parts/i-reposlist.yaml: repos must be a mapping of repo keys",
+  ]);
+  assert.deepEqual(Object.keys(m.nodes), ["top", "whole"], "the good block in a half-written part still loads");
+  assert.deepEqual(m.tours.map((t) => t.id), ["first"]);
+  assert.deepEqual(Object.keys(m.repos), ["main"]);
+  assert.equal(m.coverage!.length, 1);
+  // What loaded must not trip the check or the build either: they are what `fraktul check` and `fraktul dev` run.
+  assert.deepEqual(checkModel(m).errors.slice(0, m.loadErrors.length), m.loadErrors);
+  await buildSite(m);
+});
+
+test("include: a block, tour or repo named like an Object member is not mistaken for an earlier definition", () => {
+  const m = loadModel(folder({
+    "model.yaml": MAIN,
+    "parts/c.yaml": "nodes:\n  constructor: { title: C }\n  to_string: { title: T }\ntours: [{ id: toString, title: X, summary: x, steps: [{ view: top, title: S, text: x }] }]\nrepos: { constructor: { path: \".\" } }\n",
+  }));
+  assert.deepEqual(m.loadErrors, []);
+  assert.equal(m.nodes.constructor.title, "C");
+  assert.equal(m.sources.nodes.constructor, "parts/c.yaml");
+  assert.equal(m.sources.tours.toString, "parts/c.yaml");
+  assert.equal(m.repos.constructor.path, ".");
+});
+
+test("include: a dangling symlink under the parts folder is skipped, not thrown", () => {
+  const model = folder({ "model.yaml": MAIN, "parts/a.yaml": "nodes: { api: { title: API } }\n" });
+  symlinkSync("/nonexistent/fraktul-zzz", join(dirname(model), "parts", "broken.yaml"));
+  symlinkSync("/nonexistent/fraktul-zzz", join(dirname(model), "parts", "other"));
+  const m = loadModel(model);
+  assert.deepEqual(m.included, ["parts/a.yaml"]);
+  assert.deepEqual(m.loadErrors, []);
 });
 
 test("include: a wildcard that matches nothing is clean (the parts may not be written yet)", () => {

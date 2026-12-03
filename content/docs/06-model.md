@@ -119,8 +119,9 @@ tours:
   Blocks and repos are added by key; tours and coverage are added after the main file's, file by file.
 - A block, tour or repo defined in two files is an error, and the first definition is kept. Give each part's ids a
   prefix (`billing_api`, `billing-one-invoice`) and they cannot collide.
-- A file that does not parse, a key that does not belong, or a pattern without a wildcard that names no file is
-  reported by `fraktul check` and fails it. Nothing else stops on it: `fraktul dev` keeps drawing the rest, and redraws
+- A file that does not parse, a key that does not belong, a pattern without a wildcard that names no file, or an
+  entry that is only half written (a block with nothing under it, a tour with no `steps` list yet, `tours` written as a
+  mapping) is reported by `fraktul check` and fails it. A half-written entry is left out until it is whole. Nothing else stops on it: `fraktul dev` keeps drawing the rest, and redraws
   when you save the file, because it watches the model's folder. A wildcard that matches no file yet is fine.
 - The check names the file in front of every error about a block or tour from an included file
   (`parts/billing.yaml: node billing_api: file src/api.ts is not in the repo`), and counts the included files.

@@ -181,21 +181,58 @@ function readIncluded(m: Model) {
     if (part === null || part === undefined) continue;
     if (typeof part !== "object" || Array.isArray(part)) { m.loadErrors.push(`${file}: an included file must be a mapping of nodes, tours, repos and coverage`); continue; }
     for (const k of Object.keys(part)) if (!PART_KEYS.includes(k)) m.loadErrors.push(`${file}: only nodes, tours, repos and coverage may be in an included file (found "${k}")`);
-    // The first definition is kept, so a second file can never quietly change a block someone else wrote.
-    for (const [id, n] of Object.entries((part.nodes ?? {}) as Record<string, ModelNode>)) {
-      if (m.sources.nodes[id]) m.loadErrors.push(`node "${id}" is defined in both ${m.sources.nodes[id]} and ${file}`);
-      else { m.nodes[id] = n; m.sources.nodes[id] = file; }
+    // A part is checked for shape before anything in it merges: a half-typed entry (`half:` with nothing under it, a
+    // tour with no steps yet) is what an agent leaves mid-edit, and the check, the build and `fraktul dev` read the
+    // merged model as if it were whole.
+    // The first definition is kept, so a second file can never quietly change a block someone else wrote. Lookups use
+    // Object.hasOwn: an id such as `constructor` would otherwise find Object's own member and pass for an earlier one.
+    const nodes = mapping(part.nodes, `${file}: nodes must be a mapping of block ids`, m.loadErrors);
+    for (const [id, n] of Object.entries(nodes)) {
+      if (!isMapping(n)) m.loadErrors.push(`${file}: node "${id}" is not a mapping (title, summary, ...), so it is left out`);
+      else if (Object.hasOwn(m.sources.nodes, id)) m.loadErrors.push(`node "${id}" is defined in both ${m.sources.nodes[id]} and ${file}`);
+      else { m.nodes[id] = n as ModelNode; m.sources.nodes[id] = file; }
     }
-    for (const t of (part.tours ?? []) as Tour[]) {
-      if (m.sources.tours[t?.id]) m.loadErrors.push(`tour "${t.id}" is defined in both ${m.sources.tours[t.id]} and ${file}`);
+    list(part.tours, `${file}: tours must be a list`, m.loadErrors).forEach((t: Tour, i) => {
+      const bad = tourShape(t, i);
+      if (bad) m.loadErrors.push(`${file}: ${bad}`);
+      else if (Object.hasOwn(m.sources.tours, t.id)) m.loadErrors.push(`tour "${t.id}" is defined in both ${m.sources.tours[t.id]} and ${file}`);
       else { m.tours.push(t); m.sources.tours[t.id] = file; }
+    });
+    for (const [k, r] of Object.entries(mapping(part.repos, `${file}: repos must be a mapping of repo keys`, m.loadErrors))) {
+      if (!isMapping(r)) m.loadErrors.push(`${file}: repo "${k}" is not a mapping (path, ...), so it is left out`);
+      else if (Object.hasOwn(repoSource, k)) m.loadErrors.push(`repo "${k}" is defined in both ${repoSource[k]} and ${file}`);
+      else { (m.repos ??= {})[k] = r as RepoConf; repoSource[k] = file; }
     }
-    for (const [k, r] of Object.entries((part.repos ?? {}) as Record<string, RepoConf>)) {
-      if (repoSource[k]) m.loadErrors.push(`repo "${k}" is defined in both ${repoSource[k]} and ${file}`);
-      else { (m.repos ??= {})[k] = r; repoSource[k] = file; }
-    }
-    if (part.coverage) m.coverage = [...(m.coverage ?? []), ...(part.coverage as NonNullable<Model["coverage"]>)];
+    const coverage = list(part.coverage, `${file}: coverage must be a list`, m.loadErrors).filter((c, i) => {
+      if (!isMapping(c)) m.loadErrors.push(`${file}: coverage entry ${i + 1} is not a mapping (repo, include), so it is left out`);
+      return isMapping(c);
+    });
+    if (coverage.length) m.coverage = [...(m.coverage ?? []), ...(coverage as NonNullable<Model["coverage"]>)];
   }
+}
+
+const isMapping = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+/** A part's mapping, or {} with an error when it is something else. Left out (or empty) is fine. */
+function mapping(x: unknown, error: string, errors: string[]): Record<string, unknown> {
+  if (x === undefined || x === null) return {};
+  if (isMapping(x)) return x;
+  errors.push(error);
+  return {};
+}
+/** A part's list, or [] with an error when it is something else. */
+function list(x: unknown, error: string, errors: string[]): any[] {
+  if (x === undefined || x === null) return [];
+  if (Array.isArray(x)) return x;
+  errors.push(error);
+  return [];
+}
+/** Why a tour from a part cannot be merged yet, or null. loadModel walks every step, so each must be a mapping. */
+function tourShape(t: unknown, i: number): string | null {
+  if (!isMapping(t)) return `tour ${i + 1} is not a mapping (id, title, steps), so it is left out`;
+  const name = t.id === undefined ? `tour ${i + 1}` : `tour "${String(t.id)}"`;
+  if (!Array.isArray(t.steps)) return `${name} has no steps list yet, so it is left out`;
+  const s = t.steps.findIndex((x) => !isMapping(x));
+  return s < 0 ? null : `${name} step ${s + 1} is not a mapping (view, title, text), so the tour is left out`;
 }
 /** Steps whose id the model left out, so it was made from the step's position. */
 export const positional = new WeakSet<TourStep>();
@@ -304,7 +341,9 @@ function walk(root: string, dir: string, depth = 0, maxDepth = 4): string[] {
   for (const e of readdirSync(dir)) {
     if (e.startsWith(".") || e === "node_modules") continue;
     const p = join(dir, e);
-    const st = statSync(p);
+    // A link whose target is gone (or a file removed mid-walk) is skipped: one stray entry must not stop the whole map.
+    let st;
+    try { st = statSync(p); } catch { continue; }
     if (st.isDirectory()) out.push(...walk(root, p, depth + 1, maxDepth));
     else out.push(relative(root, p));
   }
