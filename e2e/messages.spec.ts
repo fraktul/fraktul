@@ -154,4 +154,49 @@ test.describe("talking to an embedded map", () => {
     await expect.poll(() => page.evaluate(() => (window as any).__media?.src ?? "")).toContain("voice/voice-tours/voice-tours-2.mp3");
     await expect(page).toHaveURL(/#voice\?tour=voice-tours&step=2$/);
   });
+
+  test("Ask about this is there only when the page asks for it", async ({ page }) => {
+    await openHost(page, "", "#check");
+    await frame(page).getByTestId("fraktul-map-panel-toggle").click();
+    await expect(frame(page).getByTestId("fraktul-map-panel")).toContainText("Check");
+    await expect(frame(page).getByTestId("fraktul-map-ask")).toHaveCount(0);
+    // Without host, ask=1 alone is not enough.
+    await page.goto(`${HOST}?nohost=1&ask=1#check`);
+    await frame(page).getByTestId("fraktul-map-panel-toggle").click();
+    await expect(frame(page).getByTestId("fraktul-map-panel")).toContainText("Check");
+    await expect(frame(page).getByTestId("fraktul-map-ask")).toHaveCount(0);
+    // Nor on its own page.
+    await page.goto(`${MAP}?ask=1#check`);
+    await expect(page.getByTestId("fraktul-map-panel")).toContainText("Check");
+    await expect(page.getByTestId("fraktul-map-ask")).toHaveCount(0);
+  });
+
+  test("Ask about this on a block, on a function and in a hover card sends what it is about, and nothing else", async ({ page }) => {
+    await openHost(page, "?ask=1", "#check");
+    expect((await ofType(page, "ready"))[0].ask).toBe(true);
+    await frame(page).getByTestId("fraktul-map-panel-toggle").click();
+    await frame(page).getByTestId("fraktul-map-panel").getByTestId("fraktul-map-ask").click();
+    await expect.poll(() => ofType(page, "ask")).toEqual([{
+      fraktul: 1, type: "ask", link: "check", tour: null,
+      about: { kind: "block", key: "node:check", title: "Check", block: "check", repo: "fraktul", path: null, function: null, lines: null },
+    }]);
+    // Nothing moved: no location came with it.
+    expect((await log(page)).map((m) => m.type)).toEqual(["ready", "ask"]);
+
+    const map = await (await page.request.get("/fraktuls/fraktul/fraktul.json")).json();
+    const fn = map.functions.find((f: { name: string }) => f.name === "modelDepth");
+    await send(page, "goto", { key: fn.key });
+    await expect.poll(async () => (await lastLocation(page))?.view.key).toBe(fn.key);
+    await frame(page).getByTestId("fraktul-map-panel").getByTestId("fraktul-map-ask").click();
+    await expect.poll(async () => (await ofType(page, "ask")).length).toBe(2);
+    expect((await ofType(page, "ask"))[1].about).toEqual({ kind: "function", key: fn.key, title: "modelDepth()", block: "check", repo: "fraktul", path: "src/lib/check.ts", function: "modelDepth", lines: [fn.line, fn.end] });
+
+    // A hover card offers it too, for the box under the pointer.
+    await send(page, "goto", { key: "node:fraktul" });
+    await expect.poll(async () => (await lastLocation(page))?.view.key).toBe("node:fraktul");
+    await frame(page).locator("svg g.node").filter({ hasText: "Voice tours" }).first().hover();
+    await frame(page).getByTestId("fraktul-map-peek").getByTestId("fraktul-map-ask").click();
+    await expect.poll(async () => (await ofType(page, "ask")).length).toBe(3);
+    expect((await ofType(page, "ask"))[2].about).toMatchObject({ kind: "block", key: "node:voice", title: "Voice tours", block: "voice" });
+  });
 });
