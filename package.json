@@ -74,6 +74,6 @@
     "@playwright/test": "1.65.1",
     "marked": "^18.3.0",
     "shiki": "^4.6.0",
-    "wrangler": "^4.165.0"
+    "wrangler": "^4.168.0"
   }
 }
