@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { stringify } from "yaml";
@@ -95,4 +95,29 @@ test("subfolder repo: the check passes, and source links name the folder, from o
   assert.equal(site.files["file:lnk_deep:src/view.ts"].url, `${at}apps/web/deep/nested/src/view.ts`);
   assert.equal(site.fns["fn:lnk_api:src/orders.ts#hello"].url, `${at}apps/api/src/orders.ts#L2-L4`);
   assert.ok(site.files["file:lnk_api:src/orders.ts"].exists && site.fns["fn:lnk_api:src/orders.ts#hello"]);
+});
+
+test("subfolder repo: decision records link from the top of the checkout, inside the repo's folder or not, however it is reached", async () => {
+  const { mono } = monorepo({}, {});
+  const adr = (p: string, n: string) => { mkdirSync(join(mono, p), { recursive: true }); writeFileSync(join(mono, p, `${n}-x.md`), `# ${Number(n)}. X\n\n- Status: accepted\n`); };
+  adr("apps/api/docs/adr", "0001");
+  adr("docs/adr", "0002");
+  execFileSync("git", ["add", "-A"], { cwd: mono });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "adrs"], { cwd: mono });
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: mono, encoding: "utf8" }).trim();
+  const at = `https://github.com/acme/mono/blob/${head}/`;
+  // The model sits in the monorepo, so the project root is the monorepo's top.
+  const urls = async (name: string, adrs_dir: string, path: string, env?: string) => {
+    const dir = join(mono, `map-${name}`);
+    mkdirSync(dir);
+    writeFileSync(join(dir, "model.yaml"), stringify({ version: 1, root: "sys", project_root: "..", adrs_dir, default_repo: "api", repos: { api: { path } }, nodes: { sys: { title: "S" } }, tours: [] }));
+    if (env) process.env.FRAKTUL_REPO_API = env;
+    try { return (await buildSite(loadModel(join(dir, "model.yaml")))).live.adrs.map((a) => a.url); } finally { delete process.env.FRAKTUL_REPO_API; }
+  };
+  assert.deepEqual(await urls("in", "apps/api/docs/adr", "apps/api"), [`${at}apps/api/docs/adr/0001-x.md`], "ADRs inside the repo's folder");
+  assert.deepEqual(await urls("top", "docs/adr", "apps/api"), [`${at}docs/adr/0002-x.md`], "ADRs at the top, the repo a folder down");
+  const link = join(dirname(mono), "mono-link");
+  symlinkSync(mono, link);
+  assert.deepEqual(await urls("link", "docs/adr", ".", link), [`${at}docs/adr/0002-x.md`], "the repo reached through a symlink");
+  assert.deepEqual(await urls("env", "docs/adr", ".", realpathSync(mono)), [`${at}docs/adr/0002-x.md`], "the repo's real path in FRAKTUL_REPO_");
 });

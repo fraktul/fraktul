@@ -56,6 +56,7 @@
 - **A folder of a monorepo.** A repo whose `path` is a folder inside a bigger git checkout (`../mono/apps/api`) read
   as empty, so every anchor in it failed the check. Now fraktul reads the files git tracks below that folder, at any
   depth, and source links put the folder back in front of the path. Names with spaces or accents are read as they are.
+  Decision records anywhere in the same checkout link to their place in it.
 - **Big maps build.** A map whose data was over about 10 MB failed to build: Bascik caps what a build script may put
   in a page. Such a page now loads its data from `fraktul-data.js` beside it. It is a plain script, so the page still
   opens from disk. A smaller map keeps its data inside the page, and `fraktul artifact` always does.

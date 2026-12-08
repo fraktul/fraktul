@@ -3,12 +3,12 @@
 
 import { compareTraces, loadObserved, serviceNodes, type ObservedEdge } from "./traces.ts";
 import { GROUP_OVER, groupFile, type Group, type Section } from "./groups.ts";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 import { callsOf, langOf, readCode, type CodeFile } from "./code.ts";
 import { readLive, type Live } from "./live.ts";
 import { parseFlowchart, type Parsed } from "./mermaid.ts";
-import { folderInCheckout, sourceUrl, type Remote } from "./remote.ts";
+import { checkoutTop, folderInCheckout, sourceUrl, type Remote } from "./remote.ts";
 import { anchorsOf, fileKey, filesOf, fnKey, headOf, loadModel, notesOf, parseRef, remoteOf, repoRoot, type Model, type ModelNode, type NoteKind, type Ref, type Tour } from "./model.ts";
 import { narration, type StepAudio } from "./voice.ts";
 
@@ -65,10 +65,19 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
     const { remote, head, folder } = remoteFor(repo);
     return remote ? sourceUrl(remote, folder + path, head, from, to) : null;
   };
-  // ADR paths are relative to the project root, which need not be the default repo's folder.
+  // ADR paths are relative to the project root, which need not be the default repo's folder. An ADR links through the
+  // default repo when it is in that repo's git checkout, even outside its folder; the path is worked out from the
+  // checkout's top, by real paths, so a symlink, macOS's /var or a FRAKTUL_REPO_ override give the same link.
   const dRoot = repoRoot(model, D);
-  const fromD = (file: string) => { const r = dRoot ? relative(dRoot, join(model.project, file)).split(sep).join("/") : file; return r.startsWith("../") ? null : r; };
-  for (const a of live.adrs) { const p = fromD(a.file); a.url = p === null ? null : urlOf(D, p); }
+  const dTop = dRoot ? checkoutTop(dRoot) : null;
+  for (const a of live.adrs) {
+    if (!dTop) { a.url = urlOf(D, a.file); continue; }
+    const abs = join(model.project, a.file);
+    const top = existsSync(abs) ? checkoutTop(dirname(abs)) : null;
+    const path = top === dTop ? relative(dTop, realpathSync(abs)).split(sep).join("/") : null;
+    const { remote, head } = remoteFor(D);
+    a.url = path && !path.startsWith("../") && remote ? sourceUrl(remote, path, head) : null;
+  }
 
   // 1. Files: every file an anchor names, then the code files they import (same repo), a few levels deep.
   const files: Record<string, FileInfo> = {};

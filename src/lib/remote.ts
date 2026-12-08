@@ -2,6 +2,7 @@
 // matter while building; the page carries these links instead. Links are pinned to the commit that was read.
 
 import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 
 export type HostKind = "github" | "gitlab" | "bitbucket" | "azure" | "gitea";
 /** A repo's web home: `web` is the browsable repo URL with no trailing slash, `label` names the host for buttons. */
@@ -113,4 +114,9 @@ export function originOf(root: string): string | null {
  */
 export function folderInCheckout(root: string): string | null {
   try { return execFileSync("git", ["rev-parse", "--show-prefix"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; }
+}
+
+/** The real path of the top of the git checkout that holds `dir`, or null when it is not in git. */
+export function checkoutTop(dir: string): string | null {
+  try { return realpathSync(execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()); } catch { return null; }
 }

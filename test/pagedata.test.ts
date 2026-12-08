@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
@@ -62,4 +62,11 @@ test("page data: a build that uses the file has an empty block, a tag for this d
   assert.equal(r2.status, 0, r2.stderr);
   assert.ok(!existsSync(join(out, "fraktul-data.js")));
   assert.ok(readFileSync(join(out, "index.html"), "utf8").includes("charge(cart)"));
+
+  // `fraktul build` starts from an empty folder, but `fraktul dev` rebuilds into the one it has: the post-build
+  // script itself must take away a file left from a build whose data did not fit.
+  writeFileSync(join(out, "fraktul-data.js"), "globalThis.fraktulData = {};\n");
+  const r3 = spawnSync(process.execPath, ["scripts/copy-media.ts"], { encoding: "utf8", env: { ...process.env, FRAKTUL_DATA_FILE: "", FRAKTUL_MODEL: model, BASCIK_OUT_DIR: out } });
+  assert.equal(r3.status, 0, r3.stderr);
+  assert.ok(!existsSync(join(out, "fraktul-data.js")), "the post-build script takes the old file away");
 });

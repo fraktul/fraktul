@@ -169,7 +169,9 @@ repos:
 
 Anchors are then relative to that folder (`api:src/orders.ts` is `apps/api/src/orders.ts`), and fraktul reads only
 the files git tracks below it. Source links add the folder back, since the host names files from the top of the repo.
-That needs the folder checked out when the map is built: a repo that isn't links without the folder.
+That needs the folder checked out when the map is built: a repo that isn't links without the folder. Decision records
+link through the default repo when they are in its checkout, in its folder or not (`docs/adr` at the top of the
+monorepo, say).
 
 ### Source links
 
