@@ -105,3 +105,12 @@ export function redact(url: string): string {
 export function originOf(root: string): string | null {
   try { return execFileSync("git", ["remote", "get-url", "origin"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || null; } catch { return null; }
 }
+
+/**
+ * Where the folder `root` sits in its git checkout, as git spells it: `apps/api/` for a folder of a bigger repo, ""
+ * at the top. Source links need it, since the host names files from the top of the repo. git works it out from the
+ * real path, so a symlink (or macOS's /var) does not change it. Null when the folder is not in git.
+ */
+export function folderInCheckout(root: string): string | null {
+  try { return execFileSync("git", ["rev-parse", "--show-prefix"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; }
+}

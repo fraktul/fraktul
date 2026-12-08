@@ -53,6 +53,9 @@
 - **Leaf blocks open where they are drawn.** Opening a block that has no diagram of its own (from a note, a decision
   record's "Where it applies", search, a link) selects its box on the level that shows it, instead of landing on the
   top of the map. A link to a file with no functions shows it in the panel.
+- **A folder of a monorepo.** A repo whose `path` is a folder inside a bigger git checkout (`../mono/apps/api`) read
+  as empty, so every anchor in it failed the check. Now fraktul reads the files git tracks below that folder, at any
+  depth, and source links put the folder back in front of the path. Names with spaces or accents are read as they are.
 
 ## 0.1.0
 

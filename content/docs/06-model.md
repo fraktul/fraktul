@@ -141,7 +141,7 @@ repos:
 
 | Field | What it does |
 |---|---|
-| `path` | Where the checkout is. Relative to the project root, or starting with `~/`. |
+| `path` | Where the checkout is. Relative to the project root, or starting with `~/`. It can be a folder inside a bigger checkout: see [A folder of a monorepo](#a-folder-of-a-monorepo). |
 | `title` | Display name. Default: the key. |
 | `github` | Shorthand for `remote: https://github.com/<owner/repo>`. |
 | `remote` | The repo's clone or web URL, on any host. Default: the checkout's `origin`. |
@@ -156,6 +156,20 @@ names; else the repo of the nearest block above it.
 
 A repo that isn't checked out (on CI, say) is skipped and named in the check's output. Set
 `FRAKTUL_REPO_<KEY>=/some/path` to point a repo somewhere else for one run, for example `FRAKTUL_REPO_BILLING`.
+
+### A folder of a monorepo
+
+A repo's `path` can be a folder inside a bigger git checkout, at any depth:
+
+```yaml
+repos:
+  api: { path: "../mono/apps/api" }
+  web: { path: "../mono/apps/web" }
+```
+
+Anchors are then relative to that folder (`api:src/orders.ts` is `apps/api/src/orders.ts`), and fraktul reads only
+the files git tracks below it. Source links add the folder back, since the host names files from the top of the repo.
+That needs the folder checked out when the map is built: a repo that isn't links without the folder.
 
 ### Source links
 
