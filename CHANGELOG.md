@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The check finishes on a big map.** The drill-down depth counts each block once, instead of every path through the
+  map, so a map whose blocks open many shared blocks no longer runs for minutes (or for ever) on `fraktul check`.
 - **A model in several files.** `include: ["parts/*.yaml"]` reads more files below the model's folder, each holding
   `nodes`, `tours`, `repos` and `coverage`, so several people or agents can each write their own part. A broken part
   never stops `fraktul dev`; the check reports it, and names the file in front of every error about a block or tour
@@ -53,6 +55,14 @@
 - **Leaf blocks open where they are drawn.** Opening a block that has no diagram of its own (from a note, a decision
   record's "Where it applies", search, a link) selects its box on the level that shows it, instead of landing on the
   top of the map. A link to a file with no functions shows it in the panel.
+- **A folder of a monorepo.** A repo whose `path` is a folder inside a bigger git checkout (`../mono/apps/api`) read
+  as empty, so every anchor in it failed the check. Now fraktul reads the files git tracks below that folder, at any
+  depth, and source links put the folder back in front of the path. Names with spaces or accents are read as they are.
+  Decision records anywhere in the same checkout link to their place in it.
+- **Big maps build.** A map whose data was over about 10 MB failed to build: Bascik caps what a build script may put
+  in a page. Such a page now loads its data from `fraktul-data.js` beside it. It is a plain script, so the page still
+  opens from disk. A smaller map keeps its data inside the page, and `fraktul artifact` always does.
+  `FRAKTUL_DATA_FILE=1` uses the file for any map.
 
 ## 0.1.0
 

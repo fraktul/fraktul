@@ -200,15 +200,22 @@ export function checkModel(model: Model): Report {
 }
 
 /** How deep you can drill from a node through model diagrams (code levels below a node's files are not counted). */
-export function modelDepth(model: Model, id: string, seen = new Set<string>()): number {
+export function modelDepth(model: Model, id: string, memo = new Map<string, number>(), onPath = new Set<string>()): number {
+  // The longest drill-down from a box. Each box is worked out once (memo), so a big map with many shared boxes
+  // stays linear; a box already on the current path counts 0, so a diagram that links back up cannot loop.
   const n = model.nodes[id];
-  if (!n || seen.has(id)) return 0;
+  if (!n || onPath.has(id)) return 0;
+  const known = memo.get(id);
+  if (known !== undefined) return known;
   const hasCode = (n.anchors?.files?.length ?? 0) + (n.anchors?.functions?.length ?? 0) > 0;
   if (!n.diagram) return hasCode ? 1 : 0;
-  seen.add(id);
+  onPath.add(id);
   const p = parseFlowchart(n.diagram);
   const kids = p.ids.filter((b) => model.nodes[b] && b !== id);
   // A box with `@link` opens a file or function, one more level down.
   const linked = Object.keys(p.links).length || hasCode ? 1 : 0;
-  return 1 + Math.max(linked, ...kids.map((k) => modelDepth(model, k, new Set(seen))));
+  const depth = 1 + Math.max(linked, ...kids.map((k) => modelDepth(model, k, memo, onPath)));
+  onPath.delete(id);
+  memo.set(id, depth);
+  return depth;
 }

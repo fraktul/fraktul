@@ -130,7 +130,14 @@ switch (cmd) {
     build(model, out);
     const page = readFileSync(join(out, "index.html"), "utf8");
     const head = (page.match(/<head[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "").replace(/<meta charset[^>]*>/i, "").replace(/<meta name="viewport"[^>]*>/i, "");
-    const body = page.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? "";
+    let body = page.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? "";
+    // A map too big to carry its data inside the page loads fraktul-data.js; an Artifact has nothing beside it, so the
+    // file goes inside (it escapes every <, so it cannot end the tag early).
+    const { DATA_FILE, DATA_FILE_TAG } = await import(`../src/lib/pagedata${EXT}`);
+    if (DATA_FILE_TAG.test(body)) {
+      const data = readFileSync(join(out, DATA_FILE), "utf8");
+      body = body.replace(DATA_FILE_TAG, () => `<script>${data}</script>`);
+    }
     // An Artifact runs its page alone, so Mermaid goes inside it (a fraktul on a host loads it from vendor/ after painting).
     const mermaidJs = readFileSync(join(out, "vendor", "mermaid.min.js"), "utf8").replace(/<\/script/gi, "<\\/script");
     writeFileSync(join(out, "artifact.html"), `${head}\n<script>${mermaidJs}</script>\n${body}\n`);

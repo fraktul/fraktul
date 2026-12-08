@@ -3,7 +3,7 @@
 // git checkout that holds the model.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { isMapping, listOf, mappingOf, tourShape } from "./parts.ts";
@@ -281,11 +281,9 @@ export function filesOf(m: Model, repo: string): string[] {
   let files: string[] = [];
   if (root) {
     try {
-      files = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean);
-      const top = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: root, encoding: "utf8" }).trim();
-      // Through a symlink (or macOS's /var), `root` and git's own path differ in spelling: compare the real paths.
-      const sub = relative(realpathSync(top), realpathSync(root));
-      if (sub) files = files.filter((f) => f.startsWith(`${sub}/`)).map((f) => f.slice(sub.length + 1));
+      // Run in the repo's folder, git lists only the files below it, already relative to it: a repo can be a folder of
+      // a bigger checkout (`path: ../mono/apps/api`). -z keeps names with spaces or accents as they are, unquoted.
+      files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] }).split("\0").filter(Boolean);
     } catch {
       // Not a git repo: list only the folders the include globs name, never the rest.
       files = includeTops(m.repos[repo].include ?? []).flatMap((t) => (existsSync(join(root, t)) && statSync(join(root, t)).isDirectory() ? walk(root, join(root, t)) : existsSync(join(root, t)) ? [t] : []));

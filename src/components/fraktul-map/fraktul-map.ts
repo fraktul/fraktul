@@ -30,7 +30,16 @@ const touchy = matchMedia("(hover: none) and (pointer: coarse)").matches;
 if (touchy) (document.getElementById("search") as HTMLInputElement).placeholder = "Find a block, file or function";
 
 
-const SITE: Site = JSON.parse((document.getElementById("fraktul-data") as HTMLElement).textContent || "{}");
+// The data is inside the page, or, for a map too big for that, in fraktul-data.js beside it, which a plain script tag
+// above this one has run already (src/lib/pagedata.ts).
+const dataEl = document.getElementById("fraktul-data") as HTMLElement;
+const fromFile = dataEl.hasAttribute("data-file");
+const SITE: Site = fromFile ? (globalThis as any).fraktulData ?? {} : JSON.parse(dataEl.textContent || "{}");
+if (fromFile && !SITE.meta) {
+  (document.getElementById("board") as HTMLElement).replaceChildren(Object.assign(document.createElement("p"), { className: "error", textContent: "The map's data did not load (fraktul-data.js is missing next to this page). Rebuild the map and publish the whole folder." }));
+  throw new Error("fraktul: fraktul-data.js did not load");
+}
+delete (globalThis as any).fraktulData;
 // The tables looked up by key hold no prototype: a key from a link or a host's message (#constructor, node:toString)
 // must not find an Object member and pass for a block, a diagram or a file.
 for (const t of [SITE.nodes, SITE.diagrams, SITE.files, SITE.fns, SITE.parts, SITE.voice, SITE.meta?.repos]) if (t) Object.setPrototypeOf(t, null);
