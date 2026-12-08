@@ -1,12 +1,14 @@
 // Post-build: copies fraktul's own Mermaid, three.js and fonts (vendor/, no CDN), narration audio (<model dir>/.fraktul/voice/*.mp3) and recorded walkthroughs
-// (<model dir>/recordings/*.webm) into the built site, beside the page, and writes fraktul.json, the map as data.
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+// (<model dir>/recordings/*.webm) into the built site, beside the page, and writes fraktul.json, the map as data, and
+// for a map too big to carry its data inside the page, fraktul-data.js.
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { buildSite } from "../src/lib/build.ts";
 import { FONTS } from "../src/lib/fonts.ts";
 import { mapJson } from "../src/lib/mapjson.ts";
 import { loadModel } from "../src/lib/model.ts";
+import { DATA_FILE, DATA_FILE_TAG, dataFileScript, dataFileSrc } from "../src/lib/pagedata.ts";
 
 const modelDir = dirname(resolve(process.env.FRAKTUL_MODEL ?? "example/model.yaml"));
 const out = process.env.BASCIK_OUT_DIR ?? "dist";
@@ -41,8 +43,18 @@ vendor("three", "build/three.module.min.js");
 
 // fraktul.json beside the page, for tools that read the map instead of showing it (`fraktul query --from`, an
 // assistant). Written here because this script already runs after every build, dev included; fraktul.dev's own pages
-// are not a map. The site is worked out a second time (about 0.3 s): the page's copy is inside its HTML.
+// are not a map. The site is worked out a second time (about 0.3 s): the page has its own copy.
 if (!process.env.FRAKTUL_SITE) {
   const model = loadModel();
-  writeFileSync(join(out, "fraktul.json"), JSON.stringify(mapJson(await buildSite(model), model)) + "\n");
+  const site = await buildSite(model);
+  writeFileSync(join(out, "fraktul.json"), JSON.stringify(mapJson(site, model)) + "\n");
+  // A page whose data did not fit inside it (src/components/fraktul-map/data.ts) loads it from fraktul-data.js. This
+  // run worked the site out again, so the page's tag gets this data's version.
+  const page = join(out, "index.html");
+  const html = existsSync(page) ? readFileSync(page, "utf8") : "";
+  if (DATA_FILE_TAG.test(html)) {
+    const json = JSON.stringify(site);
+    writeFileSync(join(out, DATA_FILE), dataFileScript(json));
+    writeFileSync(page, html.replace(DATA_FILE_TAG, `<script src="${dataFileSrc(json)}"></script>`));
+  } else rmSync(join(out, DATA_FILE), { force: true });
 }

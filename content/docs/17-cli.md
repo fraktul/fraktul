@@ -149,8 +149,8 @@ live module, recordings and narration audio.
 fraktul build [model] [--out fraktul-dist]
 ```
 
-Builds the fraktul into a folder for static hosting: `index.html`, `vendor/`, and `voice/` and `recordings/` when there
-are any. The folder is replaced on every build. See [Publishing](/docs/publishing).
+Builds the fraktul into a folder for static hosting: `index.html`, `fraktul.json`, `vendor/`, and `voice/` and
+`recordings/` when there are any. A map too big to carry its data inside its page also gets `fraktul-data.js`. The folder is replaced on every build. See [Publishing](/docs/publishing).
 
 | Flag | Does |
 |---|---|
@@ -203,6 +203,7 @@ model. See [Recorded walkthroughs](/docs/recordings).
 |---|---|
 | `FRAKTUL_URL` | The address the fraktul will be published at. Adds a canonical link and `og:url` to the page. |
 | `FRAKTUL_PUBLIC=1` | Build without source code, file excerpts or links into the repos. See [Publishing](/docs/publishing#public-builds-of-private-code). |
+| `FRAKTUL_DATA_FILE=1` | Put the page's data in `fraktul-data.js` beside it, even for a map small enough to carry it inside. See [Publishing](/docs/publishing#big-maps). |
 | `FRAKTUL_REPO_<KEY>` | Read the repo `<key>` from this path instead of its `path:`. The key is upper-cased, with other characters as `_`: `FRAKTUL_REPO_BILLING`. |
 
 ## In the fraktul

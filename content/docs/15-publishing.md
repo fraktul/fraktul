@@ -16,6 +16,7 @@ fraktul build --out fraktul-dist
 | Path | What it is |
 |---|---|
 | `index.html` | The fraktul: styles, diagrams and all the model and code data in one page. |
+| `fraktul-data.js` | Only for a big map: the page's data, when it is too big to go inside the page. See [Big maps](#big-maps). |
 | `fraktul.json` | The same map as data, for tools and AI assistants. See [The map as data](#the-map-as-data). |
 | `vendor/` | fraktul's own copies of Mermaid, three.js and the fonts. The page loads nothing from a CDN or a font service. |
 | `voice/` | Narration audio, when you ran `fraktul voice`. |
@@ -23,6 +24,12 @@ fraktul build --out fraktul-dist
 
 Build where the code is checked out. The page carries what the build read: functions, calls, source excerpts and
 source links pinned to the commit. A repo that isn't checked out is left out of the code levels.
+
+### Big maps
+
+The page carries its data inside it while that fits, up to about 10 MB. A bigger map's page loads it from
+`fraktul-data.js` beside it instead, so publish the whole folder. It still opens from disk. Set `FRAKTUL_DATA_FILE=1`
+to use the file for any map. `fraktul artifact` always puts the data inside `artifact.html`.
 
 ## What a build includes
 
