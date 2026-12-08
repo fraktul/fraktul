@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The check finishes on a big map.** The drill-down depth counts each block once, instead of every path through the
+  map, so a map whose blocks open many shared blocks no longer runs for minutes (or for ever) on `fraktul check`.
 - **A model in several files.** `include: ["parts/*.yaml"]` reads more files below the model's folder, each holding
   `nodes`, `tours`, `repos` and `coverage`, so several people or agents can each write their own part. A broken part
   never stops `fraktul dev`; the check reports it, and names the file in front of every error about a block or tour

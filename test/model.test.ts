@@ -54,6 +54,22 @@ test("the example model (fraktul itself) checks clean and drills down", () => {
   assert.ok(modelDepth(m, "fraktul") >= 3);
 });
 
+test("drill-down depth: a big map of shared boxes is counted once per box, and a loop stops", () => {
+  // 40 levels of 4 boxes, each box opening every box one level down: 4^40 paths, 160 boxes.
+  const nodes: Record<string, { title: string; diagram?: string; anchors?: { files: string[] } }> = {};
+  const name = (l: number, i: number) => `b${l}x${i}`;
+  for (let l = 0; l < 40; l++) for (let i = 0; i < 4; i++) {
+    const kids = l < 39 ? [0, 1, 2, 3].map((j) => name(l + 1, j)) : [];
+    nodes[name(l, i)] = kids.length ? { title: "x", diagram: `flowchart LR\n${kids.map((k) => `  ${k}["x"]`).join("\n")}` } : { title: "x", anchors: { files: ["a.ts"] } };
+  }
+  nodes.top = { title: "top", diagram: `flowchart LR\n${[0, 1, 2, 3].map((j) => `  ${name(0, j)}["x"]`).join("\n")}` };
+  const started = performance.now();
+  assert.equal(modelDepth({ nodes } as never, "top"), 41, "top, 39 diagram levels, then the last boxes' code");
+  assert.ok(performance.now() - started < 2000, "counted in well under two seconds");
+  const loop = { a: { title: "a", diagram: 'flowchart LR\n  b["b"]' }, b: { title: "b", diagram: 'flowchart LR\n  a["a"]' } };
+  assert.equal(modelDepth({ nodes: loop } as never, "a"), 2, "a opens b; b's link back to a counts nothing");
+});
+
 test("the check fails on a moved file, a renamed function, a bad link, cue, focus and next step", () => {
   const raw = parse(readFileSync(EXAMPLE, "utf8"));
   raw.project_root = join(import.meta.dirname, "..");
