@@ -103,9 +103,28 @@ The address bar always says where you are, so any moment of the fraktul can be s
 A block's id is written with `-` for `_`. File, group and function levels have links too: open one and copy the
 address. Without `view=3d` a link opens the flat, 2D view.
 
-## Colours
+## Shapes and colours
 
-Add a class to a box to say who or what does the work:
+A box that is a block needs neither: fraktul draws it as what the model says it is.
+
+| The block is | Drawn as | Colour |
+|---|---|---|
+| `kind: service` | a hexagon | code |
+| `kind: feature` | a rounded box | code |
+| `kind: data`, or a title that says database, store or cache | a cylinder | data |
+| a title that says queue, stream or events | a slanted box | data |
+| `kind: person` | a pill | a person |
+| `kind: step` | a box with double sides | a function |
+| `status: external` | a box | outside |
+| `kind: system` | a heavy box | its own |
+
+Write the box by its id alone (`checkout`) or as a plain box (`checkout["Checkout"]`) and it takes that shape and
+colour. A Mermaid shape or a class you write yourself is kept: `checkout{{"Checkout"}}:::model` stays as written.
+The [3D view](/docs/3d-view) draws the same things in full, and the legend under the diagram lists only the shapes
+and colours on screen.
+
+Boxes that are not blocks (the steps of a flow) are plain until you say more. Use Mermaid's shapes for them, a
+diamond `{ }` for a decision, a cylinder `[( )]` for stored data, and add a class to say who or what does the work:
 
 | Class | Use it for |
 |---|---|

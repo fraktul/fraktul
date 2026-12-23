@@ -45,16 +45,23 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
         <button class="btn small slow-btn" id="slow-btn" type="button" aria-pressed="false" title="Move slowly for fine positioning (Z; hold Shift for a moment)" data-testid="fraktul-map-slow">Slow</button>
         <button class="btn small lock-btn" id="lock-btn" type="button" aria-pressed="false" title="Lock the mouse: move it to look, no dragging (L; Esc unlocks)" data-testid="fraktul-map-mouse-lock">Lock mouse</button>
         </div>
+        <ul class="space-key" id="space-key" hidden aria-label="What the shapes mean" data-testid="fraktul-map-space-key"></ul>
         <p class="space-hint touch-hint" data-testid="fraktul-map-space-touch-hint">Drag to look · pinch to move · tap a block to fly in</p>
         <p class="space-hint" id="space-hint" data-testid="fraktul-map-space-hint"><kbd>L</kbd> lock the mouse · Drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move · <kbd>Q</kbd><kbd>E</kbd> down, up · <kbd>Shift</kbd> or <kbd>Z</kbd> slow · <kbd>B</kbd> bird's eye · click to open · <kbd>U</kbd> up a level · <kbd>0</kbd> replay</p>
       </div>
       <div class="legend" id="legend" aria-label="Legend" data-testid="fraktul-map-legend">
-        <span><i class="sw sw-model"></i>a model does it</span>
-        <span><i class="sw sw-code"></i>code</span>
-        <span><i class="sw sw-human"></i>a person</span>
-        <span><i class="sw sw-data"></i>data</span>
-        <span><i class="sw sw-planned"></i>planned</span>
-        <span><i class="sw sw-drill"></i>click to open · hover to peek</span>
+        <span data-on="is-service"><svg class="sw-shape" viewBox="0 0 18 12" aria-hidden="true"><path d="M4.5 1h9l3.5 5-3.5 5h-9L1 6z" /></svg>a service</span>
+        <span data-on="is-feature"><svg class="sw-shape" viewBox="0 0 18 12" aria-hidden="true"><rect x="1" y="1" width="16" height="10" rx="4" /></svg>a feature</span>
+        <span data-on="model"><i class="sw sw-model"></i>a model does it</span>
+        <span data-on="code"><i class="sw sw-code"></i>code</span>
+        <span data-on="human"><i class="sw sw-human"></i>a person</span>
+        <span data-on="data"><i class="sw sw-data"></i>data</span>
+        <span data-on="file"><i class="sw sw-file"></i>a file</span>
+        <span data-on="part"><i class="sw sw-file"></i>a group of functions</span>
+        <span data-on="fn fnx"><i class="sw sw-fn"></i>a function</span>
+        <span data-on="ext"><i class="sw sw-ext"></i>outside</span>
+        <span data-on="planned"><i class="sw sw-planned"></i>planned</span>
+        <span data-on="drill"><i class="sw sw-drill"></i>click to open · hover to peek</span>
       </div>
       <aside class="tour-card" id="tour-card" hidden data-testid="fraktul-map-tour-card"></aside>
       <div class="peek" id="peek" hidden role="tooltip" data-testid="fraktul-map-peek"></div>

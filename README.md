@@ -6,6 +6,8 @@ calls read from the code. fraktul checks the model against the code and builds a
 system down to a line of source, follow tours, listen to narrated walkthroughs, and record your own. Publish it as a
 site of its own, or inside a site you already have.
 
+[![A fraktul of an online shop: a shopper, the storefront and the features behind it, each one a box you can open](https://fraktul.dev/img/shop-1280.webp)](https://fraktul.dev/fraktuls/shop/)
+
 **[fraktul.dev](https://fraktul.dev)** · [Features](https://fraktul.dev/features) ·
 [Docs](https://fraktul.dev/docs) · [The live fraktul](https://fraktul.dev/fraktuls/fraktul/) (fraktul, mapped with fraktul) ·
 [The demo shop](https://fraktul.dev/fraktuls/shop/) (twenty services, mapped from code and traces)

@@ -379,7 +379,8 @@ test.describe("style", () => {
     [...svg.querySelectorAll("g.node *")].filter((s) => /url\(["']?#fk-metal/.test((s as SVGElement).style.fill)).length);
 
   test("the style picker switches between Flat and Y2K, redraws the diagram, and is remembered", async ({ page }) => {
-    await openMap(page);
+    // A level with plain boxes: the top level's are all coloured by what they are, and metal is for plain ones.
+    await openMap(page, "chaining");
     const html = page.locator("html"), pick = page.getByTestId("fraktul-map-style");
     await expect(pick).toHaveValue("flat");
     await expect(html).toHaveAttribute("data-style", "flat");
@@ -389,7 +390,7 @@ test.describe("style", () => {
     expect(await page.evaluate(() => localStorage.getItem("fraktul-style"))).toBe("y2k");
     // y2k gives district and plain boxes a brushed-metal fill when the diagram is redrawn.
     await expect.poll(() => metalShapes(page)).toBeGreaterThan(0);
-    await expect(box(page, "Model file")).toBeVisible();
+    await expect(box(page, "A box named like a block is a door")).toBeVisible();
 
     await reloadMap(page);
     await expect(html).toHaveAttribute("data-style", "y2k");
@@ -429,14 +430,35 @@ test.describe("style", () => {
 test.describe("legend", () => {
   const legend = (page: Page) => page.getByTestId("fraktul-map-canvas").getByLabel("Legend");
 
-  test("the legend names every kind of box and sits in the canvas's bottom-left corner", async ({ page }) => {
+  test("the legend names what is on screen, nothing else, and sits in the canvas's bottom-left corner", async ({ page }) => {
     await openMap(page);
     const l = legend(page);
     await expect(l).toBeVisible();
-    for (const t of ["a model does it", "code", "a person", "data", "planned", "click to open · hover to peek"]) await expect(l.getByText(t, { exact: true })).toBeVisible();
+    for (const t of ["a feature", "a person", "data", "click to open · hover to peek"]) await expect(l.getByText(t, { exact: true })).toBeVisible();
+    // The top level has no service, model step, planned box or loose code box: the legend does not list them.
+    for (const t of ["a service", "a model does it", "code", "planned", "a function"]) await expect(l.getByText(t, { exact: true })).toBeHidden();
+    // A file's level is functions: the legend follows.
+    await openMap(page, encodeURIComponent("file:fraktul:src/lib/check.ts"));
+    await expect(l.getByText("a function", { exact: true })).toBeVisible();
+    await expect(l.getByText("a feature", { exact: true })).toBeHidden();
+    await openMap(page);
     const b = (await l.boundingBox())!, c = await canvasBox(page);
     expect(b.x - c.x).toBeCloseTo(12, 0);
     expect(c.y + c.height - (b.y + b.height)).toBeCloseTo(12, 0);
+  });
+
+  test("a block written as a plain box is drawn as what it is: a feature rounded and code-coloured, data in the data colour", async ({ page }) => {
+    await openMap(page);
+    // example/model.yaml writes these boxes by id alone; their kind (feature, data) gives the shape and the colour.
+    for (const title of ["Check", "Build the map", "Publish"]) {
+      await expect(box(page, title)).toHaveClass(/\bcode\b/);
+      await expect(box(page, title)).toHaveClass(/\bis-feature\b/);
+      expect(Number(await box(page, title).locator("rect").first().getAttribute("rx"))).toBeGreaterThan(0);
+    }
+    await expect(box(page, "Model file")).toHaveClass(/\bdata\b/);
+    // A box with a colour class is the same size of text as any other (a stylesheet rule for source listings once shrank it).
+    const size = (title: string) => box(page, title).locator("foreignObject span").first().evaluate((e) => getComputedStyle(e).fontSize);
+    expect(await size("Check")).toBe(await size("Model file"));
   });
 
   for (const [name, hash] of [["the top level", ""], ["a file's functions", encodeURIComponent("file:fraktul:src/lib/build.ts")]]) {

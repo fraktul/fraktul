@@ -32,3 +32,14 @@ static folder that loads no code from a CDN: Mermaid, three.js and the fonts are
 exception is `fraktul artifact`'s single page, which has no folder beside it: its 3D view loads three.js from
 cdn.jsdelivr.net. `fraktul traces` reads from the address or files you give it and keeps
 only service names, call counts, error counts and latency.
+
+## The libraries a map serves
+
+Mermaid, three.js and the fonts ship inside the package as files (`vendor/`, with each one's version and licence in
+`vendor/README.md`), not as npm dependencies, so `npm audit` in your project does not look inside them. This
+repository does: Dependabot watches them here, and a fix reaches you as a patch release of fraktul.
+
+Known and accepted: Mermaid 11 bundles KaTeX 0.16, which has a low-severity advisory (GHSA-238p-pmpm-9mq7). It needs
+a page whose `Object.prototype` is already polluted by other code and a diagram label with attacker-written maths.
+A map's page runs no other library that could do the first, and its diagrams come from your own model file. Mermaid
+13 drops KaTeX; fraktul moves to it once the map is tested against it.

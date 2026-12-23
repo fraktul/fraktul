@@ -54,6 +54,11 @@ A fraktul has as many levels as the system needs. Name each block's level with `
 
 Other kinds say what a box stands for: `component`, `module`, `data`, `person`, `repo`, `doc`, `step`.
 
+Always set `kind`. It decides how a block is drawn: a service is a hexagon (a server rack in 3D), a feature a rounded
+box (a puzzle piece), `data` a cylinder, a `person` a pill, each in its colour. Write a block's box by its id alone or
+as a plain `id["Title"]` box and let the kind draw it; write a Mermaid shape or a `:::class` only to say something the
+kind does not.
+
 Rules that make a fraktul readable:
 
 - **Five to nine boxes per diagram.** More than that, group some into a block and give it its own diagram.
