@@ -962,7 +962,7 @@ function codeView(f: FnInfo): HTMLElement {
   const callees = new Map(f.calls.map((c) => [SITE.fns[c].name, c]));
   const pre = el("pre", "code numbered");
   pre.dataset.testid = "fraktul-map-source";
-  const re = callees.size ? new RegExp(`\\b(${[...callees.keys()].map((n) => n.replace(/[$]/g, "\\$")).join("|")})(?=\\s*\\()`, "g") : null;
+  const re = callees.size ? new RegExp(`\\b(${[...callees.keys()].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?=\\s*\\()`, "g") : null;
   f.code.split("\n").forEach((line, i) => {
     const row = el("span", "ln");
     row.dataset.n = String(f.line + i);

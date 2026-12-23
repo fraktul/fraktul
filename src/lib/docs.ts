@@ -39,7 +39,16 @@ export function loadDocs(): Doc[] {
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const plainText = (h: string) => h.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+/**
+ * The words of a piece of rendered HTML, as plain text (for a slug or a contents entry; whoever writes it into a
+ * page escapes it again). Tags are stripped until none is left, since stripping one can join the pieces of another
+ * (`<scr<b>ipt>`). `&amp;` is decoded last, so `&amp;lt;` comes out as the text `&lt;`, not as `<`.
+ */
+export function plainText(h: string): string {
+  let s = h, before: string;
+  do { before = s; s = s.replace(/<[^>]+>/g, ""); } while (s !== before);
+  return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+}
 const slugify = (s: string) => s.toLowerCase().replace(/[`'"]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section";
 
 // Colours come from CSS variables (--hl-*, in site.css), so the code blocks follow the site's palette.
