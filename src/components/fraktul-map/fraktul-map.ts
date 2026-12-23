@@ -205,7 +205,7 @@ function initMermaid() {
   const th = theme();
   // `secure` lists what a directive inside diagram text may not change. Mermaid's own list, plus everything that
   // styles the drawing: labels are escaped so no directive gets in, and this holds if one ever does.
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "theme", "themeCSS", "themeVariables", "fontFamily", "darkMode", "look", "flowchart"], theme: "base", themeVariables: th.base, flowchart: { htmlLabels: true, curve: "basis", useMaxWidth: false, padding: 10, nodeSpacing: 36, rankSpacing: 46 } });
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "theme", "themeCSS", "themeVariables", "fontFamily", "darkMode", "look", "flowchart", "fontSize", "altFontFamily", "layout", "handDrawnSeed", "htmlLabels", "markdownAutoWrap", "elk"], theme: "base", themeVariables: th.base, flowchart: { htmlLabels: true, curve: "basis", useMaxWidth: false, padding: 10, nodeSpacing: 36, rankSpacing: 46 } });
   mermaidReady = true;
 }
 async function render(text: string): Promise<string> {
