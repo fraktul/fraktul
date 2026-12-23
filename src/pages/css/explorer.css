@@ -390,15 +390,15 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .space { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: var(--space-bg); }
 .space[hidden] { display: none; }
 .space-gl { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
-.space-label { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font: 500 12px/1.3 var(--mono); color: var(--space-label); text-shadow: 0 0 6px var(--space-bg), 0 0 2px var(--space-bg); will-change: transform; }
-.space-label small { display: block; font-weight: 400; font-size: 11px; color: var(--space-label-2); }
+.space-label { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font: 600 12.5px/1.3 var(--body); color: var(--space-label); text-shadow: 0 0 6px var(--space-bg), 0 0 2px var(--space-bg); will-change: transform; }
+.space-label small { display: block; font-weight: 400; font-size: 11.5px; color: var(--space-label-2); }
 .space-label.is-hover { color: #ffffff; }
 .space-label.is-focus { color: var(--space-focus); }
 .space-label.is-dim { color: var(--space-label-dim); }
 /* Key hints sit on their own glass strip so they read on any sky, light or dark. */
-.space-hint { position: absolute; z-index: 3; left: 12px; bottom: 10px; margin: 0; padding: 5px 10px; max-width: calc(100% - 24px); font: 500 11.5px/1.7 var(--mono); color: var(--ink-2);
+.space-hint { position: absolute; z-index: 3; left: 12px; bottom: 10px; margin: 0; padding: 5px 10px; box-sizing: border-box; max-width: calc(100% - 24px); font: 500 12px/1.8 var(--body); color: var(--ink-2);
   background: color-mix(in srgb, var(--sheet) 88%, transparent); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: none; }
-.space-hint kbd { display: inline-block; min-width: 1.2em; margin: 0 1px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 4px; background: var(--paper); text-align: center; font: inherit; font-weight: 600; color: var(--ink); }
+.space-hint kbd { display: inline-block; min-width: 1.2em; margin: 0 1px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 4px; background: var(--paper); text-align: center; font: 600 11.5px/1.5 var(--mono); color: var(--ink); }
 /* The level of a block (system, service, feature), small above its summary. */
 .panel .level { margin: -4px 0 8px; font: 600 11px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
 /* The key to the 3D shapes: top left, one row for each shape in the level. It steps aside for a tour's card, which

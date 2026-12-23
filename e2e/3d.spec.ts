@@ -143,6 +143,22 @@ test.describe("3D view: switching", () => {
     await expect(page.getByTestId("fraktul-map-space-hint")).toContainText("lock the mouse");
   });
 
+  test("in a narrow window the key hints keep their margin on both sides, and labels are in the page's typeface", async ({ page }) => {
+    await page.setViewportSize({ width: 420, height: 800 });
+    await openMap(page);
+    await button3d(page).click();
+    const hint = page.getByTestId("fraktul-map-space-hint");
+    await expect(hint).toBeVisible();
+    const h = (await hint.boundingBox())!, v = (await space(page).boundingBox())!;
+    // The hints wrap here, so the bar is as wide as it may be: 12 px from each side of the view.
+    expect(h.x - v.x).toBeCloseTo(12, 0);
+    expect(v.x + v.width - (h.x + h.width)).toBeCloseTo(12, 0);
+    // Monospace is for code and keys, not for a block's name.
+    const font = (l: Locator) => l.evaluate((e) => getComputedStyle(e).fontFamily);
+    expect(await font(label(page, "Model file"))).toBe(await font(page.getByTestId("fraktul-map-panel").getByRole("heading", { level: 2 })));
+    expect(await font(hint.locator("kbd").first())).not.toBe(await font(hint));
+  });
+
   test("a peek card open in the flat map closes when 3D opens, and none appears over the 3D view", async ({ page }) => {
     await openMap(page);
     const peek = page.getByTestId("fraktul-map-peek");

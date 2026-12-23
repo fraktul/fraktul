@@ -41,5 +41,7 @@ repository does: Dependabot watches them here, and a fix reaches you as a patch 
 
 Known and accepted: Mermaid 11 bundles KaTeX 0.16, which has a low-severity advisory (GHSA-238p-pmpm-9mq7). It needs
 a page whose `Object.prototype` is already polluted by other code and a diagram label with attacker-written maths.
-A map's page runs no other library that could do the first, and its diagrams come from your own model file. Mermaid
-13 drops KaTeX; fraktul moves to it once the map is tested against it.
+A map's page runs no other library that could do the first, its diagrams come from your own model file, and Mermaid
+cleans what it draws before it reaches the page, which removes links that run script. The alert is dismissed here as an accepted risk for that reason.
+Mermaid 13 drops KaTeX, but it draws diagrams with a new renderer that the map page is not yet written for; fraktul
+moves to it in a later release.
