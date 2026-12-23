@@ -115,7 +115,7 @@ test.describe("3D view: switching", () => {
     const key = page.getByTestId("fraktul-map-space-key");
     await expect(key).toBeVisible();
     // The top level: features (a block's stated level decides its shape, whatever its title says), a file, people.
-    await expect(key.getByRole("listitem")).toHaveText(["Feature", "File or document", "Person"]);
+    await expect(key.getByRole("listitem")).toHaveText(["Feature", "Database", "Person"]);
   });
 
   test("key 3 switches 3D on and off", async ({ page }) => {
