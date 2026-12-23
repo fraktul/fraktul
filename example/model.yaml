@@ -21,7 +21,7 @@ expect: { tours: 8 }
 nodes:
   fraktul:
     title: fraktul
-    kind: district
+    kind: system
     status: built
     summary: >-
       An explorable map of a software system. One model file describes the blocks and how they connect; fraktul checks it
@@ -30,7 +30,7 @@ nodes:
     diagram: |
       flowchart LR
         author(["You write model.yaml"]):::human
-        model_file["Model file"]:::data
+        model_file["Model file"]
         check["Check"]
         build["Build the map"]
         page["The map page"]
@@ -108,7 +108,7 @@ nodes:
 
   check:
     title: Check
-    kind: component
+    kind: feature
     status: built
     summary: >-
       Fails when an anchor, a diagram box, a narration cue or a tour step no longer exists; lists what the model does not
@@ -148,7 +148,7 @@ nodes:
 
   build:
     title: Build the map
-    kind: component
+    kind: feature
     status: built
     summary: Reads the model, every git-tracked code file it points at (functions, imports, calls) and the project's live facts, into one JSON block in a Bascik page.
     diagram: |
@@ -178,7 +178,7 @@ nodes:
 
   page:
     title: The map page
-    kind: component
+    kind: feature
     status: built
     summary: >-
       Mermaid diagrams you open by clicking, peek at by hovering and climb back up from; a details panel; search; tours
@@ -205,7 +205,7 @@ nodes:
         %% @link board src/components/fraktul-map/fraktul-map.ts
         %% @link space src/components/fraktul-map/map3d.ts
     anchors:
-      files: [src/components/fraktul-map/fraktul-map.ts, src/components/fraktul-map/map3d.ts, scripts/copy-media.ts, src/lib/fonts.ts]
+      files: [src/components/fraktul-map/fraktul-map.ts, src/components/fraktul-map/map3d.ts, scripts/copy-media.ts, src/lib/fonts.ts, src/lib/vendor.ts]
     notes:
       - kind: gotcha
         text: >-
@@ -215,7 +215,7 @@ nodes:
 
   voice:
     title: Voice tours
-    kind: component
+    kind: feature
     status: built
     summary: Narration spoken locally by Kokoro on MLX, one sentence at a time, so captions and highlight cues land exactly.
     diagram: |
@@ -243,7 +243,7 @@ nodes:
 
   publish:
     title: Publish
-    kind: component
+    kind: feature
     status: built
     summary: >-
       The same map, four ways out: a live dev server, a static folder for any host, one self-contained HTML file, and a

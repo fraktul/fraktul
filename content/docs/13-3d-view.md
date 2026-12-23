@@ -41,29 +41,36 @@ a link carries it as `&cam=bird`.
 
 Nothing in 3D is decoration that could mislead. Meaning comes from the model and the code:
 
-- **Each block looks like what it is.** fraktul reads the box's words first, then the Mermaid shape it was written
-  with, then the block's `kind`, then its colour class:
+- **A level looks like its level.** A block whose `kind` names a level is drawn as that level, whatever its title
+  says: a system as a campus, a service as a server rack, a feature as a puzzle piece. Files are pages and functions
+  are gears, read from the code. One look at a level says how high up you are.
+- **A stated kind is believed.** A block of `kind: data`, `person`, `step`, `doc` or `repo` is drawn as that, whatever
+  its title says: data called "Model file" is a store, not a page.
+- **Everything else looks like what it is.** For any other box (a component, a box that is no block) fraktul reads
+  the Mermaid shape it was written with, then the words in it, then its colour class.
+- **A key in the corner names the shapes** in the level on screen, so nobody has to learn this table.
 
 | It is | Drawn as | Picked up from |
 |---|---|---|
+| A whole system | A campus | `kind: system` |
+| Service | A server rack with status lights | `kind: service`; in other boxes "api", "service", "server", "worker" |
+| Feature | A puzzle piece | `kind: feature` |
+| File, doc, report | A page with a folded corner | a file level, "file", "doc", "pdf", "report", `kind: doc` |
+| Function, algorithm, rule | A turning gear | a function level, "algorithm", "parse", "rank", "rules", `[[ ]]` boxes, `kind: step` |
 | Database, table, store, cache | Stacked disks | "db", "database", "store", "cache"…, a `[( )]` box, `kind: data`, `:::data` |
 | Disk, bucket, storage | A drive with a spinning platter | "disk", "storage", "bucket", "volume"… |
-| Queue, stream, events | Envelopes on a rail | "queue", "stream", "topic", "events", "webhook"… |
-| API, service, server | A server rack with status lights | "api", "service", "server", "worker", `kind: service` |
+| Queue, stream, events | A pipe with messages moving through it | "queue", "stream", "topic", "events", "webhook"… |
 | Page, app, dashboard | A monitor on a stand | "page", "app", "ui", "dashboard", "site"… |
 | CLI, script, job | A terminal with a prompt | "cli", "script", "command", "cron", "job" |
 | Model, LLM, agent | A small neural network, turning | "model", "llm", "ai", "agent", "embedding", `:::model` |
-| Function, algorithm, rule | A turning gear | a function level, "algorithm", "parse", "rank", "rules", `[[ ]]` boxes, `kind: step` |
-| File, doc, report | A page with a folded corner | a file level, "file", "doc", "pdf", "report", `kind: doc` |
 | Repo | A folder | "repo", "git", `kind: repo` |
 | Person, team | A figure | "user", "customer", "team", `:::human`, `kind: person` |
 | Decision | A diamond | a `{ }` box |
 | Outside service | A cloud | `status: external`, `:::ext` |
 | Decision record | A stone tablet | an ADR |
 | Component, module | A parcel | `kind: component` or `module`, anything else with a diagram |
-| A whole system | A campus | `kind: system` |
 
-- **Height follows lines of code**, where a block is anchored to code.
+- **Size follows lines of code**, where a block is anchored to code: taller, or for a feature, bigger.
 - **Solidity follows `status`.** Planned and proposed blocks are holograms.
 - **Arrows are streams of light** moving in the direction of flow.
 - **Tour steps light their boxes** with a beam, and the camera flies to them and circles them slowly while the voice

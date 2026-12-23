@@ -22,7 +22,7 @@ type Site = {
   tours: Tour[];
 };
 type View = { key: string; expanded: string[] };
-type Box = { rid: string; target: string | null; box: string; title: string; expandable: boolean; expanded: boolean };
+type Box = { rid: string; target: string | null; box: string; title: string; expandable: boolean; expanded: boolean; /** Its colour class was given by fraktul, not written in the diagram. */ autoTone?: boolean };
 
 declare const mermaid: any;
 /** A touch screen without a mouse: no hover, no keyboard shortcuts, no mouse lock, no recording. */
@@ -108,17 +108,24 @@ function theme() {
 }
 
 type Assembled = { text: string; boxes: Map<string, Box> };
+/** A box written with plain square brackets, `["Title"]`: not `[[ ]]`, `[( )]`, `[/ /]` or `[\ \]`. */
+const PLAIN_BOX = /^\[(?![[(/\\])([\s\S]*)\]$/;
 
 function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } = {}): Assembled {
   const d = SITE.diagrams[key];
   const boxes = new Map<string, Box>();
   const drill: string[] = [], planned: string[] = [], districts: string[] = [];
+  const levels: Record<string, string[]> = { service: [], feature: [] };
   const out: string[] = [];
 
   function emit(diag: Diagram, prefix: string, chain: string[], indent: string) {
     const declared = new Set<string>();
     const labeled = new Set<string>();
     const shapedIds = new Set(diag.lines.flatMap((l) => l.tok.filter((t) => t.shape && !t.inner).map((t) => t.id)));
+    // Boxes the diagram colours itself, by `id:::name` on any line or a `class a,b name` line: those keep that colour.
+    const classed = new Set(diag.lines.flatMap((l) => l.tok.filter((t) => l.kind === "class" || t.cls).map((t) => t.id)));
+    // Boxes the diagram gave a Mermaid shape of its own: those keep it, and are not marked as a level they do not look like.
+    const ownShape = new Set(diag.lines.flatMap((l) => l.tok.filter((t) => t.shape && !t.inner && !PLAIN_BOX.test(t.shape)).map((t) => t.id)));
     const rid = (id: string) => `${prefix}${id}`;
     const isExp = (id: string) => !opts.mini && expanded.has(rid(id)) && hasDiagram(diag.targets[id]) && !chain.includes(diag.targets[id]);
     const block = (id: string) => {
@@ -138,6 +145,8 @@ function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } =
         if (!keep.length) continue;
         if (line.kind === "class") { out.push(`${indent}class ${keep.map((t) => rid(t.id)).join(",")} ${line.t.split(" ").pop()}`); continue; }
       }
+      // A subgraph may carry a block's id; Mermaid takes no shape or class on that line.
+      const group = /^subgraph\b/.test(line.t);
       if (line.bare && isExp(line.bare)) { if (!declared.has(line.bare)) block(line.bare); continue; }
       for (const t of line.tok) if (isExp(t.id) && !declared.has(t.id)) block(t.id);
       const text = line.t.replace(/\u0001(\d+)\u0002/g, (_m, i) => {
@@ -149,14 +158,25 @@ function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } =
         let shape = t.inner ? "" : t.shape;
         if (!shape && !labeled.has(t.id) && !shapedIds.has(t.id) && target) shape = `["${titleOf(target).replace(/"/g, "#quot;")}"]`;
         if (shape) labeled.add(t.id);
+        // A block drawn as a plain box takes the shape and colour of what it is (drawnAs): a service is a hexagon,
+        // data a cylinder. A shape or a class the diagram wrote itself is kept.
+        let cls = t.inner ? "" : t.cls;
+        const as = target && !group ? drawnAs(target, t.id) : null;
+        const autoTone = !!as?.tone && !classed.has(t.id);
+        if (as) {
+          const plain = shape.match(PLAIN_BOX);
+          if (plain && as.wrap) shape = as.wrap[0] + plain[1] + as.wrap[1];
+          if (autoTone && shape) cls = `:::${as.tone}`;
+          if (as.level && !ownShape.has(t.id) && !boxes.has(rid(t.id))) levels[as.level].push(rid(t.id));
+        }
         if (!boxes.has(rid(t.id))) {
-          boxes.set(rid(t.id), { rid: rid(t.id), target, box: t.id, title: target ? titleOf(target) : t.id, expandable: hasDiagram(target) && !chain.includes(target!) && !!target && kindOf(target) === "node", expanded: false });
+          boxes.set(rid(t.id), { rid: rid(t.id), target, box: t.id, title: target ? titleOf(target) : t.id, expandable: hasDiagram(target) && !chain.includes(target!) && !!target && kindOf(target) === "node", expanded: false, autoTone });
           if (openable(target) && target !== key) drill.push(rid(t.id));
           const st = target ? statusOf(target) : undefined;
           if (st === "planned") planned.push(rid(t.id));
           if (target && ["district", "system"].includes(nodeOf(target)?.kind ?? "") && !t.cls) districts.push(rid(t.id));
         }
-        return `${rid(t.id)}${shape}${t.inner ? "" : t.cls}`;
+        return `${rid(t.id)}${shape}${cls}`;
       });
       if (/^classDef\b/.test(text)) continue;
       out.push(indent + text);
@@ -169,6 +189,8 @@ function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } =
   if (districts.length) tail.push(`  class ${districts.join(",")} district`);
   if (drill.length) tail.push(`  class ${drill.join(",")} drill`);
   if (planned.length) tail.push(`  class ${planned.join(",")} planned`);
+  // No colours of their own: the names mark the boxes, so the legend can tell which levels are on screen.
+  for (const [level, ids] of Object.entries(levels)) if (ids.length) tail.push(`  class ${ids.join(",")} is-${level}`);
   const header = d.header.replace(/^graph\b/, "flowchart");
   return { text: [header, ...defs, ...out, ...tail].join("\n"), boxes };
 }
@@ -1640,7 +1662,7 @@ search.addEventListener("keydown", (e) => {
 search.addEventListener("blur", () => setTimeout(() => { hits = []; drawHits(); }, 120));
 
 // ───────────── 3D: the same level as a place to fly through (map3d.ts, docs/3d-view.md) ─────────────
-type Family = "database" | "server" | "screen" | "terminal" | "gear" | "neural" | "document" | "person" | "cloud" | "diamond" | "package" | "folder" | "disk" | "queue" | "tablet" | "terrain" | "plain";
+type Family = "puzzle" | "database" | "server" | "screen" | "terminal" | "gear" | "neural" | "document" | "person" | "cloud" | "diamond" | "package" | "folder" | "disk" | "queue" | "tablet" | "terrain" | "plain";
 const F3D = (window as any).Fraktul3D;
 const space = document.getElementById("space") as HTMLElement;
 const btn3d = document.getElementById("view-3d") as HTMLButtonElement;
@@ -1654,9 +1676,13 @@ function fnv(str: string): number {
   return h >>> 0;
 }
 const CATS = ["model", "code", "human", "data", "ext", "fn", "fnx", "file", "district"];
-// 3D draws each box as what it is: a database as stacked disks, an API as a server rack, a page as a screen, a
-// function as a gear, a model as a small neural net, a person as a figure, an outside service as a cloud. The words in
-// a box's title win (they say what it is), then its Mermaid shape, then the block's kind, then its colour class.
+// 3D draws each box as what it is. A block whose model entry states its level is drawn as that level, whatever its
+// title says: a system as a campus, a service as a server rack, a feature as a puzzle piece (files are pages and
+// functions are gears, from the code). So a feature called "Check" is not a gear, and one look at a level says how
+// high up you are. A block that states another kind (data, person, step, doc, repo) is drawn as that kind: a title's
+// words never overrule what the model says, so data called "Model file" is not a page. For every other box the words
+// in its title say what it is (a database as stacked disks, a page as a screen, a model as a small neural net), then
+// its Mermaid shape, then its colour class.
 const WORD_SHAPE: [RegExp, Family][] = [
   [/\b(db|database|sql|postgres|mysql|sqlite|mongo|table|tables|index|warehouse|store|cache|redis|ledger)\b/i, "database"],
   [/\b(disk|disks|storage|bucket|blob|s3|volume|drive|archive|backup|filesystem)\b/i, "disk"],
@@ -1670,9 +1696,28 @@ const WORD_SHAPE: [RegExp, Family][] = [
   [/\b(repo|repos|repository|git|github|folder)\b/i, "folder"],
   [/\b(user|users|customer|person|people|you|someone|staff|coder|reviewer|team|author|reader|expert)\b/i, "person"],
 ];
-const KIND_SHAPE: Record<string, Family> = { district: "terrain", system: "terrain", feature: "package", component: "package", module: "package", data: "database", person: "person", service: "server", repo: "folder", doc: "document", step: "gear" };
+/** The kinds that name a level of the ladder (content/docs/05-levels.md). These decide the shape on their own. */
+const LEVEL_SHAPE: Record<string, Family> = { district: "terrain", system: "terrain", service: "server", feature: "puzzle" };
+/** The other kinds that say what a block is. Data stays data, but its title may say which store: a disk, a queue. */
+const KIND_SHAPE: Record<string, Family> = { data: "database", person: "person", repo: "folder", doc: "document", step: "gear" };
+const STORES: Family[] = ["database", "disk", "queue"];
+/** The first family the words of a title name, if any. */
+function wordFamily(text: string): Family | null {
+  for (const [re, f] of WORD_SHAPE) if (re.test(text)) return f;
+  return null;
+}
+/** The shape a block's stated kind gives it, or null when the kind (component, module, none) leaves it open. */
+function kindFamily(kind: string | undefined, text: string): Family | null {
+  if (!kind) return null;
+  if (LEVEL_SHAPE[kind]) return LEVEL_SHAPE[kind];
+  if (kind === "data") {
+    const w = wordFamily(text);
+    return w && STORES.includes(w) ? w : "database";
+  }
+  return KIND_SHAPE[kind] ?? null;
+}
 const CLASS_SHAPE: Record<string, Family> = { human: "person", data: "database", ext: "cloud", model: "neural", code: "package", file: "document", fn: "gear", fnx: "gear", district: "terrain" };
-const SHAPE_TONE: Partial<Record<Family, string>> = { person: "human", database: "data", disk: "data", queue: "data", cloud: "ext", document: "file", gear: "fn", terrain: "district", neural: "model", tablet: "plain", server: "code", screen: "code", terminal: "code", package: "code", folder: "file" };
+const SHAPE_TONE: Partial<Record<Family, string>> = { person: "human", database: "data", disk: "data", queue: "data", cloud: "ext", document: "file", gear: "fn", terrain: "district", neural: "model", tablet: "plain", server: "code", puzzle: "code", screen: "code", terminal: "code", package: "code", folder: "file" };
 /** The Mermaid shape a box was written with ("[(", "{", "([", "[[" …), from the parsed diagram. */
 function mermaidShape(b: Box): string {
   const [outer, inner] = b.rid.includes("__") ? b.rid.split("__") : [null, b.rid];
@@ -1690,6 +1735,29 @@ function linesOf(target: string | null): number | null {
   const sum = n.anchors.filter((a) => a.key.startsWith("file:")).reduce((t, a) => t + (SITE.files[a.key]?.lines ?? 0), 0);
   return sum || null;
 }
+/**
+ * What a block is, from its model entry alone, for the flat diagram. Its kind decides; a component or a block with no
+ * kind is a plain code box. The flat diagram's shapes and colours each claim something (a person, a store), so a word
+ * in a title ("user", "index", "events") must not pick one. Only an outside service comes before the kind.
+ */
+function blockFamily(target: string, box: string): Family | null {
+  const n = nodeOf(target);
+  if (!n) return null;
+  if (n.status === "external") return "cloud";
+  return kindFamily(n.kind, `${n.title} ${box.replace(/_/g, " ")}`) ?? "package";
+}
+// The flat diagram's shape for each family, as Mermaid brackets: the same idea 3D draws in full. The rest stay boxes.
+const FLAT_SHAPE: Partial<Record<Family, [string, string]>> = {
+  server: ["{{", "}}"], puzzle: ["(", ")"], database: ["[(", ")]"], disk: ["[(", ")]"], queue: ["[/", "/]"], person: ["([", "])"], gear: ["[[", "]]"],
+};
+/** How the flat diagram draws a block that was written as a plain box: its brackets, its colour class, its level. */
+function drawnAs(target: string, box: string): { wrap?: [string, string]; tone?: string; level?: string } | null {
+  const f = blockFamily(target, box);
+  if (!f) return null;
+  // A system keeps its own heavy box (the district class, added by assemble). The level is named only for a block
+  // drawn as one: an outside service is a plain "outside" box, so the legend must not show a hexagon for it.
+  return { wrap: FLAT_SHAPE[f], tone: f === "terrain" ? undefined : SHAPE_TONE[f], level: f === "server" ? "service" : f === "puzzle" ? "feature" : undefined };
+}
 function shapeOf(b: Box, cls: string | undefined, title: string): Family {
   const n = b.target ? nodeOf(b.target) : undefined;
   if (b.target?.startsWith("adr:")) return "tablet";
@@ -1698,15 +1766,55 @@ function shapeOf(b: Box, cls: string | undefined, title: string): Family {
   if (b.target?.startsWith("part:")) return "folder";
   if (n?.status === "external" || cls === "ext") return "cloud";
   if (cls === "human") return "person";
-  if (n?.kind === "district" || n?.kind === "system") return "terrain";
+  const text = `${title} ${b.box.replace(/_/g, " ")}`;
+  const stated = kindFamily(n?.kind, text);
+  if (stated) return stated;
   const shape = mermaidShape(b);
   if (shape.startsWith("[(")) return /disk|storage|bucket|volume|drive/i.test(title) ? "disk" : "database";
   if (shape.startsWith("{")) return "diamond";
   if (shape.startsWith("[[")) return "gear";
-  for (const [re, f] of WORD_SHAPE) if (re.test(`${title} ${b.box.replace(/_/g, " ")}`)) return f;
-  if (n?.kind && KIND_SHAPE[n.kind]) return KIND_SHAPE[n.kind];
+  const w = wordFamily(text);
+  if (w) return w;
   if (cls && CLASS_SHAPE[cls]) return CLASS_SHAPE[cls];
   return b.target ? "package" : "plain";
+}
+// The key in the corner of the 3D view: one row for each shape in the level on screen, so nobody has to guess what a
+// rack or a puzzle piece stands for. In ladder order, the levels first.
+const SHAPE_KEY: [Family, string, string][] = [
+  ["terrain", "System", "M3 20h18M5 20v-7h4v7M11 20V8h4v12M17 20v-5h3v5"],
+  ["server", "Service", "M5 4h14v5H5zM5 10h14v5H5zM5 16h14v4H5zM8 6.5h.01M8 12.5h.01M8 18h.01"],
+  ["puzzle", "Feature", "M4 9h5.2a2.3 2.3 0 1 1 3.6 0H18v4.2a2.3 2.3 0 1 1 0 3.6V20H4v-3.2a2.3 2.3 0 1 0 0-3.6z"],
+  ["package", "Component", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"],
+  ["document", "File or document", "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"],
+  ["gear", "Function or step", "M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"],
+  ["database", "Database", "M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3v12c0 1.7-3.1 3-7 3s-7-1.3-7-3zM5 6c0 1.7 3.1 3 7 3s7-1.3 7-3M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"],
+  ["disk", "Storage", "M4 15h16v5H4zM4 15l3-10h10l3 10M16.5 17.5h.01"],
+  ["queue", "Queue or stream", "M5 8h14M5 16h14M5 8a2 4 0 0 0 0 8M19 8a2 4 0 0 1 0 8M19 8a2 4 0 0 0 0 8M9 12h2M13 12h2"],
+  ["screen", "Page or app", "M3 4h18v12H3zM12 16v4M8 20h8"],
+  ["terminal", "Command line", "M3 4h18v16H3zM7 9l3 3-3 3M12 15h5"],
+  ["neural", "Model", "M5 6l7-2M5 6l7 6M5 18l7-6M5 18l7 2M12 4l7 8M12 12h7M12 20l7-8M5 6h.01M5 18h.01M12 4h.01M12 12h.01M12 20h.01M19 12h.01"],
+  ["folder", "Repo", "M3 6h6l2 2h10v11H3z"],
+  ["person", "Person", "M12 4a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM6 21v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3"],
+  ["cloud", "Outside service", "M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 9.5a4.2 4.2 0 0 1 0 8.5z"],
+  ["diamond", "Decision", "M12 3l9 9-9 9-9-9z"],
+  ["tablet", "Decision record", "M6 21V9a6 6 0 0 1 12 0v12zM9 12h6M9 16h6"],
+];
+const spaceKey = document.getElementById("space-key") as HTMLElement;
+function drawKey(items: { family: Family }[]) {
+  const here = new Set(items.map((i) => i.family));
+  const rows = SHAPE_KEY.filter(([f]) => here.has(f)).map(([f, name, d]) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+    const row = el("li", null, svg, name);
+    row.dataset.shape = f;
+    return row;
+  });
+  spaceKey.replaceChildren(...rows);
+  spaceKey.hidden = !rows.length;
 }
 /** What 3D needs from the diagram on screen: every box and arrow, placed where Mermaid drew it. */
 function scene3d() {
@@ -1723,7 +1831,8 @@ function scene3d() {
     if (!b) continue;
     const p = place(g as SVGGraphicsElement);
     if (g.classList.contains("cluster")) { groups.push({ rid, title: b.title, ...p }); continue; }
-    const cls = CATS.find((c) => g.classList.contains(c));
+    // A colour fraktul gave the flat box says nothing more than the block's kind; 3D reads the box as if it had none.
+    const cls = b.autoTone ? undefined : CATS.find((c) => g.classList.contains(c));
     const title = b.target ? b.title : (g.textContent || b.box).trim().replace(/\s+/g, " ");
     const family = shapeOf(b, cls, title);
     const st = b.target ? statusOf(b.target) : undefined;
@@ -1744,9 +1853,18 @@ function scene3d() {
   });
   return { key: view().key, items, groups, edges };
 }
+/**
+ * The legend lists only what the diagram on screen uses: an entry for a colour or shape that is nowhere in sight says
+ * nothing. Services and features are code-coloured too, so "code" is listed for the other code boxes only.
+ */
+function syncLegend() {
+  const legend = document.getElementById("legend") as HTMLElement;
+  for (const row of legend.children as HTMLCollectionOf<HTMLElement>) row.hidden = !row.dataset.on!.split(" ").some((c) => current.svg?.querySelector(`g.node.${c}${c === "code" ? ":not(.is-service):not(.is-feature)" : ""}`));
+}
 function after3d() {
+  syncLegend();
   if (want3d) { want3d = false; set3d(true); return; }
-  if (in3d && F3D.shown) { F3D.build(scene3d(), { entry: entry3d }); entry3d = false; if (tour) applyTourFocus(); }
+  if (in3d && F3D.shown) { const sc = scene3d(); drawKey(sc.items); F3D.build(sc, { entry: entry3d }); entry3d = false; if (tour) applyTourFocus(); }
 }
 async function set3d(on: boolean) {
   if (on === in3d) return;
@@ -1760,6 +1878,7 @@ async function set3d(on: boolean) {
   if (!on) { F3D.hide(); return; }
   try {
     await F3D.show(space, {
+      avoid: () => (spaceKey.offsetParent ? spaceKey.getBoundingClientRect() : null),
       pick: (rid: string | null) => {
         const b = rid ? current.boxes.get(rid) ?? null : null;
         // A block that opens a level: fly into it first, then open (the next level lands with its own entry flight).
@@ -1824,15 +1943,16 @@ function homeCard() {
  * resize, not as the captions change, so the diagram stays put while the voice plays.
  */
 function sizeForCard() {
-  const was = stageEl.style.getPropertyValue("--canvas-h");
-  if (!narrowScreen.matches || tourCard.hidden) stageEl.style.removeProperty("--canvas-h");
+  // Set as the grid's rows on the element itself, over the stylesheet's default heights (explorer.css, narrow screens).
+  const was = stageEl.style.gridTemplateRows;
+  if (!narrowScreen.matches || tourCard.hidden) stageEl.style.gridTemplateRows = "";
   else {
     const top = stageEl.getBoundingClientRect().top + scrollY;
     // Under: the card's margin above it and a little room below it. Over: a little room below the diagram.
     const below = tourCard.parentElement === stageEl ? tourCard.offsetHeight + 20 : 8;
-    stageEl.style.setProperty("--canvas-h", `${Math.max(200, Math.round(innerHeight - top - below))}px`);
+    stageEl.style.gridTemplateRows = `${Math.max(200, Math.round(innerHeight - top - below))}px auto auto`;
   }
-  if (stageEl.style.getPropertyValue("--canvas-h") !== was && !in3d) fit();
+  if (stageEl.style.gridTemplateRows !== was && !in3d) fit();
 }
 homeCard();
 narrowScreen.addEventListener("change", homeCard);

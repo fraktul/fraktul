@@ -28,7 +28,10 @@ test.describe("peek", () => {
     await glideTo(page, from);
     await expect(peek).toBeVisible();
     await expect(peek.locator(".peek-mini svg")).toBeVisible();
-    const via = await centre(box(page, "Build the map"));
+    // The dip only clips the top of that box: the card stays while the pointer is near the box or the card, and a
+    // hand that wanders further off for longer than the grace is meant to lose it.
+    const below = (await box(page, "Build the map").boundingBox())!;
+    const via = { x: below.x + below.width / 2, y: below.y + 5 };
     const open = peek.getByRole("button", { name: /Open/ });
     const to = await centre(open);
     const path = [from, via, to];

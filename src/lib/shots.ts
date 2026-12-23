@@ -12,6 +12,6 @@ export const SHOTS: Shot[] = [
   { id: "source", link: `#${encodeURIComponent("fn:fraktul:src/lib/check.ts#checkModel")}`, alt: "A function level: who calls it, what it calls, and its source code in the panel" },
   { id: "traces", map: "/fraktuls/shop/", link: "#shop/checkout", alt: "A service selected on a map of an online shop; its panel lists the services that call it and the ones it calls, with call counts and latency from traces" },
   { id: "shop", map: "/fraktuls/shop/", link: "#shop", alt: "The top level of a map of an online shop: a customer, the storefront, a dozen services, a database and a queue" },
-  { id: "3d", link: "#fraktul?view=3d", alt: "The same level in 3D, seen from the ground: blocks stand as towers, gears and screens, joined by arcs of light" },
+  { id: "3d", link: "#fraktul?view=3d", alt: "The same level in 3D, seen from the ground: features stand as puzzle pieces beside a page and a person, joined by arcs of light, with a key naming the shapes" },
   { id: "3d-bird", link: "#check?view=3d&cam=bird", alt: "A level in 3D from a bird's eye view, looking down across the blocks" },
 ];

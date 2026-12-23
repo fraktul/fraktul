@@ -6,6 +6,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { dirname, join, relative } from "node:path";
+import { packageDir, VENDORED } from "../src/lib/vendor.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const OUT = join(ROOT, process.argv[2] ?? "package");
@@ -45,6 +46,26 @@ for (const rel of ["src/components/fraktul-map/fraktul-map.html", "src/pages/ind
   const p = join(OUT, rel);
   writeFileSync(p, readFileSync(p, "utf8").replace(/(data-bascik-build(?:-once)?\s+src=["'][^"']+)\.ts(["'])/g, "$1.js$2"));
 }
+
+// Mermaid, three.js and the fonts go in as the files a map serves (src/lib/vendor.ts), not as dependencies: a map
+// needs one file from each, and their packages with everything those pull in are most of an install. Each library's
+// version and licence travel with its file.
+const notes: string[] = ["These files are served beside every map fraktul builds (vendor/). They are unchanged copies from these packages:", ""];
+for (const v of VENDORED) {
+  const dest = join(OUT, "vendor", v.to);
+  mkdirSync(dirname(dest), { recursive: true });
+  // Always from the installed package, never a vendor/ folder that happens to be here: the version and licence
+  // written below are that package's.
+  const dir = packageDir(v.pkg);
+  cpSync(join(dir, v.file), dest);
+  const { version, license } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  const licence = `licenses/${v.pkg.replace(/[@/]/g, "-").replace(/^-/, "")}.txt`;
+  mkdirSync(join(OUT, "vendor", "licenses"), { recursive: true });
+  cpSync(join(dir, "LICENSE"), join(OUT, "vendor", licence));
+  notes.push(`- ${v.to}: ${v.pkg} ${version} (${license}), ${licence}`);
+}
+notes.push("", "mermaid.min.js is Mermaid's own bundle and includes the libraries Mermaid depends on, under their own licences.");
+writeFileSync(join(OUT, "vendor", "README.md"), notes.join("\n") + "\n");
 
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 const published = {

@@ -6,7 +6,7 @@
 // identity comes from a hash of the box's id (crown, setbacks, window pattern), so a block keeps its silhouette when
 // its code changes.
 
-type Family = "database" | "server" | "screen" | "terminal" | "gear" | "neural" | "document" | "person" | "cloud" | "diamond" | "package" | "folder" | "disk" | "queue" | "tablet" | "terrain" | "plain";
+type Family = "puzzle" | "database" | "server" | "screen" | "terminal" | "gear" | "neural" | "document" | "person" | "cloud" | "diamond" | "package" | "folder" | "disk" | "queue" | "tablet" | "terrain" | "plain";
 type Item3D = {
   rid: string; title: string; sub: string; family: Family; status?: string; tone: string;
   x: number; y: number; w: number; h: number; size: number | null; hash: number; drill: boolean;
@@ -14,7 +14,7 @@ type Item3D = {
 type Group3D = { rid: string; title: string; x: number; y: number; w: number; h: number };
 type Edge3D = { pts: [number, number][]; tone: string };
 type Scene3D = { key: string; items: Item3D[]; groups: Group3D[]; edges: Edge3D[] };
-type Hooks3D = { pick: (rid: string | null) => void; locked?: (on: boolean) => void; slow?: (on: boolean) => void; bird?: (on: boolean) => void };
+type Hooks3D = { /** A panel over the view that labels must not sit under (the key to the shapes). */ avoid?: () => DOMRect | null; pick: (rid: string | null) => void; locked?: (on: boolean) => void; slow?: (on: boolean) => void; bird?: (on: boolean) => void };
 
 // fraktul ships its own three.js beside the page (vendor/); the CDN is only a fallback for hosts that serve the page
 // alone (a claude.ai Artifact), where the local file is not there.
@@ -190,11 +190,17 @@ let T: any = null;
         break;
       }
       case "queue": {
-        // Messages in a channel: a row of envelopes on a rail, nearest first.
-        const n = 3 + hashBits(it.hash, 3, 3), w = fw * 1.4, bw = (w / n) * 0.72;
-        add(new T.BoxGeometry(w + 0.2, 0.08, fw * 0.5), 0, 0.04, 0, null);
-        for (let i = 0; i < n; i++) add(new T.BoxGeometry(bw, bw * 0.7, fw * 0.36), -w / 2 + (i + 0.5) * (w / n), 0.08 + bw * 0.35, 0);
-        top = 0.2 + bw * 0.7;
+        // Messages in a channel: a pipe lying on its side, open at both ends, with the messages moving through it.
+        const n = 3 + hashBits(it.hash, 3, 3), w = Math.max(2, fw * 1.6), r = Math.max(0.45, fw * 0.3), y = r + 0.3;
+        const pipe = new T.CylinderGeometry(r, r, w, 20, 1, true); pipe.rotateZ(Math.PI / 2);
+        const shell = new T.Mesh(pipe, new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(0.13), transparent: true, opacity: st === "planned" || st === "proposed" ? 0.06 : 0.35, depthWrite: false, side: T.DoubleSide }));
+        shell.position.y = y; o.add(shell);
+        for (const x of [-w / 2, -w / 6, w / 6, w / 2]) glow(new T.TorusGeometry(r, 0.018, 6, 32), x, y, 0, Math.abs(x) === w / 2 ? 0.95 : 0.4).rotation.y = Math.PI / 2;
+        const msgs: any[] = [];
+        for (let i = 0; i < n; i++) msgs.push(add(new T.BoxGeometry(r * 0.7, r * 0.5, r * 0.8), -w / 2 + (i + 0.5) * (w / n), y, 0));
+        for (const x of [-w * 0.3, w * 0.3]) add(new T.BoxGeometry(0.08, y - r, r * 1.2), x, (y - r) / 2, 0);
+        o.userData.slide = { msgs, half: w / 2 };
+        top = y + r;
         break;
       }
       case "server": {
@@ -282,6 +288,22 @@ let T: any = null;
         const s2 = add(new T.OctahedronGeometry(fw * 0.42, 0), 0, h / 2 + 0.2, 0); s2.scale.y = h / (fw * 0.84);
         o.userData.spin = s2; o.userData.spinAxis = "y"; o.userData.spinSpeed = 0.25;
         top = h + 0.2;
+        break;
+      }
+      case "puzzle": {
+        // A feature: one piece of what the product does. A jigsaw piece standing up, with a knob on top and on one
+        // side and a socket on the other, so features side by side look like they fit together. It stays square, or it
+        // stops reading as a jigsaw piece: more code makes the whole piece bigger, not taller.
+        const w = fw * (0.7 + size * 0.7), h = w, r = w * 0.2, n = r * 0.8, k = r * 0.6, d = w * 0.3;
+        const A = Math.atan2(0.8, -0.6); // the angle from a knob's centre to where its neck meets the edge
+        const shape = new T.Shape();
+        shape.moveTo(-w / 2, 0); shape.lineTo(w / 2, 0);
+        shape.lineTo(w / 2, h / 2 - n); shape.absarc(w / 2 + k, h / 2, r, -A, A, false);
+        shape.lineTo(w / 2, h); shape.lineTo(n, h); shape.absarc(0, h + k, r, A - Math.PI / 2, Math.PI * 1.5 - A, false);
+        shape.lineTo(-w / 2, h); shape.lineTo(-w / 2, h / 2 + n); shape.absarc(-w / 2 + k, h / 2, r, A, -A, true);
+        shape.closePath();
+        add(new T.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 10 }), 0, 0, -d / 2, hashBits(it.hash, 4, 3), 1, Math.max(1, Math.round(h)));
+        top = h + k + r;
         break;
       }
       case "package": {
@@ -790,7 +812,10 @@ let T: any = null;
       }
       for (const s of built.streams) if (!s.line.visible && now >= s.at) { s.line.visible = true; s.dots.forEach((d) => (d.visible = true)); }
       for (const m of built.movers) { m.t = (m.t + dt * m.sp) % 1; m.m.position.copy(m.curve.getPoint(m.t)); }
-      for (const o of built.byRid.values()) if (o.userData.spin) o.userData.spin.rotation[o.userData.spinAxis ?? "z"] += dt * (o.userData.spinSpeed ?? 0.6);
+      for (const o of built.byRid.values()) {
+        if (o.userData.spin) o.userData.spin.rotation[o.userData.spinAxis ?? "z"] += dt * (o.userData.spinSpeed ?? 0.6);
+        if (o.userData.slide) { const { msgs, half } = o.userData.slide; for (const m of msgs) { m.position.x += dt * 0.35; if (m.position.x > half) m.position.x -= half * 2; } }
+      }
       for (const o of built.flicker) { const on = Math.sin(now * 9 + o.position.x) > -0.7; o.traverse((m: any) => { if (m.isLineSegments) m.material.opacity = on ? 1 : 0.25; }); }
     }
     renderer.render(scene, camera);
@@ -816,6 +841,9 @@ let T: any = null;
       // different heights would otherwise be judged too far apart when one sits just above the other.
       placed.sort((a, b) => a.d - b.d);
       const kept: typeof placed = [];
+      // The key to the shapes counts as a label that is always there: a block's label fades rather than sit half under it.
+      const key = hooks?.avoid?.(), frame0 = key && host ? host.getBoundingClientRect() : null;
+      if (key && frame0) kept.push({ x: key.left - frame0.left + key.width / 2, y: key.bottom - frame0.top, w: key.width, h: key.height, d: 0, l: null });
       for (const p of placed) {
         const must = p.l.rid === hover || focusSet.has(p.l.rid);
         const hit = kept.some((k) => Math.abs(k.x - p.x) * 2 < k.w + p.w && Math.abs(k.y - k.h / 2 - (p.y - p.h / 2)) * 2 < k.h + p.h);

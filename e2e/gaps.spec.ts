@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { box, centre, glideTo, MAP, openMap } from "./map.ts";
+import { box, centre, glideTo, MAP, openMap, openWith } from "./map.ts";
 
 // Interactions the other specs left out: the hover card's other paths (Show, the preview, plain boxes, a pointer that
 // only passes by, a person's pace, a level that changes under it, its head in both styles), the tour card when the
@@ -20,20 +20,6 @@ async function walk(page: Page, from: { x: number; y: number }, to: { x: number;
     await page.mouse.move(from.x + ((to.x - from.x) * i) / n, from.y + ((to.y - from.y) * i) / n);
     await page.waitForTimeout(16); // the pace of the hand is what is being tested
   }
-}
-
-/** Opens the built map with its data changed by `edit` before the page's scripts read it. */
-async function openWith(page: Page, edit: (site: any) => void, hash = "") {
-  await page.route((u) => u.pathname === MAP, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.text()).replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/, (_m, open, json, close) => {
-      const S = JSON.parse(json);
-      edit(S);
-      return open + JSON.stringify(S).replace(/</g, "\\u003c") + close;
-    });
-    await route.fulfill({ response: res, body });
-  });
-  await openMap(page, hash);
 }
 
 test.describe("peek: what the card offers", () => {

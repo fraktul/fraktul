@@ -45,7 +45,9 @@ nodes:
     summary: Gives a customer their money back, in full or in part.
 ```
 
-The fraktul shows the level above each block's summary, and the [3D view](/docs/3d-view) draws each level differently.
+The fraktul shows the level above each block's summary and draws each level its own way: in a diagram a service is
+a hexagon and a feature a rounded box, and in the [3D view](/docs/3d-view) a system is a campus, a service a server
+rack and a feature a puzzle piece.
 The other kinds (`component`, `module`, `data`, `person`, `repo`, `doc`, `step`) say what a box stands for rather
 than how high up it is.
 

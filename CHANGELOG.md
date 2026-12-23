@@ -1,7 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
+The first release on npm.
+
+- **Blocks are drawn as what they are.** A block written as a plain box takes its shape and colour from the model:
+  a service is a hexagon, a feature a rounded box, data a cylinder, a person a pill, in the code, data and person
+  colours. A stated kind decides, whatever words the title has. A shape or class the diagram writes itself is kept. The legend lists only what is on screen. A box with a
+  colour class no longer has smaller text than the others.
+- **3D shows the level.** A block's stated level decides its 3D shape, whatever its title says: a system is a
+  campus, a service a server rack, a feature a puzzle piece (a feature called "Check" is no longer a gear). A queue
+  is a pipe with messages moving through it. A key in the corner names the shapes in the level on screen.
+- **A small install.** The npm package carries Mermaid, three.js and the fonts as the files a map serves, not as
+  dependencies: an install is 16 MB instead of 194 MB, and `npm audit` on a project that uses fraktul is clean.
 - **The check finishes on a big map.** The drill-down depth counts each block once, instead of every path through the
   map, so a map whose blocks open many shared blocks no longer runs for minutes (or for ever) on `fraktul check`.
 - **A model in several files.** `include: ["parts/*.yaml"]` reads more files below the model's folder, each holding
@@ -63,11 +74,6 @@
   in a page. Such a page now loads its data from `fraktul-data.js` beside it. It is a plain script, so the page still
   opens from disk. A smaller map keeps its data inside the page, and `fraktul artifact` always does.
   `FRAKTUL_DATA_FILE=1` uses the file for any map.
-
-## 0.1.0
-
-The first release on npm.
-
 - **The map.** One model file (`model.yaml`) describes a system as blocks with plain Mermaid diagrams. A box whose id
   is another block opens that block. Files, functions, who calls whom and the source are read from the code.
 - **The check.** `fraktul check` fails on a missing file, function, decision record, diagram box, narration cue or

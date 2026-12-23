@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { box, centre, glideTo, openMap } from "./map.ts";
+import { box, centre, glideTo, openMap, openWith } from "./map.ts";
 
 // The canvas and the controls around it: zoom (buttons, keys, wheel and trackpad), drag to pan, the theme and style
 // switches, the legend, the details panel toggle, refitting when the window changes, and touch.
@@ -379,7 +379,8 @@ test.describe("style", () => {
     [...svg.querySelectorAll("g.node *")].filter((s) => /url\(["']?#fk-metal/.test((s as SVGElement).style.fill)).length);
 
   test("the style picker switches between Flat and Y2K, redraws the diagram, and is remembered", async ({ page }) => {
-    await openMap(page);
+    // A level with plain boxes: the top level's are all coloured by what they are, and metal is for plain ones.
+    await openMap(page, "chaining");
     const html = page.locator("html"), pick = page.getByTestId("fraktul-map-style");
     await expect(pick).toHaveValue("flat");
     await expect(html).toHaveAttribute("data-style", "flat");
@@ -389,7 +390,7 @@ test.describe("style", () => {
     expect(await page.evaluate(() => localStorage.getItem("fraktul-style"))).toBe("y2k");
     // y2k gives district and plain boxes a brushed-metal fill when the diagram is redrawn.
     await expect.poll(() => metalShapes(page)).toBeGreaterThan(0);
-    await expect(box(page, "Model file")).toBeVisible();
+    await expect(box(page, "A box named like a block is a door")).toBeVisible();
 
     await reloadMap(page);
     await expect(html).toHaveAttribute("data-style", "y2k");
@@ -429,14 +430,82 @@ test.describe("style", () => {
 test.describe("legend", () => {
   const legend = (page: Page) => page.getByTestId("fraktul-map-canvas").getByLabel("Legend");
 
-  test("the legend names every kind of box and sits in the canvas's bottom-left corner", async ({ page }) => {
+  test("the legend names what is on screen, nothing else, and sits in the canvas's bottom-left corner", async ({ page }) => {
     await openMap(page);
     const l = legend(page);
     await expect(l).toBeVisible();
-    for (const t of ["a model does it", "code", "a person", "data", "planned", "click to open · hover to peek"]) await expect(l.getByText(t, { exact: true })).toBeVisible();
+    for (const t of ["a feature", "a person", "data", "click to open · hover to peek"]) await expect(l.getByText(t, { exact: true })).toBeVisible();
+    // The top level has no service, model step, planned box or loose code box: the legend does not list them.
+    for (const t of ["a service", "a model does it", "code", "planned", "a function"]) await expect(l.getByText(t, { exact: true })).toBeHidden();
+    // A file's level is functions: the legend follows.
+    await openMap(page, encodeURIComponent("file:fraktul:src/lib/check.ts"));
+    await expect(l.getByText("a function", { exact: true })).toBeVisible();
+    await expect(l.getByText("a feature", { exact: true })).toBeHidden();
+    await openMap(page);
     const b = (await l.boundingBox())!, c = await canvasBox(page);
     expect(b.x - c.x).toBeCloseTo(12, 0);
     expect(c.y + c.height - (b.y + b.height)).toBeCloseTo(12, 0);
+  });
+
+  test("a block written as a plain box is drawn as what it is: a feature rounded and code-coloured, data in the data colour", async ({ page }) => {
+    await openMap(page);
+    // example/model.yaml writes these boxes with no shape or class; their kind (feature, data) gives both.
+    for (const title of ["Check", "Build the map", "Publish"]) {
+      await expect(box(page, title)).toHaveClass(/\bcode\b/);
+      await expect(box(page, title)).toHaveClass(/\bis-feature\b/);
+      expect(Number(await box(page, title).locator("rect").first().getAttribute("rx"))).toBeGreaterThan(0);
+    }
+    await expect(box(page, "Model file")).toHaveClass(/\bdata\b/);
+    // A box with a colour class is the same size of text as any other (a stylesheet rule for source listings once shrank it).
+    const size = (title: string) => box(page, title).locator("foreignObject span").first().evaluate((e) => getComputedStyle(e).fontSize);
+    expect(await size("Check")).toBe(await size("Model file"));
+  });
+
+  test("a block's stated kind decides how it is drawn, whatever words its title has", async ({ page }) => {
+    // The boxes keep their labels; the blocks behind them get kinds and titles that pull the other way.
+    await openWith(page, (S) => {
+      Object.assign(S.nodes.check, { kind: "data", title: "User model" });
+      Object.assign(S.nodes.publish, { kind: "person", title: "File checker" });
+      Object.assign(S.nodes.build, { kind: "component", title: "User settings model" });
+      Object.assign(S.nodes.voice, { kind: "component", title: "Event index" });
+      Object.assign(S.nodes.page, { kind: "service", status: "external" });
+    });
+    await expect(box(page, "Check")).toHaveClass(/\bdata\b/);
+    await expect(box(page, "Check")).not.toHaveClass(/\b(human|model|fn)\b/);
+    await expect(box(page, "Publish")).toHaveClass(/\bhuman\b/);
+    await expect(box(page, "Publish")).not.toHaveClass(/\bfile\b/);
+    // A component is a code box: "user", "model", "event" and "index" in its title claim nothing.
+    for (const title of ["Build the map", "Voice tours"]) {
+      await expect(box(page, title)).toHaveClass(/\bcode\b/);
+      await expect(box(page, title)).not.toHaveClass(/\b(human|model|data)\b/);
+      await expect(box(page, title).locator("rect").first()).toBeAttached();
+    }
+    // Data is a cylinder (a path).
+    await expect(box(page, "Check").locator("path").first()).toBeAttached();
+    // An outside service is an outside box, not a hexagon, and the legend does not promise a service.
+    await expect(box(page, "The map page")).toHaveClass(/\bext\b/);
+    await expect(box(page, "The map page")).not.toHaveClass(/\bis-service\b/);
+    await expect(legend(page).getByText("a service", { exact: true })).toBeHidden();
+  });
+
+  test("what the diagram writes itself is kept: a class on its own line, a shape, a subgraph named after a block", async ({ page }) => {
+    const tok = (id: string, shape = "", cls = "") => ({ id, shape, cls });
+    await openWith(page, (S) => {
+      const d = S.diagrams["node:fraktul"];
+      S.nodes.build.kind = "service";
+      // check:::model on a line of its own; build written as a cylinder; chaining (a block) as a subgraph's id.
+      d.lines.push({ t: "\u00010\u0002", tok: [tok("check", "", ":::model")], bare: "check" });
+      for (const l of d.lines) for (const t of l.tok) if (t.id === "build" && t.shape) t.shape = '[("Build the map")]';
+      d.targets.chaining = "node:chaining";
+      d.lines.push({ t: "subgraph \u00010\u0002", tok: [tok("chaining", '["Chained"]')] }, { t: "\u00010\u0002", tok: [tok("inside", '["Inside"]')], bare: "inside" }, { t: "end", tok: [] });
+    });
+    await expect(box(page, "Check")).toHaveClass(/\bmodel\b/);
+    await expect(box(page, "Check")).not.toHaveClass(/\bcode\b/);
+    // A service the diagram drew as a cylinder is not marked as a hexagon.
+    await expect(box(page, "Build the map")).not.toHaveClass(/\bis-service\b/);
+    // The subgraph drew: Mermaid rejects a shape or class on a subgraph line, which once took the whole level down.
+    await expect(box(page, "Inside")).toBeVisible();
+    await expect(page.getByTestId("fraktul-map-canvas").locator("svg g.cluster")).toContainText("Chained");
   });
 
   for (const [name, hash] of [["the top level", ""], ["a file's functions", encodeURIComponent("file:fraktul:src/lib/build.ts")]]) {

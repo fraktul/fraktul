@@ -89,6 +89,11 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 .sw-code { background: var(--n-code); border-color: var(--n-code-line); }
 .sw-human { background: var(--n-human); border-color: var(--n-human-line); }
 .sw-data { background: var(--n-data); border-color: var(--n-data-line); }
+.sw-file { background: var(--n-file); border-color: var(--n-file-line); }
+.sw-fn { background: var(--n-fn); border-color: var(--n-fn-line); }
+.sw-ext { background: var(--n-ext); border-color: var(--n-ext-line); }
+.sw-shape { width: 18px; height: 12px; fill: var(--n-code); stroke: var(--n-code-line); stroke-width: 1.5; }
+.legend span[hidden] { display: none; }
 .sw-planned { background: transparent; border-style: dashed; border-color: var(--ink-2); }
 .sw-drill { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border-color: var(--accent); position: relative; }
 .sw-drill::after { content: ""; position: absolute; left: 3px; top: 4px; width: 5px; height: 4px; border: 1.2px solid var(--accent-ink); box-shadow: 2px -2px 0 -1px var(--accent), 2px -2px 0 0 var(--accent-ink); }
@@ -154,7 +159,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 .adrs li { font-size: 13px; }
 details summary { cursor: pointer; color: var(--accent); margin-top: 8px; font-size: 13px; }
 
-.code { font: 12px/1.55 var(--mono); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 0; overflow: auto; max-height: 70vh; white-space: pre; tab-size: 2; }
+pre.code { font: 12px/1.55 var(--mono); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 0; overflow: auto; max-height: 70vh; white-space: pre; tab-size: 2; }
 .code.numbered .ln::before { content: attr(data-n); display: inline-block; width: 4.2em; padding-right: 1em; text-align: right; color: var(--ink-2); opacity: 0.6; user-select: none; }
 pre.code:not(.numbered) { padding: 10px 12px; }
 .call { background: var(--accent-soft); border: 0; border-radius: 3px; padding: 0 2px; margin: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
@@ -396,6 +401,15 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .space-hint kbd { display: inline-block; min-width: 1.2em; margin: 0 1px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 4px; background: var(--paper); text-align: center; font: inherit; font-weight: 600; color: var(--ink); }
 /* The level of a block (system, service, feature), small above its summary. */
 .panel .level { margin: -4px 0 8px; font: 600 11px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+/* The key to the 3D shapes: top left, one row for each shape in the level. It steps aside for a tour's card, which
+   opens in the same corner, and on a narrow or short view, where the level needs the room. */
+.space-key { position: absolute; z-index: 3; left: 12px; top: 10px; display: grid; gap: 5px; margin: 0; list-style: none; padding: 8px 12px 8px 10px; font: 500 12px/1.2 var(--body); color: var(--ink-2);
+  background: color-mix(in srgb, var(--sheet) 88%, transparent); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: none; }
+.space-key[hidden] { display: none; }
+.space-key li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.space-key svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.canvas:has(> .tour-card:not([hidden])) .space-key { display: none; }
+@media (max-width: 860px), (max-height: 520px) { .space-key { display: none; } }
 /* The 3D switches sit top right, clear of the key hints along the bottom. */
 .space-tools { position: absolute; right: 12px; top: 10px; z-index: 3; display: flex; gap: 6px; }
 .lock-btn[aria-pressed="true"], :root[data-style] .lock-btn[aria-pressed="true"], .slow-btn[aria-pressed="true"], :root[data-style] .slow-btn[aria-pressed="true"], .bird-btn[aria-pressed="true"], :root[data-style] .bird-btn[aria-pressed="true"] { background: var(--ink); background-color: var(--ink); color: var(--sheet); border-color: var(--ink); }
@@ -453,10 +467,10 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .panel-hide, .panel-btn { display: none !important; }
   .stage.panel-closed { grid-template-columns: minmax(0, 1fr); }
   .panel[hidden] { display: block !important; }
-  .stage { grid-template-rows: var(--canvas-h, max(300px, 56vh)) auto auto; }
+  .stage { grid-template-rows: max(300px, 56vh) auto auto; }
   .stage > .tour-card { position: relative; left: auto !important; top: auto !important; width: auto; margin: 10px 10px 0; box-shadow: none; }
   /* During a tour the diagram gives up some height, so the card's caption and controls start on screen. */
-  .stage:has(> .tour-card:not([hidden])) { grid-template-rows: var(--canvas-h, max(240px, 42vh)) auto auto; }
+  .stage:has(> .tour-card:not([hidden])) { grid-template-rows: max(240px, 42vh) auto auto; }
   .tour-card .tour-head { cursor: default; }
   .tours { width: calc(100vw - 24px); max-width: none; }
   /* A narrow list gives the note's text the whole width, with its kind above it. */

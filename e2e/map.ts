@@ -13,6 +13,20 @@ export async function openMap(page: Page, hash = ""): Promise<void> {
   page.on("close", () => expect(errors, "page script errors").toEqual([]));
 }
 
+/** Opens the built map with its data changed by `edit` before the page's scripts read it. */
+export async function openWith(page: Page, edit: (site: any) => void, hash = "") {
+  await page.route((u) => u.pathname === MAP, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/, (_m, open, json, close) => {
+      const S = JSON.parse(json);
+      edit(S);
+      return open + JSON.stringify(S).replace(/</g, "\\u003c") + close;
+    });
+    await route.fulfill({ response: res, body });
+  });
+  await openMap(page, hash);
+}
+
 /** A diagram box on the current level, by its label. */
 export function box(page: Page, label: string | RegExp): Locator {
   return page.getByTestId("fraktul-map-canvas").locator("svg g.node").filter({ hasText: label }).first();

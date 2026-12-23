@@ -69,6 +69,9 @@ jobs:
           npx fraktul build "$GITHUB_WORKSPACE/example/model.yaml" --out "$RUNNER_TEMP/try/out"
           test -s "$RUNNER_TEMP/try/out/index.html"
           test -s "$RUNNER_TEMP/try/out/vendor/mermaid.min.js"
+          test -s "$RUNNER_TEMP/try/out/vendor/three.module.min.js"
+          # The package carries those files itself: installing it must not install the libraries.
+          test ! -e node_modules/mermaid && test ! -e node_modules/three
           test -s "$RUNNER_TEMP/try/out/vendor/fonts/inter-latin-wght-normal.woff2"
           # A new project: init writes a model that passes the check as written.
           git init -q && mkdir -p src/api && echo 'export function order() { return 1; }' > src/api/orders.ts
@@ -80,8 +83,10 @@ jobs:
     needs: test
     # Branch pushes deploy after the tests pass; main deploys without them (see the merged pull request check).
     # Only pushes to this repository deploy: a pull request never does, so a fork cannot reach the Cloudflare token.
+    # Dependabot's branches get no secrets either, so they stop after the tests instead of failing here.
     if: >-
       !cancelled() && github.event_name == 'push' && github.repository == 'fraktul/fraktul' &&
+      github.actor != 'dependabot[bot]' &&
       (github.ref == 'refs/heads/main' || needs.test.result == 'success')
     runs-on: ubuntu-latest
     permissions:
