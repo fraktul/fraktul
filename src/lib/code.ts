@@ -200,7 +200,7 @@ export function callsOf(path: string, text: string, cf: CodeFile, root: string, 
   }
   const out = new Map<string, CallTarget[]>();
   for (const f of cf.functions) {
-    const body = codeOnly(src.slice(f.line - 1, f.end).join("\n").replace(new RegExp(`^[^\\n]*?\\b${f.name}\\b`), ""), cf.lang);
+    const body = codeOnly(src.slice(f.line - 1, f.end).join("\n").replace(new RegExp(`^[^\\n]*?(?<![\\w$])${f.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w$])`), ""), cf.lang);
     const found: CallTarget[] = [];
     const add = (t: CallTarget) => { if (!found.some((x) => x.file === t.file && x.name === t.name)) found.push(t); };
     for (const m of body.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)) {

@@ -9,7 +9,7 @@ import { parse, stringify } from "yaml";
 import { checkModel, modelDepth } from "../src/lib/check.ts";
 import { parseFlowchart, plain } from "../src/lib/mermaid.ts";
 import { loadModel, matches } from "../src/lib/model.ts";
-import { readCode } from "../src/lib/code.ts";
+import { callsOf, readCode } from "../src/lib/code.ts";
 
 const EXAMPLE = join(import.meta.dirname, "..", "example", "model.yaml");
 
@@ -46,6 +46,15 @@ test("code reader: functions with generics, arrow functions, nested helpers", ()
     "export async function outer() {", "  function inner() { return twice(1); }", "  return inner();", "}"].join("\n");
   const cf = readCode("/", "x.ts", src);
   assert.deepEqual(cf.functions.map((f) => [f.name, f.line, f.end]), [["seal", 1, 3], ["twice", 4, 4], ["outer", 5, 8], ["inner", 6, 6]]);
+});
+
+test("code reader: a function named $ keeps the calls on its one line", () => {
+  // The line is cut up to the function's name before calls are read. `$` in a pattern means the end of the text,
+  // so for this name the cut once took the whole line and its calls with it.
+  const src = ["function helper() { return 1; }", "export const $ = (x: number) => helper() + x"].join("\n");
+  const cf = readCode("/", "x.ts", src);
+  const calls = callsOf("x.ts", src, cf, "/", () => null);
+  assert.deepEqual(calls.get("$")?.map((c) => c.name), ["helper"]);
 });
 
 test("the example model (fraktul itself) checks clean and drills down", () => {
@@ -159,4 +168,11 @@ test("coverage: a repo with no file to read is named once with the reason, and f
   assert.equal(plain.status, 0, plain.stdout + plain.stderr);
   assert.match(plain.stdout, /no file to read[\s\S]*repo bare: not a git repo, and it has no include/);
   assert.equal(run("--strict").status, 1);
+});
+
+test("labelText: quotes, angle brackets, percent signs and line breaks cannot end or steer a Mermaid label", async () => {
+  const { labelText } = await import("../src/lib/mermaid.ts");
+  assert.equal(labelText(`a "b" <c> 100%`), "a #quot;b#quot; #lt;c#gt; 100#37;");
+  assert.equal(labelText("%%{init: {'themeCSS': '*{display:none}'}}%%"), "#37;#37;{init: {'themeCSS': '*{display:none}'}}#37;#37;");
+  assert.equal(labelText("one\r\ntwo\nthree"), "one two three");
 });

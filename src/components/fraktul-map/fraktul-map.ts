@@ -108,6 +108,9 @@ function theme() {
 }
 
 type Assembled = { text: string; boxes: Map<string, Box> };
+// A title written into a quoted Mermaid label (the same rule as labelText in src/lib/mermaid.ts, which this file
+// cannot import): Mermaid reads `%%{init: …}%%` as configuration wherever it stands, so `%` goes in as an entity.
+const labelText = (s: string) => s.replace(/[\r\n]+/g, " ").replace(/["<>%]/g, (c) => ({ '"': "#quot;", "<": "#lt;", ">": "#gt;", "%": "#37;" })[c]!);
 /** A box written with plain square brackets, `["Title"]`: not `[[ ]]`, `[( )]`, `[/ /]` or `[\ \]`. */
 const PLAIN_BOX = /^\[(?![[(/\\])([\s\S]*)\]$/;
 
@@ -131,7 +134,7 @@ function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } =
     const block = (id: string) => {
       const target = diag.targets[id];
       const child = SITE.diagrams[target];
-      const label = (titleOf(target) || id).replace(/"/g, "#quot;");
+      const label = labelText(titleOf(target) || id);
       out.push(`${indent}subgraph ${rid(id)}["${label}"]`);
       out.push(`${indent}  direction ${child.direction === "TD" ? "TB" : child.direction}`);
       emit(child, `${rid(id)}__`, [...chain, target], indent + "  ");
@@ -156,7 +159,7 @@ function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } =
         const target = diag.targets[t.id] ?? null;
         // A block written only by id (or as block/inner) gets its title as label the first time it appears.
         let shape = t.inner ? "" : t.shape;
-        if (!shape && !labeled.has(t.id) && !shapedIds.has(t.id) && target) shape = `["${titleOf(target).replace(/"/g, "#quot;")}"]`;
+        if (!shape && !labeled.has(t.id) && !shapedIds.has(t.id) && target) shape = `["${labelText(titleOf(target))}"]`;
         if (shape) labeled.add(t.id);
         // A block drawn as a plain box takes the shape and colour of what it is (drawnAs): a service is a hexagon,
         // data a cylinder. A shape or a class the diagram wrote itself is kept.
@@ -200,7 +203,9 @@ let renderCount = 0;
 let mermaidReady = false;
 function initMermaid() {
   const th = theme();
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", themeVariables: th.base, flowchart: { htmlLabels: true, curve: "basis", useMaxWidth: false, padding: 10, nodeSpacing: 36, rankSpacing: 46 } });
+  // `secure` lists what a directive inside diagram text may not change. Mermaid's own list, plus everything that
+  // styles the drawing: labels are escaped so no directive gets in, and this holds if one ever does.
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "theme", "themeCSS", "themeVariables", "fontFamily", "darkMode", "look", "flowchart", "fontSize", "altFontFamily", "layout", "handDrawnSeed", "htmlLabels", "markdownAutoWrap", "elk"], theme: "base", themeVariables: th.base, flowchart: { htmlLabels: true, curve: "basis", useMaxWidth: false, padding: 10, nodeSpacing: 36, rankSpacing: 46 } });
   mermaidReady = true;
 }
 async function render(text: string): Promise<string> {
@@ -962,7 +967,7 @@ function codeView(f: FnInfo): HTMLElement {
   const callees = new Map(f.calls.map((c) => [SITE.fns[c].name, c]));
   const pre = el("pre", "code numbered");
   pre.dataset.testid = "fraktul-map-source";
-  const re = callees.size ? new RegExp(`\\b(${[...callees.keys()].map((n) => n.replace(/[$]/g, "\\$")).join("|")})(?=\\s*\\()`, "g") : null;
+  const re = callees.size ? new RegExp(`\\b(${[...callees.keys()].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?=\\s*\\()`, "g") : null;
   f.code.split("\n").forEach((line, i) => {
     const row = el("span", "ln");
     row.dataset.n = String(f.line + i);

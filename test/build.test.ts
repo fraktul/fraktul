@@ -24,3 +24,18 @@ test("build: a picture or PDF an anchor names has no lines and no excerpt; a tex
   assert.equal(md.excerpt, "# Notes\nOne line.\n");
   assert.equal(md.lines, 3);
 });
+
+test("build: a file name cannot carry a Mermaid directive or comment into a diagram", async () => {
+  // Mermaid reads %%{init: …}%% as its configuration wherever it stands, even inside a quoted label, and %% as a
+  // comment. A file in a mapped repo can be named anything, so the percent signs go in as entities.
+  const evil = "src/api/x%%{init_{'themeCSS'_'.panel{display_none}'}}%%.ts";
+  const path = tinyShop("directive_name", { [evil]: "export function evil() { return 1; }\n" });
+  const part = path.replace(/model\.yaml$/, "parts/api.yaml");
+  writeFileSync(part, readFileSync(part, "utf8").replace("files: [src/api/orders.ts]", `files: [src/api/orders.ts, "${evil}"]`));
+  const site = await buildSite(loadModel(path));
+  assert.ok(site.files[`file:directive_name:${evil}`]?.exists, "the file is on the map");
+  // What Mermaid is given: each line's text and the shape (with its label) of each box on it.
+  const drawn = Object.values(site.diagrams).flatMap((d) => d.lines.map((l) => l.t + l.tok.map((t) => t.shape + t.cls).join(" "))).join("\n");
+  assert.ok(drawn.includes("#37;#37;{init_"), "its name is drawn, with the percent signs as entities");
+  assert.ok(!drawn.includes("%%"), "no diagram text holds %%");
+});

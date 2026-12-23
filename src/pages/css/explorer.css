@@ -400,7 +400,7 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   background: color-mix(in srgb, var(--sheet) 88%, transparent); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: none; }
 .space-hint kbd { display: inline-block; min-width: 1.2em; margin: 0 1px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 4px; background: var(--paper); text-align: center; font: 600 11.5px/1.5 var(--mono); color: var(--ink); }
 /* The level of a block (system, service, feature), small above its summary. */
-.panel .level { margin: -4px 0 8px; font: 600 11px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.panel .level { margin: -4px 0 8px; font: 600 11px/1 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
 /* The key to the 3D shapes: top left, one row for each shape in the level. It steps aside for a tour's card, which
    opens in the same corner, and on a narrow or short view, where the level needs the room. */
 .space-key { position: absolute; z-index: 3; left: 12px; top: 10px; display: grid; gap: 5px; margin: 0; list-style: none; padding: 8px 12px 8px 10px; font: 500 12px/1.2 var(--body); color: var(--ink-2);

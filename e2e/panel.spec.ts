@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { box, centre, glideTo, MAP, openMap } from "./map.ts";
+import { box, centre, glideTo, MAP, openMap, openWith } from "./map.ts";
 
 // The details panel on the right says what you are looking at, or what you picked: a block, a file, a function, a
 // group of a big file's functions, a decision record. Everything in it is a way to go somewhere else, and it can be
@@ -255,6 +255,17 @@ test.describe("details panel: what it shows", () => {
     await openFixture(page, "check");
     await expectView(page, "Check");
     await expect(topChip(page, "proposed")).toBeVisible();
+  });
+
+  test("a called function whose name has characters a pattern reads specially still leaves the source drawn", async ({ page }) => {
+    // The code reader gives identifiers today, where only $ is special. A reader for another language may not, and
+    // a name with an unbalanced bracket would make the pattern that finds calls throw and leave no source.
+    await openWith(page, (S) => { S.fns["fn:fraktul:src/lib/model.ts#gitTop"].name = "git.Top(["; }, enc("fn:fraktul:src/lib/model.ts#loadModel"));
+    const pre = panelOf(page).locator("pre");
+    await expect(pre).toContainText("export function loadModel(");
+    // The renamed one matches nothing in the source, so it is no link; the other calls still are.
+    await expect(pre.getByRole("button", { name: "gitTop" })).toHaveCount(0);
+    expect(await pre.getByRole("button").count()).toBeGreaterThan(0);
   });
 
   test("a decision record opens in the panel, with its source, its text, and where it applies", async ({ page, context }) => {
