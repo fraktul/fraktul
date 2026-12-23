@@ -427,9 +427,11 @@ test.describe("reading a tour", () => {
       // Fitted to the area beside the card or the one under it: as wide or as tall as it, less the margins.
       const d = (await page.getByTestId("fraktul-map-canvas").locator("svg").first().boundingBox())!;
       const k = (await page.getByTestId("fraktul-map-canvas").boundingBox())!;
+      // The map keeps 8 px between the card and the area it fits the diagram to.
+      const gap = 8;
       const areas = [
-        { x: c.x + c.width, y: k.y, width: k.x + k.width - c.x - c.width, height: k.height },
-        { x: k.x, y: c.y + c.height, width: k.width, height: k.y + k.height - c.y - c.height },
+        { x: c.x + c.width + gap, y: k.y, width: k.x + k.width - c.x - c.width - gap, height: k.height },
+        { x: k.x, y: c.y + c.height + gap, width: k.width, height: k.y + k.height - c.y - c.height - gap },
       ];
       const inside = (a: typeof d) => d.x >= a.x - 1 && d.y >= a.y - 1 && d.x + d.width <= a.x + a.width + 1 && d.y + d.height <= a.y + a.height + 1;
       expect(areas.some((a) => inside(a) && (d.width >= a.width - 82 || d.height >= a.height - 82)), `stop ${step}: the diagram fills the area the card leaves`).toBe(true);
