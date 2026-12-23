@@ -9,8 +9,8 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
     ignore:
-      # Mermaid and three.js are served to the browser as they are, and the map is tested against these versions:
-      # upgrade them on purpose, not on a schedule.
+      # Mermaid and three.js are served to the browser as they are (the npm package carries the files), and the map
+      # is tested against these versions: upgrade them on purpose, not on a schedule. Security alerts still come.
       - dependency-name: mermaid
       - dependency-name: three
     groups:

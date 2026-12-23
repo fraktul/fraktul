@@ -1824,15 +1824,16 @@ function homeCard() {
  * resize, not as the captions change, so the diagram stays put while the voice plays.
  */
 function sizeForCard() {
-  const was = stageEl.style.getPropertyValue("--canvas-h");
-  if (!narrowScreen.matches || tourCard.hidden) stageEl.style.removeProperty("--canvas-h");
+  // Set as the grid's rows on the element itself, over the stylesheet's default heights (explorer.css, narrow screens).
+  const was = stageEl.style.gridTemplateRows;
+  if (!narrowScreen.matches || tourCard.hidden) stageEl.style.gridTemplateRows = "";
   else {
     const top = stageEl.getBoundingClientRect().top + scrollY;
     // Under: the card's margin above it and a little room below it. Over: a little room below the diagram.
     const below = tourCard.parentElement === stageEl ? tourCard.offsetHeight + 20 : 8;
-    stageEl.style.setProperty("--canvas-h", `${Math.max(200, Math.round(innerHeight - top - below))}px`);
+    stageEl.style.gridTemplateRows = `${Math.max(200, Math.round(innerHeight - top - below))}px auto auto`;
   }
-  if (stageEl.style.getPropertyValue("--canvas-h") !== was && !in3d) fit();
+  if (stageEl.style.gridTemplateRows !== was && !in3d) fit();
 }
 homeCard();
 narrowScreen.addEventListener("change", homeCard);

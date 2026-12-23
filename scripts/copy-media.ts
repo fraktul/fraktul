@@ -2,12 +2,11 @@
 // (<model dir>/recordings/*.webm) into the built site, beside the page, and writes fraktul.json, the map as data, and
 // for a map too big to carry its data inside the page, fraktul-data.js.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { buildSite } from "../src/lib/build.ts";
-import { FONTS } from "../src/lib/fonts.ts";
 import { mapJson } from "../src/lib/mapjson.ts";
 import { loadModel } from "../src/lib/model.ts";
+import { VENDORED, vendorSource } from "../src/lib/vendor.ts";
 import { DATA_FILE, DATA_FILE_TAG, dataFileScript, dataFileSrc } from "../src/lib/pagedata.ts";
 
 const modelDir = dirname(resolve(process.env.FRAKTUL_MODEL ?? "example/model.yaml"));
@@ -25,21 +24,11 @@ if (existsSync(rec)) {
   for (const f of readdirSync(rec).filter((x) => /\.(webm|m4a|mp3|ogg)$/.test(x))) cpSync(join(rec, f), join(out, "recordings", f));
 }
 
-// Mermaid and three.js from fraktul's own dependencies, served beside the page: the map loads no code from a CDN.
-function vendor(pkg: string, file: string) {
-  let dir = dirname(createRequire(import.meta.url).resolve(pkg));
-  while (dir !== dirname(dir) && !existsSync(join(dir, file))) dir = dirname(dir);
-  mkdirSync(join(out, "vendor"), { recursive: true });
-  cpSync(join(dir, file), join(out, "vendor", file.split("/").pop()!));
+// Mermaid, three.js and the fonts, served beside the page (src/lib/vendor.ts says where each comes from).
+for (const v of VENDORED) {
+  mkdirSync(dirname(join(out, "vendor", v.to)), { recursive: true });
+  cpSync(vendorSource(v), join(out, "vendor", v.to));
 }
-vendor("mermaid", "dist/mermaid.min.js");
-// The fonts too (src/lib/fonts.ts), under vendor/fonts/.
-for (const f of FONTS) {
-  let dir = dirname(createRequire(import.meta.url).resolve(`${f.pkg}/package.json`));
-  mkdirSync(join(out, "vendor", "fonts"), { recursive: true });
-  cpSync(join(dir, "files", f.file), join(out, "vendor", "fonts", f.file));
-}
-vendor("three", "build/three.module.min.js");
 
 // fraktul.json beside the page, for tools that read the map instead of showing it (`fraktul query --from`, an
 // assistant). Written here because this script already runs after every build, dev included; fraktul.dev's own pages

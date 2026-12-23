@@ -205,7 +205,7 @@ nodes:
         %% @link board src/components/fraktul-map/fraktul-map.ts
         %% @link space src/components/fraktul-map/map3d.ts
     anchors:
-      files: [src/components/fraktul-map/fraktul-map.ts, src/components/fraktul-map/map3d.ts, scripts/copy-media.ts, src/lib/fonts.ts]
+      files: [src/components/fraktul-map/fraktul-map.ts, src/components/fraktul-map/map3d.ts, scripts/copy-media.ts, src/lib/fonts.ts, src/lib/vendor.ts]
     notes:
       - kind: gotcha
         text: >-

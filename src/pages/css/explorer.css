@@ -453,10 +453,10 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .panel-hide, .panel-btn { display: none !important; }
   .stage.panel-closed { grid-template-columns: minmax(0, 1fr); }
   .panel[hidden] { display: block !important; }
-  .stage { grid-template-rows: var(--canvas-h, max(300px, 56vh)) auto auto; }
+  .stage { grid-template-rows: max(300px, 56vh) auto auto; }
   .stage > .tour-card { position: relative; left: auto !important; top: auto !important; width: auto; margin: 10px 10px 0; box-shadow: none; }
   /* During a tour the diagram gives up some height, so the card's caption and controls start on screen. */
-  .stage:has(> .tour-card:not([hidden])) { grid-template-rows: var(--canvas-h, max(240px, 42vh)) auto auto; }
+  .stage:has(> .tour-card:not([hidden])) { grid-template-rows: max(240px, 42vh) auto auto; }
   .tour-card .tour-head { cursor: default; }
   .tours { width: calc(100vw - 24px); max-width: none; }
   /* A narrow list gives the note's text the whole width, with its kind above it. */
