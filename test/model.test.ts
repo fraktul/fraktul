@@ -160,3 +160,10 @@ test("coverage: a repo with no file to read is named once with the reason, and f
   assert.match(plain.stdout, /no file to read[\s\S]*repo bare: not a git repo, and it has no include/);
   assert.equal(run("--strict").status, 1);
 });
+
+test("labelText: quotes, angle brackets, percent signs and line breaks cannot end or steer a Mermaid label", async () => {
+  const { labelText } = await import("../src/lib/mermaid.ts");
+  assert.equal(labelText(`a "b" <c> 100%`), "a #quot;b#quot; #lt;c#gt; 100#37;");
+  assert.equal(labelText("%%{init: {'themeCSS': '*{display:none}'}}%%"), "#37;#37;{init: {'themeCSS': '*{display:none}'}}#37;#37;");
+  assert.equal(labelText("one\r\ntwo\nthree"), "one two three");
+});

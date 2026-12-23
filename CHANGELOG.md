@@ -12,6 +12,9 @@ The first release on npm.
   campus, a service a server rack, a feature a puzzle piece (a feature called "Check" is no longer a gear). A queue
   is a pipe with messages moving through it. A key in the corner names the shapes in the level on screen. Labels are
   set in the page's own typeface, and the key hints keep a margin on both sides.
+- **A file name cannot restyle a map.** Mermaid reads `%%{init: …}%%` as its settings wherever it stands, so a file
+  or a heading comment in a mapped repo could carry one into a diagram. Percent signs in labels are written as
+  entities, and Mermaid is told that no diagram may change how it is styled.
 - **A small install.** The npm package carries Mermaid, three.js and the fonts as the files a map serves, not as
   dependencies: an install is 16 MB instead of 194 MB, and `npm audit` on a project that uses fraktul is clean.
 - **The check finishes on a big map.** The drill-down depth counts each block once, instead of every path through the

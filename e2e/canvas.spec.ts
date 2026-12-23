@@ -488,6 +488,24 @@ test.describe("legend", () => {
     await expect(legend(page).getByText("a service", { exact: true })).toBeHidden();
   });
 
+  test("a Mermaid directive in a title or a label is drawn as text and styles nothing", async ({ page }) => {
+    const css = "[data-testid=fraktul-map-panel]{display:none} .node rect{stroke-width:40px}";
+    const directive = `%%{init: {'themeCSS': '${css}'}}%%`;
+    await openWith(page, (S) => {
+      // A title goes through the label escape. The second is written straight into the diagram, as text that got
+      // past the escape would be: Mermaid is told that nothing in a diagram may change how it is styled.
+      S.nodes.check.title = `Check ${directive}`;
+      const d = S.diagrams["node:fraktul"];
+      for (const l of d.lines) for (const t of l.tok) if (t.id === "check") t.shape = "";
+      d.lines.push({ t: "\u00010\u0002", tok: [{ id: "raw", shape: `["Raw ${directive} end"]`, cls: "" }], bare: "raw" });
+    });
+    await expect(page.getByTestId("fraktul-map-panel")).toBeVisible();
+    // The title is on its box, percent signs and all.
+    await expect(box(page, "Check %%{init")).toBeVisible();
+    await expect(box(page, "Build the map").locator("rect").first()).not.toHaveCSS("stroke-width", "40px");
+    await expect(page.getByTestId("fraktul-map-canvas").locator("svg").first().locator("style")).not.toContainText("display:none");
+  });
+
   test("each kind has its shape: a service a hexagon, a step double-sided, a queue slanted, a system a heavy box", async ({ page }) => {
     await openWith(page, (S) => {
       S.nodes.check.kind = "service";

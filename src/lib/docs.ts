@@ -41,8 +41,9 @@ export function loadDocs(): Doc[] {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /**
  * The words of a piece of rendered HTML, as plain text (for a slug or a contents entry; whoever writes it into a
- * page escapes it again). Tags are stripped until none is left, since stripping one can join the pieces of another
- * (`<scr<b>ipt>`). `&amp;` is decoded last, so `&amp;lt;` comes out as the text `&lt;`, not as `<`.
+ * page escapes it again). Tags are stripped until a pass finds none; one pass is enough for this pattern, and the
+ * loop keeps that true if the pattern changes. `&amp;` is decoded last, so `&amp;lt;` comes out as the text `&lt;`,
+ * not as `<`.
  */
 export function plainText(h: string): string {
   let s = h, before: string;

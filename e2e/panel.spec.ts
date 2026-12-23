@@ -258,8 +258,8 @@ test.describe("details panel: what it shows", () => {
   });
 
   test("a called function whose name has characters a pattern reads specially still leaves the source drawn", async ({ page }) => {
-    // Names come from the code reader, in any language: an operator such as `operator()` or `a.b` must not break
-    // the pattern that finds calls in the source (an unbalanced bracket once would have thrown and left no source).
+    // The code reader gives identifiers today, where only $ is special. A reader for another language may not, and
+    // a name with an unbalanced bracket would make the pattern that finds calls throw and leave no source.
     await openWith(page, (S) => { S.fns["fn:fraktul:src/lib/model.ts#gitTop"].name = "git.Top(["; }, enc("fn:fraktul:src/lib/model.ts#loadModel"));
     const pre = panelOf(page).locator("pre");
     await expect(pre).toContainText("export function loadModel(");

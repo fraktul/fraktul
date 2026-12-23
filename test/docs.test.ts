@@ -14,7 +14,7 @@ test("docs: code is coloured, and a Mermaid diagram inside YAML is coloured as M
 
 test("docs: plain text of a heading drops every tag and decodes each entity once", () => {
   assert.equal(plainText("The <code>check</code> &amp; the <em>build</em>"), "The check & the build");
-  // Stripping one tag must not leave another put together from its pieces.
+  // No tag is left, however the pieces are nested.
   for (const h of ["a <scr<b>ipt>alert(1)</scr</b>ipt> b", "<<b>script>x</script>", "<scr<script>ipt>x"]) assert.doesNotMatch(plainText(h), /<[^>]+>/, h);
   // Text that was itself about an entity stays text: one level of decoding, not two.
   assert.equal(plainText("write &amp;lt; for a less-than sign"), "write &lt; for a less-than sign");
