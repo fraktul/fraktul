@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
+
+The first release on npm.
 
 - **Blocks are drawn as what they are.** A block written as a plain box takes its shape and colour from the model:
   a service is a hexagon, a feature a rounded box, data a cylinder, a person a pill, in the code, data and person
@@ -72,11 +74,6 @@
   in a page. Such a page now loads its data from `fraktul-data.js` beside it. It is a plain script, so the page still
   opens from disk. A smaller map keeps its data inside the page, and `fraktul artifact` always does.
   `FRAKTUL_DATA_FILE=1` uses the file for any map.
-
-## 0.1.0
-
-The first release on npm.
-
 - **The map.** One model file (`model.yaml`) describes a system as blocks with plain Mermaid diagrams. A box whose id
   is another block opens that block. Files, functions, who calls whom and the source are read from the code.
 - **The check.** `fraktul check` fails on a missing file, function, decision record, diagram box, narration cue or
