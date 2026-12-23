@@ -15,6 +15,10 @@ The first release on npm.
 - **A file name cannot restyle a map.** Mermaid reads `%%{init: …}%%` as its settings wherever it stands, so a file
   or a heading comment in a mapped repo could carry one into a diagram. Percent signs in labels are written as
   entities, and Mermaid is told that no diagram may change how it is styled.
+- **3D labels you can read.** The small line under a block's name (its size, and "click to enter") was too faint
+  where it stood in front of a coloured shape. It is lighter now and passes AA there.
+- **Functions named `$`.** The code reader lost the calls of a one-line function named `$`, because `$` means
+  something else in the pattern it used to cut the name off the line.
 - **A small install.** The npm package carries Mermaid, three.js and the fonts as the files a map serves, not as
   dependencies: an install is 16 MB instead of 194 MB, and `npm audit` on a project that uses fraktul is clean.
 - **The check finishes on a big map.** The drill-down depth counts each block once, instead of every path through the
