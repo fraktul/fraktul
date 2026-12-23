@@ -488,6 +488,40 @@ test.describe("legend", () => {
     await expect(legend(page).getByText("a service", { exact: true })).toBeHidden();
   });
 
+  test("each kind has its shape: a service a hexagon, a step double-sided, a queue slanted, a system a heavy box", async ({ page }) => {
+    await openWith(page, (S) => {
+      S.nodes.check.kind = "service";
+      S.nodes.build.kind = "step";
+      Object.assign(S.nodes.voice, { kind: "data", title: "Job queue" });
+      S.nodes.publish.kind = "system";
+    });
+    const drawn = (title: string) => box(page, title).evaluate((g) => [...g.querySelectorAll(":scope > *")].map((e) => e.tagName.toLowerCase()).join(" "));
+    // A hexagon and a slanted box are polygons; Mermaid draws a plain box as a rect.
+    await expect(box(page, "Check")).toHaveClass(/\bis-service\b/);
+    await expect(box(page, "Check").locator("polygon").first()).toBeAttached();
+    await expect(legend(page).getByText("a service", { exact: true })).toBeVisible();
+    await expect(box(page, "Build the map")).toHaveClass(/\bfn\b/);
+    await expect(box(page, "Voice tours")).toHaveClass(/\bdata\b/);
+    await expect(box(page, "Voice tours").locator("polygon").first()).toBeAttached();
+    expect(await drawn("Voice tours")).not.toBe(await drawn("The map page"));
+    // A system keeps its own heavy box and takes no kind colour.
+    await expect(box(page, "Publish")).toHaveClass(/\bdistrict\b/);
+    await expect(box(page, "Publish")).not.toHaveClass(/\b(code|is-feature)\b/);
+  });
+
+  test("a block reached only as block/inner is drawn as its kind too", async ({ page }) => {
+    const tok = (id: string, inner = "") => ({ id, shape: "", cls: "", ...(inner ? { inner } : {}) });
+    await openWith(page, (S) => {
+      // On the Model file level, an arrow to something inside Check: Check is nowhere else on this level.
+      const d = S.diagrams["node:model_file"];
+      d.targets.check = "node:check";
+      d.lines.push({ t: "\u00010\u0002 --> \u00011\u0002", tok: [tok("chaining"), tok("check", "load")] });
+    }, "model-file");
+    await expect(box(page, "Check")).toHaveClass(/\bcode\b/);
+    await expect(box(page, "Check")).toHaveClass(/\bis-feature\b/);
+    expect(Number(await box(page, "Check").locator("rect").first().getAttribute("rx"))).toBeGreaterThan(0);
+  });
+
   test("what the diagram writes itself is kept: a class on its own line, a shape, a subgraph named after a block", async ({ page }) => {
     const tok = (id: string, shape = "", cls = "") => ({ id, shape, cls });
     await openWith(page, (S) => {
