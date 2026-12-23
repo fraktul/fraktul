@@ -495,15 +495,15 @@ test.describe("legend", () => {
       Object.assign(S.nodes.voice, { kind: "data", title: "Job queue" });
       S.nodes.publish.kind = "system";
     });
-    const drawn = (title: string) => box(page, title).evaluate((g) => [...g.querySelectorAll(":scope > *")].map((e) => e.tagName.toLowerCase()).join(" "));
-    // A hexagon and a slanted box are polygons; Mermaid draws a plain box as a rect.
+    // Mermaid draws these three as polygons: a hexagon has 6 corners, a slanted box 4, a box with double sides 10.
+    const corners = (title: string) => box(page, title).locator("polygon").first().evaluate((p) => (p as SVGPolygonElement).points.length);
     await expect(box(page, "Check")).toHaveClass(/\bis-service\b/);
-    await expect(box(page, "Check").locator("polygon").first()).toBeAttached();
+    expect(await corners("Check")).toBe(6);
     await expect(legend(page).getByText("a service", { exact: true })).toBeVisible();
     await expect(box(page, "Build the map")).toHaveClass(/\bfn\b/);
+    expect(await corners("Build the map")).toBe(10);
     await expect(box(page, "Voice tours")).toHaveClass(/\bdata\b/);
-    await expect(box(page, "Voice tours").locator("polygon").first()).toBeAttached();
-    expect(await drawn("Voice tours")).not.toBe(await drawn("The map page"));
+    expect(await corners("Voice tours")).toBe(4);
     // A system keeps its own heavy box and takes no kind colour.
     await expect(box(page, "Publish")).toHaveClass(/\bdistrict\b/);
     await expect(box(page, "Publish")).not.toHaveClass(/\b(code|is-feature)\b/);
