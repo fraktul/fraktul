@@ -1672,8 +1672,10 @@ const CATS = ["model", "code", "human", "data", "ext", "fn", "fnx", "file", "dis
 // 3D draws each box as what it is. A block whose model entry states its level is drawn as that level, whatever its
 // title says: a system as a campus, a service as a server rack, a feature as a puzzle piece (files are pages and
 // functions are gears, from the code). So a feature called "Check" is not a gear, and one look at a level says how
-// high up you are. For every other box the words in its title say what it is (a database as stacked disks, a page as
-// a screen, a model as a small neural net), then its Mermaid shape, then the block's kind, then its colour class.
+// high up you are. A block that states another kind (data, person, step, doc, repo) is drawn as that kind: a title's
+// words never overrule what the model says, so data called "Model file" is not a page. For every other box the words
+// in its title say what it is (a database as stacked disks, a page as a screen, a model as a small neural net), then
+// its Mermaid shape, then its colour class.
 const WORD_SHAPE: [RegExp, Family][] = [
   [/\b(db|database|sql|postgres|mysql|sqlite|mongo|table|tables|index|warehouse|store|cache|redis|ledger)\b/i, "database"],
   [/\b(disk|disks|storage|bucket|blob|s3|volume|drive|archive|backup|filesystem)\b/i, "disk"],
@@ -1689,7 +1691,24 @@ const WORD_SHAPE: [RegExp, Family][] = [
 ];
 /** The kinds that name a level of the ladder (content/docs/05-levels.md). These decide the shape on their own. */
 const LEVEL_SHAPE: Record<string, Family> = { district: "terrain", system: "terrain", service: "server", feature: "puzzle" };
-const KIND_SHAPE: Record<string, Family> = { component: "package", module: "package", data: "database", person: "person", service: "server", repo: "folder", doc: "document", step: "gear" };
+/** The other kinds that say what a block is. Data stays data, but its title may say which store: a disk, a queue. */
+const KIND_SHAPE: Record<string, Family> = { data: "database", person: "person", repo: "folder", doc: "document", step: "gear" };
+const STORES: Family[] = ["database", "disk", "queue"];
+/** The first family the words of a title name, if any. */
+function wordFamily(text: string): Family | null {
+  for (const [re, f] of WORD_SHAPE) if (re.test(text)) return f;
+  return null;
+}
+/** The shape a block's stated kind gives it, or null when the kind (component, module, none) leaves it open. */
+function kindFamily(kind: string | undefined, text: string): Family | null {
+  if (!kind) return null;
+  if (LEVEL_SHAPE[kind]) return LEVEL_SHAPE[kind];
+  if (kind === "data") {
+    const w = wordFamily(text);
+    return w && STORES.includes(w) ? w : "database";
+  }
+  return KIND_SHAPE[kind] ?? null;
+}
 const CLASS_SHAPE: Record<string, Family> = { human: "person", data: "database", ext: "cloud", model: "neural", code: "package", file: "document", fn: "gear", fnx: "gear", district: "terrain" };
 const SHAPE_TONE: Partial<Record<Family, string>> = { person: "human", database: "data", disk: "data", queue: "data", cloud: "ext", document: "file", gear: "fn", terrain: "district", neural: "model", tablet: "plain", server: "code", puzzle: "code", screen: "code", terminal: "code", package: "code", folder: "file" };
 /** The Mermaid shape a box was written with ("[(", "{", "([", "[[" …), from the parsed diagram. */
@@ -1709,14 +1728,20 @@ function linesOf(target: string | null): number | null {
   const sum = n.anchors.filter((a) => a.key.startsWith("file:")).reduce((t, a) => t + (SITE.files[a.key]?.lines ?? 0), 0);
   return sum || null;
 }
-/** What a block is, from its model entry alone: its level if it states one, else the words in its title, else its kind. */
+/**
+ * What a block is, from its model entry alone, for the flat diagram. Its kind decides. A component or a block with no
+ * kind is a plain code box unless its title names a store (a database, a disk, a queue): the flat diagram's colours
+ * each claim something (a person, a model), so a word like "user" or "model" in a title must not pick one.
+ */
 function blockFamily(target: string, box: string): Family | null {
   const n = nodeOf(target);
   if (!n) return null;
   if (n.status === "external") return "cloud";
-  if (n.kind && LEVEL_SHAPE[n.kind]) return LEVEL_SHAPE[n.kind];
-  for (const [re, f] of WORD_SHAPE) if (re.test(`${n.title} ${box.replace(/_/g, " ")}`)) return f;
-  return (n.kind && KIND_SHAPE[n.kind]) || "package";
+  const text = `${n.title} ${box.replace(/_/g, " ")}`;
+  const stated = kindFamily(n.kind, text);
+  if (stated) return stated;
+  const w = wordFamily(text);
+  return w && STORES.includes(w) ? w : "package";
 }
 // The flat diagram's shape for each family, as Mermaid brackets: the same idea 3D draws in full. The rest stay boxes.
 const FLAT_SHAPE: Partial<Record<Family, [string, string]>> = {
@@ -1738,13 +1763,15 @@ function shapeOf(b: Box, cls: string | undefined, title: string): Family {
   if (b.target?.startsWith("part:")) return "folder";
   if (n?.status === "external" || cls === "ext") return "cloud";
   if (cls === "human") return "person";
-  if (n?.kind && LEVEL_SHAPE[n.kind]) return LEVEL_SHAPE[n.kind];
+  const text = `${title} ${b.box.replace(/_/g, " ")}`;
+  const stated = kindFamily(n?.kind, text);
+  if (stated) return stated;
   const shape = mermaidShape(b);
   if (shape.startsWith("[(")) return /disk|storage|bucket|volume|drive/i.test(title) ? "disk" : "database";
   if (shape.startsWith("{")) return "diamond";
   if (shape.startsWith("[[")) return "gear";
-  for (const [re, f] of WORD_SHAPE) if (re.test(`${title} ${b.box.replace(/_/g, " ")}`)) return f;
-  if (n?.kind && KIND_SHAPE[n.kind]) return KIND_SHAPE[n.kind];
+  const w = wordFamily(text);
+  if (w) return w;
   if (cls && CLASS_SHAPE[cls]) return CLASS_SHAPE[cls];
   return b.target ? "package" : "plain";
 }

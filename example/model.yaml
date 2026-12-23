@@ -30,7 +30,7 @@ nodes:
     diagram: |
       flowchart LR
         author(["You write model.yaml"]):::human
-        model_file["Model file"]:::data
+        model_file["Model file"]
         check["Check"]
         build["Build the map"]
         page["The map page"]

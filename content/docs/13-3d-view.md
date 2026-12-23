@@ -44,8 +44,10 @@ Nothing in 3D is decoration that could mislead. Meaning comes from the model and
 - **A level looks like its level.** A block whose `kind` names a level is drawn as that level, whatever its title
   says: a system as a campus, a service as a server rack, a feature as a puzzle piece. Files are pages and functions
   are gears, read from the code. One look at a level says how high up you are.
-- **Everything else looks like what it is.** For any other box fraktul reads the words in it first, then the Mermaid
-  shape it was written with, then the block's `kind`, then its colour class.
+- **A stated kind is believed.** A block of `kind: data`, `person`, `step`, `doc` or `repo` is drawn as that, whatever
+  its title says: data called "Model file" is a store, not a page.
+- **Everything else looks like what it is.** For any other box (a component, a box that is no block) fraktul reads
+  the Mermaid shape it was written with, then the words in it, then its colour class.
 - **A key in the corner names the shapes** in the level on screen, so nobody has to learn this table.
 
 | It is | Drawn as | Picked up from |

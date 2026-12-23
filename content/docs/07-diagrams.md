@@ -105,16 +105,20 @@ address. Without `view=3d` a link opens the flat, 2D view.
 
 ## Shapes and colours
 
-A box that is a block needs neither: fraktul draws it as what the model says it is.
+A box that is a block needs neither: fraktul draws it as what the model says it is. The block's `kind` decides,
+whatever words its title has.
 
 | The block is | Drawn as | Colour |
 |---|---|---|
 | `kind: service` | a hexagon | code |
 | `kind: feature` | a rounded box | code |
-| `kind: data`, or a title that says database, store or cache | a cylinder | data |
-| a title that says queue, stream or events | a slanted box | data |
+| `kind: data` | a cylinder | data |
+| `kind: data` with a title that says queue, stream or events | a slanted box | data |
 | `kind: person` | a pill | a person |
 | `kind: step` | a box with double sides | a function |
+| `kind: doc` or `kind: repo` | a box | a file |
+| `kind: component`, `kind: module` or no kind | a box | code |
+| the same, with a title that says database, store, cache, disk or queue | a cylinder or a slanted box | data |
 | `status: external` | a box | outside |
 | `kind: system` | a heavy box | its own |
 

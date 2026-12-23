@@ -6,7 +6,7 @@ The first release on npm.
 
 - **Blocks are drawn as what they are.** A block written as a plain box takes its shape and colour from the model:
   a service is a hexagon, a feature a rounded box, data a cylinder, a person a pill, in the code, data and person
-  colours. A shape or class the diagram writes itself is kept. The legend lists only what is on screen. A box with a
+  colours. A stated kind decides, whatever words the title has. A shape or class the diagram writes itself is kept. The legend lists only what is on screen. A box with a
   colour class no longer has smaller text than the others.
 - **3D shows the level.** A block's stated level decides its 3D shape, whatever its title says: a system is a
   campus, a service a server rack, a feature a puzzle piece (a feature called "Check" is no longer a gear). A queue

@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { box, centre, glideTo, openMap } from "./map.ts";
+import { box, centre, glideTo, openMap, openWith } from "./map.ts";
 
 // The canvas and the controls around it: zoom (buttons, keys, wheel and trackpad), drag to pan, the theme and style
 // switches, the legend, the details panel toggle, refitting when the window changes, and touch.
@@ -449,7 +449,7 @@ test.describe("legend", () => {
 
   test("a block written as a plain box is drawn as what it is: a feature rounded and code-coloured, data in the data colour", async ({ page }) => {
     await openMap(page);
-    // example/model.yaml writes these boxes by id alone; their kind (feature, data) gives the shape and the colour.
+    // example/model.yaml writes these boxes with no shape or class; their kind (feature, data) gives both.
     for (const title of ["Check", "Build the map", "Publish"]) {
       await expect(box(page, title)).toHaveClass(/\bcode\b/);
       await expect(box(page, title)).toHaveClass(/\bis-feature\b/);
@@ -459,6 +459,27 @@ test.describe("legend", () => {
     // A box with a colour class is the same size of text as any other (a stylesheet rule for source listings once shrank it).
     const size = (title: string) => box(page, title).locator("foreignObject span").first().evaluate((e) => getComputedStyle(e).fontSize);
     expect(await size("Check")).toBe(await size("Model file"));
+  });
+
+  test("a block's stated kind decides how it is drawn, whatever words its title has", async ({ page }) => {
+    // The boxes keep their labels; the blocks behind them get kinds and titles that pull the other way.
+    await openWith(page, (S) => {
+      Object.assign(S.nodes.check, { kind: "data", title: "User model" });
+      Object.assign(S.nodes.publish, { kind: "person", title: "File checker" });
+      Object.assign(S.nodes.build, { kind: "component", title: "User settings model" });
+      Object.assign(S.nodes.voice, { kind: "component", title: "Job queue" });
+    });
+    await expect(box(page, "Check")).toHaveClass(/\bdata\b/);
+    await expect(box(page, "Check")).not.toHaveClass(/\b(human|model|fn)\b/);
+    await expect(box(page, "Publish")).toHaveClass(/\bhuman\b/);
+    await expect(box(page, "Publish")).not.toHaveClass(/\bfile\b/);
+    // A component is a code box: "user" and "model" in its title claim nothing. Only a store's name changes it.
+    await expect(box(page, "Build the map")).toHaveClass(/\bcode\b/);
+    await expect(box(page, "Build the map")).not.toHaveClass(/\b(human|model)\b/);
+    await expect(box(page, "Voice tours")).toHaveClass(/\bdata\b/);
+    // Data is a cylinder (a path), a component a box (a rect).
+    await expect(box(page, "Check").locator("path").first()).toBeAttached();
+    await expect(box(page, "Build the map").locator("rect").first()).toBeAttached();
   });
 
   for (const [name, hash] of [["the top level", ""], ["a file's functions", encodeURIComponent("file:fraktul:src/lib/build.ts")]]) {
