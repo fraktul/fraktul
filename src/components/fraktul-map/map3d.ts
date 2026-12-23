@@ -812,8 +812,10 @@ let T: any = null;
       }
       for (const s of built.streams) if (!s.line.visible && now >= s.at) { s.line.visible = true; s.dots.forEach((d) => (d.visible = true)); }
       for (const m of built.movers) { m.t = (m.t + dt * m.sp) % 1; m.m.position.copy(m.curve.getPoint(m.t)); }
-      for (const o of built.byRid.values()) if (o.userData.spin) o.userData.spin.rotation[o.userData.spinAxis ?? "z"] += dt * (o.userData.spinSpeed ?? 0.6);
-      for (const o of built.byRid.values()) if (o.userData.slide) { const { msgs, half } = o.userData.slide; for (const m of msgs) { m.position.x += dt * 0.35; if (m.position.x > half) m.position.x -= half * 2; } }
+      for (const o of built.byRid.values()) {
+        if (o.userData.spin) o.userData.spin.rotation[o.userData.spinAxis ?? "z"] += dt * (o.userData.spinSpeed ?? 0.6);
+        if (o.userData.slide) { const { msgs, half } = o.userData.slide; for (const m of msgs) { m.position.x += dt * 0.35; if (m.position.x > half) m.position.x -= half * 2; } }
+      }
       for (const o of built.flicker) { const on = Math.sin(now * 9 + o.position.x) > -0.7; o.traverse((m: any) => { if (m.isLineSegments) m.material.opacity = on ? 1 : 0.25; }); }
     }
     renderer.render(scene, camera);

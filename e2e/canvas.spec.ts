@@ -467,19 +467,45 @@ test.describe("legend", () => {
       Object.assign(S.nodes.check, { kind: "data", title: "User model" });
       Object.assign(S.nodes.publish, { kind: "person", title: "File checker" });
       Object.assign(S.nodes.build, { kind: "component", title: "User settings model" });
-      Object.assign(S.nodes.voice, { kind: "component", title: "Job queue" });
+      Object.assign(S.nodes.voice, { kind: "component", title: "Event index" });
+      Object.assign(S.nodes.page, { kind: "service", status: "external" });
     });
     await expect(box(page, "Check")).toHaveClass(/\bdata\b/);
     await expect(box(page, "Check")).not.toHaveClass(/\b(human|model|fn)\b/);
     await expect(box(page, "Publish")).toHaveClass(/\bhuman\b/);
     await expect(box(page, "Publish")).not.toHaveClass(/\bfile\b/);
-    // A component is a code box: "user" and "model" in its title claim nothing. Only a store's name changes it.
-    await expect(box(page, "Build the map")).toHaveClass(/\bcode\b/);
-    await expect(box(page, "Build the map")).not.toHaveClass(/\b(human|model)\b/);
-    await expect(box(page, "Voice tours")).toHaveClass(/\bdata\b/);
-    // Data is a cylinder (a path), a component a box (a rect).
+    // A component is a code box: "user", "model", "event" and "index" in its title claim nothing.
+    for (const title of ["Build the map", "Voice tours"]) {
+      await expect(box(page, title)).toHaveClass(/\bcode\b/);
+      await expect(box(page, title)).not.toHaveClass(/\b(human|model|data)\b/);
+      await expect(box(page, title).locator("rect").first()).toBeAttached();
+    }
+    // Data is a cylinder (a path).
     await expect(box(page, "Check").locator("path").first()).toBeAttached();
-    await expect(box(page, "Build the map").locator("rect").first()).toBeAttached();
+    // An outside service is an outside box, not a hexagon, and the legend does not promise a service.
+    await expect(box(page, "The map page")).toHaveClass(/\bext\b/);
+    await expect(box(page, "The map page")).not.toHaveClass(/\bis-service\b/);
+    await expect(legend(page).getByText("a service", { exact: true })).toBeHidden();
+  });
+
+  test("what the diagram writes itself is kept: a class on its own line, a shape, a subgraph named after a block", async ({ page }) => {
+    const tok = (id: string, shape = "", cls = "") => ({ id, shape, cls });
+    await openWith(page, (S) => {
+      const d = S.diagrams["node:fraktul"];
+      S.nodes.build.kind = "service";
+      // check:::model on a line of its own; build written as a cylinder; chaining (a block) as a subgraph's id.
+      d.lines.push({ t: "\u00010\u0002", tok: [tok("check", "", ":::model")], bare: "check" });
+      for (const l of d.lines) for (const t of l.tok) if (t.id === "build" && t.shape) t.shape = '[("Build the map")]';
+      d.targets.chaining = "node:chaining";
+      d.lines.push({ t: "subgraph \u00010\u0002", tok: [tok("chaining", '["Chained"]')] }, { t: "\u00010\u0002", tok: [tok("inside", '["Inside"]')], bare: "inside" }, { t: "end", tok: [] });
+    });
+    await expect(box(page, "Check")).toHaveClass(/\bmodel\b/);
+    await expect(box(page, "Check")).not.toHaveClass(/\bcode\b/);
+    // A service the diagram drew as a cylinder is not marked as a hexagon.
+    await expect(box(page, "Build the map")).not.toHaveClass(/\bis-service\b/);
+    // The subgraph drew: Mermaid rejects a shape or class on a subgraph line, which once took the whole level down.
+    await expect(box(page, "Inside")).toBeVisible();
+    await expect(page.getByTestId("fraktul-map-canvas").locator("svg g.cluster")).toContainText("Chained");
   });
 
   for (const [name, hash] of [["the top level", ""], ["a file's functions", encodeURIComponent("file:fraktul:src/lib/build.ts")]]) {

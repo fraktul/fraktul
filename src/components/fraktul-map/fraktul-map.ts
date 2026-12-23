@@ -22,7 +22,7 @@ type Site = {
   tours: Tour[];
 };
 type View = { key: string; expanded: string[] };
-type Box = { rid: string; target: string | null; box: string; title: string; expandable: boolean; expanded: boolean };
+type Box = { rid: string; target: string | null; box: string; title: string; expandable: boolean; expanded: boolean; /** Its colour class was given by fraktul, not written in the diagram. */ autoTone?: boolean };
 
 declare const mermaid: any;
 /** A touch screen without a mouse: no hover, no keyboard shortcuts, no mouse lock, no recording. */
@@ -108,6 +108,8 @@ function theme() {
 }
 
 type Assembled = { text: string; boxes: Map<string, Box> };
+/** A box written with plain square brackets, `["Title"]`: not `[[ ]]`, `[( )]`, `[/ /]` or `[\ \]`. */
+const PLAIN_BOX = /^\[(?![[(/\\])([\s\S]*)\]$/;
 
 function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } = {}): Assembled {
   const d = SITE.diagrams[key];
@@ -120,8 +122,10 @@ function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } =
     const declared = new Set<string>();
     const labeled = new Set<string>();
     const shapedIds = new Set(diag.lines.flatMap((l) => l.tok.filter((t) => t.shape && !t.inner).map((t) => t.id)));
-    // Boxes a `class a,b name` line colours: those keep the colour they were given.
-    const classed = new Set(diag.lines.filter((l) => l.kind === "class").flatMap((l) => l.tok.map((t) => t.id)));
+    // Boxes the diagram colours itself, by `id:::name` on any line or a `class a,b name` line: those keep that colour.
+    const classed = new Set(diag.lines.flatMap((l) => l.tok.filter((t) => l.kind === "class" || t.cls).map((t) => t.id)));
+    // Boxes the diagram gave a Mermaid shape of its own: those keep it, and are not marked as a level they do not look like.
+    const ownShape = new Set(diag.lines.flatMap((l) => l.tok.filter((t) => t.shape && !t.inner && !PLAIN_BOX.test(t.shape)).map((t) => t.id)));
     const rid = (id: string) => `${prefix}${id}`;
     const isExp = (id: string) => !opts.mini && expanded.has(rid(id)) && hasDiagram(diag.targets[id]) && !chain.includes(diag.targets[id]);
     const block = (id: string) => {
@@ -141,6 +145,8 @@ function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } =
         if (!keep.length) continue;
         if (line.kind === "class") { out.push(`${indent}class ${keep.map((t) => rid(t.id)).join(",")} ${line.t.split(" ").pop()}`); continue; }
       }
+      // A subgraph may carry a block's id; Mermaid takes no shape or class on that line.
+      const group = /^subgraph\b/.test(line.t);
       if (line.bare && isExp(line.bare)) { if (!declared.has(line.bare)) block(line.bare); continue; }
       for (const t of line.tok) if (isExp(t.id) && !declared.has(t.id)) block(t.id);
       const text = line.t.replace(/\u0001(\d+)\u0002/g, (_m, i) => {
@@ -155,15 +161,16 @@ function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } =
         // A block drawn as a plain box takes the shape and colour of what it is (drawnAs): a service is a hexagon,
         // data a cylinder. A shape or a class the diagram wrote itself is kept.
         let cls = t.inner ? "" : t.cls;
-        const as = target && !t.inner ? drawnAs(target, t.id) : null;
+        const as = target && !group ? drawnAs(target, t.id) : null;
+        const autoTone = !!as?.tone && !classed.has(t.id);
         if (as) {
-          const plain = shape.match(/^\[(?![[(/\\])([\s\S]*)\]$/);
+          const plain = shape.match(PLAIN_BOX);
           if (plain && as.wrap) shape = as.wrap[0] + plain[1] + as.wrap[1];
-          if (!cls && !classed.has(t.id) && shape && as.tone) cls = `:::${as.tone}`;
-          if (as.level && !boxes.has(rid(t.id))) levels[as.level].push(rid(t.id));
+          if (autoTone && shape) cls = `:::${as.tone}`;
+          if (as.level && !ownShape.has(t.id) && !boxes.has(rid(t.id))) levels[as.level].push(rid(t.id));
         }
         if (!boxes.has(rid(t.id))) {
-          boxes.set(rid(t.id), { rid: rid(t.id), target, box: t.id, title: target ? titleOf(target) : t.id, expandable: hasDiagram(target) && !chain.includes(target!) && !!target && kindOf(target) === "node", expanded: false });
+          boxes.set(rid(t.id), { rid: rid(t.id), target, box: t.id, title: target ? titleOf(target) : t.id, expandable: hasDiagram(target) && !chain.includes(target!) && !!target && kindOf(target) === "node", expanded: false, autoTone });
           if (openable(target) && target !== key) drill.push(rid(t.id));
           const st = target ? statusOf(target) : undefined;
           if (st === "planned") planned.push(rid(t.id));
@@ -1729,19 +1736,15 @@ function linesOf(target: string | null): number | null {
   return sum || null;
 }
 /**
- * What a block is, from its model entry alone, for the flat diagram. Its kind decides. A component or a block with no
- * kind is a plain code box unless its title names a store (a database, a disk, a queue): the flat diagram's colours
- * each claim something (a person, a model), so a word like "user" or "model" in a title must not pick one.
+ * What a block is, from its model entry alone, for the flat diagram. Its kind decides; a component or a block with no
+ * kind is a plain code box. The flat diagram's shapes and colours each claim something (a person, a store), so a word
+ * in a title ("user", "index", "events") must not pick one. Only an outside service comes before the kind.
  */
 function blockFamily(target: string, box: string): Family | null {
   const n = nodeOf(target);
   if (!n) return null;
   if (n.status === "external") return "cloud";
-  const text = `${n.title} ${box.replace(/_/g, " ")}`;
-  const stated = kindFamily(n.kind, text);
-  if (stated) return stated;
-  const w = wordFamily(text);
-  return w && STORES.includes(w) ? w : "package";
+  return kindFamily(n.kind, `${n.title} ${box.replace(/_/g, " ")}`) ?? "package";
 }
 // The flat diagram's shape for each family, as Mermaid brackets: the same idea 3D draws in full. The rest stay boxes.
 const FLAT_SHAPE: Partial<Record<Family, [string, string]>> = {
@@ -1751,9 +1754,9 @@ const FLAT_SHAPE: Partial<Record<Family, [string, string]>> = {
 function drawnAs(target: string, box: string): { wrap?: [string, string]; tone?: string; level?: string } | null {
   const f = blockFamily(target, box);
   if (!f) return null;
-  const kind = nodeOf(target)?.kind ?? "";
-  // A system keeps its own heavy box (the district class, added by assemble).
-  return { wrap: FLAT_SHAPE[f], tone: f === "terrain" ? undefined : SHAPE_TONE[f], level: kind === "service" || kind === "feature" ? kind : undefined };
+  // A system keeps its own heavy box (the district class, added by assemble). The level is named only for a block
+  // drawn as one: an outside service is a plain "outside" box, so the legend must not show a hexagon for it.
+  return { wrap: FLAT_SHAPE[f], tone: f === "terrain" ? undefined : SHAPE_TONE[f], level: f === "server" ? "service" : f === "puzzle" ? "feature" : undefined };
 }
 function shapeOf(b: Box, cls: string | undefined, title: string): Family {
   const n = b.target ? nodeOf(b.target) : undefined;
@@ -1828,7 +1831,8 @@ function scene3d() {
     if (!b) continue;
     const p = place(g as SVGGraphicsElement);
     if (g.classList.contains("cluster")) { groups.push({ rid, title: b.title, ...p }); continue; }
-    const cls = CATS.find((c) => g.classList.contains(c));
+    // A colour fraktul gave the flat box says nothing more than the block's kind; 3D reads the box as if it had none.
+    const cls = b.autoTone ? undefined : CATS.find((c) => g.classList.contains(c));
     const title = b.target ? b.title : (g.textContent || b.box).trim().replace(/\s+/g, " ");
     const family = shapeOf(b, cls, title);
     const st = b.target ? statusOf(b.target) : undefined;

@@ -118,12 +118,12 @@ whatever words its title has.
 | `kind: step` | a box with double sides | a function |
 | `kind: doc` or `kind: repo` | a box | a file |
 | `kind: component`, `kind: module` or no kind | a box | code |
-| the same, with a title that says database, store, cache, disk or queue | a cylinder or a slanted box | data |
-| `status: external` | a box | outside |
+| `status: external`, whatever its kind | a box | outside |
 | `kind: system` | a heavy box | its own |
 
 Write the box by its id alone (`checkout`) or as a plain box (`checkout["Checkout"]`) and it takes that shape and
-colour. A Mermaid shape or a class you write yourself is kept: `checkout{{"Checkout"}}:::model` stays as written.
+colour. A Mermaid shape or a class you write yourself is kept, on the box or on a line of its own
+(`checkout:::model`, `class checkout model`): `checkout{{"Checkout"}}:::model` stays as written.
 The [3D view](/docs/3d-view) draws the same things in full, and the legend under the diagram lists only the shapes
 and colours on screen.
 

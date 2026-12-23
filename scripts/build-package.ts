@@ -6,7 +6,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { dirname, join, relative } from "node:path";
-import { packageDir, VENDORED, vendorSource } from "../src/lib/vendor.ts";
+import { packageDir, VENDORED } from "../src/lib/vendor.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const OUT = join(ROOT, process.argv[2] ?? "package");
@@ -54,8 +54,10 @@ const notes: string[] = ["These files are served beside every map fraktul builds
 for (const v of VENDORED) {
   const dest = join(OUT, "vendor", v.to);
   mkdirSync(dirname(dest), { recursive: true });
-  cpSync(vendorSource(v), dest);
+  // Always from the installed package, never a vendor/ folder that happens to be here: the version and licence
+  // written below are that package's.
   const dir = packageDir(v.pkg);
+  cpSync(join(dir, v.file), dest);
   const { version, license } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   const licence = `licenses/${v.pkg.replace(/[@/]/g, "-").replace(/^-/, "")}.txt`;
   mkdirSync(join(OUT, "vendor", "licenses"), { recursive: true });
