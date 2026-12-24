@@ -2344,7 +2344,12 @@ function start() {
   } catch { /* the map still draws once Mermaid is here */ }
   const s = document.createElement("script");
   s.src = MERMAID_URL;
-  s.addEventListener("load", () => { stack = []; fromHash(); });
+  // Mermaid's file is written for browsers from 2023 on (Safari 16.4). An older one fetches it, cannot read it, and
+  // still says it loaded; drawing would then fail on every level and blame the diagram.
+  s.addEventListener("load", () => {
+    if (typeof mermaid === "undefined") { board.replaceChildren(el("p", "error", "This browser is too old to draw the map. It needs Safari 16.4 or later, or a current Chrome, Edge or Firefox.")); return; }
+    stack = []; fromHash();
+  });
   s.addEventListener("error", () => board.replaceChildren(el("p", "error", "Mermaid did not load (vendor/mermaid.min.js is missing next to this page). Rebuild the map.")));
   document.head.append(s);
 }

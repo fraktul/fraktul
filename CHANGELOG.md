@@ -16,7 +16,8 @@ The first release on npm.
   Mermaid's `<b>`, `<i>`, `<u>`, `<s>`, `<sub>`, `<sup>` and `<br/>` still work
   in a label. A link in a label keeps its words and is no longer a link, and other HTML is shown as written; Mermaid
   says in the browser's console what it did not draw. Every box answers Enter and Space. The install no longer
-  carries KaTeX or DOMPurify.
+  carries KaTeX or DOMPurify. A map needs a browser from 2023 or later (Safari 16.4, or a current Chrome, Edge or
+  Firefox); an older one is told so in place of the diagram.
 - **A file name cannot restyle a map.** Mermaid reads `%%{init: …}%%` as its settings wherever it stands, so a file
   or a heading comment in a mapped repo could carry one into a diagram. Percent signs and backticks in labels are
   written as entities, and Mermaid is told that no diagram may change its colours, fonts or layout settings.

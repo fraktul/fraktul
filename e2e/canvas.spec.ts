@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { box, centre, glideTo, openMap, openWith } from "./map.ts";
+import { box, centre, glideTo, MAP, openMap, openWith } from "./map.ts";
 
 // The canvas and the controls around it: zoom (buttons, keys, wheel and trackpad), drag to pan, the theme and style
 // switches, the legend, the details panel toggle, refitting when the window changes, and touch.
@@ -722,6 +722,17 @@ test.describe("legend", () => {
     }
   });
 
+  test("a browser too old to read Mermaid's file is told so, and no diagram is blamed", async ({ page }) => {
+    // Such a browser fetches the file, stops at syntax it does not know, and reports the script as loaded.
+    await page.route("**/vendor/mermaid.min.js", (route) => route.fulfill({ contentType: "text/javascript", body: "var x = /(?<!a)b/; ((" }));
+    await page.goto(MAP);
+    const canvas = page.getByTestId("fraktul-map-canvas");
+    await expect(canvas).toContainText("This browser is too old to draw the map");
+    await expect(canvas).not.toContainText("Mermaid error");
+    // The rest of the page is there: the panel says what the map is.
+    await expect(page.getByTestId("fraktul-map-panel")).toContainText("fraktul");
+  });
+
   test("a box may be named anything: one with a word the cleaner looks for still works", async ({ page }) => {
     // The cleaner once took `data-id` off any box whose id held "expression", and the box was drawn but dead.
     const ids = ["expression_parser", "image_store", "javascript_url", "import_script"];
@@ -756,7 +767,7 @@ test.describe("legend", () => {
     // attributes that run or fetch. None of it may fire while the drawing is read, and none of it may be in the page.
     await page.route("**/vendor/mermaid.min.js", async (route) => {
       const real = await route.fetch();
-      const bad = `<script>window.__ran = "script"</script><image href="x" onerror="window.__ran = 'image'"/><a href="javascript:window.__ran='link'"><text>link</text></a><style>@import url(https://example.invalid/x.css);</style><foreignObject><img xmlns="http://www.w3.org/1999/xhtml" src="x" onerror="window.__ran = 'img'"/></foreignObject><rect class="planted" onclick="window.__ran = 'click'" style="fill: url(https://example.invalid/y)" width="1" height="1"/><animate attributeName="x" onbegin="window.__ran = 'animate'" dur="1s"/><rect class="planted" style="-webkit-mask-image: -webkit-image-set('https://example.invalid/set.png' 1x); mask-image: image-set('https://example.invalid/set2.png' 1x)" width="1" height="1"/><rect class="planted" fill="url(#inside)" mask="url(https://example.invalid/m.svg#m)" width="1" height="1"/><rect class="planted" style="background: src('https://example.invalid/s.png'); width: calc(1px)" width="1" height="1"/><rect class="planted" style="width: calc(1px); cursor: element(#x)" width="1" height="1"/><rect class="planted" fill="src('https://example.invalid/f.png')" width="1" height="1"/><rect class="planted" style="fill: var(--a, cross-fade(red, blue)); width: calc(1px)" width="1" height="1"/><rect class="planted" style="fill: xurl(1); stroke: (element(#x)); width: calc(1px)" width="1" height="1"/><rect class="planted kept-font" style="font-family: Image Sans; fill: rgb(1, 2, 3)" width="1" height="1"/><rect class="planted kept-style" style="fill: rgb(1, 2, 3); stroke: #fff" width="1" height="1"/>`;
+      const bad = `<script>window.__ran = "script"</script><image href="x" onerror="window.__ran = 'image'"/><a href="javascript:window.__ran='link'"><text>link</text></a><style>@import url(https://example.invalid/x.css);</style><foreignObject><img xmlns="http://www.w3.org/1999/xhtml" src="x" onerror="window.__ran = 'img'"/></foreignObject><rect class="planted" onclick="window.__ran = 'click'" style="fill: url(https://example.invalid/y)" width="1" height="1"/><animate attributeName="x" onbegin="window.__ran = 'animate'" dur="1s"/><rect class="planted" style="-webkit-mask-image: -webkit-image-set('https://example.invalid/set.png' 1x); mask-image: image-set('https://example.invalid/set2.png' 1x)" width="1" height="1"/><rect class="planted" fill="url(#inside)" mask="url(https://example.invalid/m.svg#m)" width="1" height="1"/><rect class="planted" style="background: src('https://example.invalid/s.png'); width: calc(1px)" width="1" height="1"/><rect class="planted" style="width: calc(1px); cursor: element(#x)" width="1" height="1"/><rect class="planted" fill="src('https://example.invalid/f.png')" width="1" height="1"/><rect class="planted" style="fill: var(--a, cross-fade(red, blue)); width: calc(1px)" width="1" height="1"/><rect class="planted" style="fill: xurl(1); stroke: (element(#x)); width: calc(1px)" width="1" height="1"/><rect class="planted" style="fill: x-rgb(1); width: calc(1px)" width="1" height="1"/><rect class="planted kept-font" style="font-family: Image Sans; fill: rgb(1, 2, 3)" width="1" height="1"/><rect class="planted kept-style" style="fill: rgb(1, 2, 3); stroke: #fff" width="1" height="1"/>`;
       await route.fulfill({ response: real, body: `${await real.text()}\n;(() => { const r = mermaid.render.bind(mermaid); mermaid.render = async (...a) => { const o = await r(...a); return { ...o, svg: o.svg.replace(/<\\/svg>\\s*$/, ${JSON.stringify(bad)} + "</svg>") }; }; })();` });
     });
     const asked: string[] = [];
@@ -774,12 +785,12 @@ test.describe("legend", () => {
       inside: s.querySelectorAll('[fill="url(#inside)"]').length,
     });
     // The planted rects arrived (so the hostile drawing was the one shown) with its handler and its fetch gone.
-    expect(await canvas.locator("svg").first().evaluate(check)).toEqual({ planted: 10, acting: 0, attrs: 0, keptFont: true, keptStyle: true, own: true, inside: 1 });
+    expect(await canvas.locator("svg").first().evaluate(check)).toEqual({ planted: 11, acting: 0, attrs: 0, keptFont: true, keptStyle: true, own: true, inside: 1 });
     // The peek card's small drawing goes through the same door.
     await box(page, "Check").hover();
     const mini = page.getByTestId("fraktul-map-peek").locator("svg").first();
     await expect(mini).toBeVisible();
-    expect(await mini.evaluate(check)).toEqual({ planted: 10, acting: 0, attrs: 0, keptFont: true, keptStyle: true, own: true, inside: 1 });
+    expect(await mini.evaluate(check)).toEqual({ planted: 11, acting: 0, attrs: 0, keptFont: true, keptStyle: true, own: true, inside: 1 });
     await canvas.locator(".planted").first().dispatchEvent("click");
     expect(await page.evaluate(() => (window as any).__ran)).toBeUndefined();
     expect(asked).toEqual([]);
