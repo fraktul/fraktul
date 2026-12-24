@@ -179,3 +179,11 @@ test("labelText: quotes, angle brackets, percent signs and line breaks cannot en
   assert.equal(labelText("`[README](https:example.com)`"), "#96;[README](https:example.com)#96;");
   assert.equal(labelText("\u2063small? no"), "small? no");
 });
+
+test("the map's own script uses no regex look-behind: a browser from before 2023 would stop reading the script there", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const dir = new URL("../src/components/fraktul-map/", import.meta.url);
+  for (const f of readdirSync(dir).filter((n) => /\.(ts|html)$/.test(n))) {
+    assert.doesNotMatch(readFileSync(new URL(f, dir), "utf8"), /\(\?<[=!]/, f);
+  }
+});

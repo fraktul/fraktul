@@ -423,28 +423,35 @@ async function draw(keepZoom = false) {
 const DRAWN = new Set(["svg", "g", "path", "rect", "circle", "ellipse", "polygon", "polyline", "line", "text", "tspan", "title", "desc", "defs", "marker", "linearGradient", "stop"]);
 /** Attributes that only name a thing (a box's id in `data-id`, a class): any words may stand in them. */
 const NAMES = /^(id|class|role|data-.+|aria-.+)$/;
-// A bracket with no name before it groups arithmetic inside calc() or color().
-const STYLE_FUNCTIONS = /(?<![\w-])(rgba?|hsla?|color|var|calc|clamp|min|max)?\([^()]*\)/gi;
+/** The functions a `style` may use, and no name at all (a bracket that groups arithmetic). None takes an address. */
+const STYLE_FUNCTIONS = new Set(["", "rgb", "rgba", "hsl", "hsla", "color", "var", "calc", "clamp", "min", "max"]);
+/**
+ * Whether every bracket in a style is opened by a function it may use. Mermaid works its colours out in a style on
+ * the drawing itself, with `var()`, `color()`, `calc()` and `clamp()`; without that style a plain box has no fill.
+ * A list of what may be used, since CSS will gain functions that fetch and a list of those would fall behind.
+ */
+function styleFunctionsAllowed(css: string): boolean {
+  for (let at = css.indexOf("("); at !== -1; at = css.indexOf("(", at + 1)) {
+    let from = at;
+    while (from > 0 && /[\w-]/.test(css[from - 1])) from--;
+    if (!STYLE_FUNCTIONS.has(css.slice(from, at).toLowerCase())) return false;
+  }
+  return true;
+}
 /**
  * Whether an attribute of a drawing is kept. One that handles an event goes; so does a link to anywhere but inside
- * the drawing. Any other value that could fetch goes: `url(` to anywhere but `#id`, CSS's image functions
- * (`image-set('…')` and `src('…')` take a bare address), `@import`, a script address, or a backslash that could spell
- * one of those. The whole attribute goes, so a font named "Image Sans" is lost with it: safe, and rare. A `style`
- * is held tighter, since CSS will gain functions this list does not know: it may use only the functions Mermaid's own
- * style on the drawing uses (colours, arithmetic and its own variables), none of which takes an address.
+ * the drawing. A `style` stays if its functions are allowed ones and nothing in it imports, names a script or uses a
+ * backslash (which could spell a function's name). Any other value that could fetch goes: `url(` to anywhere but
+ * `#id`, CSS's image functions (`image-set('…')` takes a bare address) and `src('…')`, `@import`, a script address,
+ * or a backslash. The whole attribute goes, so a `font-family="Image Sans"` on a label is lost with it: safe, and
+ * rare.
  */
 function attributeStays(a: Attr): boolean {
   if (/^on/i.test(a.name)) return false;
   if (a.localName === "href") return a.value.startsWith("#");
   if (NAMES.test(a.name)) return true;
   const v = a.value.replace(/[\u0000-\u0020]/g, "");
-  if (a.name === "style") {
-    // Take away the functions a style may use, innermost first; a bracket left over belongs to one it may not.
-    // With its spaces kept: a name glued to the word before it would not be read as a name.
-    let rest = a.value.replace(/[\u0000-\u0020]+/g, " "), before = "";
-    while (rest !== before) { before = rest; rest = rest.replace(STYLE_FUNCTIONS, ""); }
-    if (rest.includes("(")) return false;
-  }
+  if (a.name === "style") return styleFunctionsAllowed(a.value) && !/@import|script:|\\/i.test(v);
   return !/url\((?!["']?#)|image|src\(|@import|script:|\\/i.test(v);
 }
 /**
