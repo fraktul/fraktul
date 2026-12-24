@@ -2141,7 +2141,7 @@ document.addEventListener("keydown", (e) => {
   const t = e.target as HTMLElement;
   // A modal dialog (the tours, saving a recording) has the keys; the map behind it is out of reach.
   // The open phone menu too: its Escape closes it, and must not also climb a level.
-  if (t.matches("input, textarea") || document.querySelector("dialog:modal, [data-menu-open]")) return;
+  if (t.matches("input, textarea") || document.querySelector("dialog:modal") || barMenu.hasAttribute("data-menu-open")) return;
   if (e.key === "/") { e.preventDefault(); search.focus(); }
   // Up a level: Backspace or U. With the mouse locked in 3D, Esc belongs to the browser (it gives the mouse back),
   // so these are the keys that climb out of a level there.
@@ -2254,8 +2254,11 @@ barMenu.addEventListener("toggle", (e) => barMenu.toggleAttribute("data-menu-ope
 // A tap outside the menu closes it, and the browser still gives that tap to what is under it. On the map that
 // would select or open a box the reader only tapped to put the menu away, so that one click is dropped.
 let closingTap = false;
+// A drag that closes the menu ends in no click, so the mark is dropped when the pointer goes up and the click
+// (if one comes, it comes right then) has had its turn.
+document.addEventListener("pointerup", () => setTimeout(() => { closingTap = false; }, 0), true);
 document.addEventListener("pointerdown", (e) => { closingTap = barMenu.hasAttribute("data-menu-open") && !barMenu.contains(e.target as Node) && !menuBtn.contains(e.target as Node); }, true);
-document.addEventListener("click", (e) => { if (closingTap && canvas.contains(e.target as Node)) { e.stopPropagation(); e.preventDefault(); } closingTap = false; }, true);
+document.addEventListener("click", (e) => { if (closingTap && e.detail > 0 && canvas.contains(e.target as Node)) { e.stopPropagation(); e.preventDefault(); } closingTap = false; }, true);
 // A narrow box has room for one word of hint. Wider than a phone, the controls are back in the bar: an open menu
 // would be left floating with no button to close it.
 const searchBox = document.getElementById("search") as HTMLInputElement, searchHint = searchBox.placeholder;
