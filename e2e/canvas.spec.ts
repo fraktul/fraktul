@@ -457,7 +457,7 @@ test.describe("legend", () => {
     }
     await expect(box(page, "Model file")).toHaveClass(/\bdata\b/);
     // A box with a colour class is the same size of text as any other (a stylesheet rule for source listings once shrank it).
-    const size = (title: string) => box(page, title).locator("foreignObject span").first().evaluate((e) => getComputedStyle(e).fontSize);
+    const size = (title: string) => box(page, title).locator("text").first().evaluate((e) => getComputedStyle(e).fontSize);
     expect(await size("Check")).toBe(await size("Model file"));
   });
 
@@ -488,22 +488,28 @@ test.describe("legend", () => {
     await expect(legend(page).getByText("a service", { exact: true })).toBeHidden();
   });
 
-  test("a Mermaid directive in a title or a label is drawn as text and styles nothing", async ({ page }) => {
-    const css = "[data-testid=fraktul-map-panel]{display:none} .node rect{stroke-width:40px}";
-    const directive = `%%{init: {'themeCSS': '${css}'}}%%`;
+  test("a Mermaid directive in a title or a label is drawn as text and changes no colour", async ({ page }) => {
+    await openMap(page);
+    const fillOf = () => box(page, "Build the map").locator("rect").first().evaluate((r) => getComputedStyle(r).fill);
+    const before = await fillOf();
+    const directive = `%%{init: {"themeVariables": {"primaryColor": "#ff0000", "mainBkg": "#ff0000"}, "theme": "forest"}}%%`;
+    const said: string[] = [];
+    page.on("console", (m) => { if (m.text().startsWith("fraktul: Mermaid:")) said.push(m.text()); });
     await openWith(page, (S) => {
       // A title goes through the label escape. The second is written straight into the diagram, as text that got
-      // past the escape would be: Mermaid is told that nothing in a diagram may change how it is styled.
+      // past the escape would be: Mermaid still reads it as settings, and is told those settings are not a diagram's.
       S.nodes.check.title = `Check ${directive}`;
       const d = S.diagrams["node:fraktul"];
       for (const l of d.lines) for (const t of l.tok) if (t.id === "check") t.shape = "";
       d.lines.push({ t: "\u00010\u0002", tok: [{ id: "raw", shape: `["Raw ${directive} end"]`, cls: "" }], bare: "raw" });
     });
-    await expect(page.getByTestId("fraktul-map-panel")).toBeVisible();
     // The title is on its box, percent signs and all.
     await expect(box(page, "Check %%{init")).toBeVisible();
-    await expect(box(page, "Build the map").locator("rect").first()).not.toHaveCSS("stroke-width", "40px");
-    await expect(page.getByTestId("fraktul-map-canvas").locator("svg").first().locator("style")).not.toContainText("display:none");
+    await expect(box(page, /^Raw/)).toBeVisible();
+    expect(await fillOf()).toBe(before);
+    // Mermaid read the second one as settings and refused them, once for each locked setting it named.
+    expect(said.filter((t) => t.includes("CONFIG_SECURE_KEY")).length).toBeGreaterThanOrEqual(2);
+    expect(said.join("\n")).toMatch(/themeVariables/);
   });
 
   test("on a phone the bar is one row, and style, theme and Notes are rows of its menu", async ({ browser }) => {
@@ -665,6 +671,98 @@ test.describe("legend", () => {
     expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
   });
 
+  test("a link or an image a label asks for is not drawn: the words stay, and nothing is fetched", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => { if (r.url().includes("example.invalid")) asked.push(r.url()); });
+    await openWith(page, (S) => {
+      const d = S.diagrams["node:fraktul"];
+      // Mermaid 13 draws a real link for the first and shows the second as text; the third line asks for an image box.
+      d.lines.push({ t: "\u00010\u0002", tok: [{ id: "raw", shape: `["Raw <a href='https://example.invalid/page'>link</a> <img src=x onerror=alert(1)> end"]`, cls: "" }], bare: "raw" });
+      d.lines.push({ t: `pic@{ img: "https://example.invalid/a.png", label: "Pic", h: 40, w: 40 }`, tok: [], bare: "" });
+    });
+    await expect(box(page, /^Raw link <img .*> end$/)).toBeVisible();
+    const found = await page.getByTestId("fraktul-map-canvas").locator("svg").first().evaluate((s) => ({
+      acting: s.querySelectorAll("script, style, foreignObject, iframe, object, embed, image, use, a, animate, set").length,
+      attrs: [...s.querySelectorAll("*")].flatMap((e) => [...e.attributes]).filter((a) => /^on/i.test(a.name) || a.localName === "href" || /javascript:/i.test(a.value)).length,
+      pic: /Pic/.test(s.textContent ?? ""),
+    }));
+    expect(found).toEqual({ acting: 0, attrs: 0, pic: true });
+    expect(asked).toEqual([]);
+  });
+
+  test("a box may be named anything: one with a word the cleaner looks for still works", async ({ page }) => {
+    // The cleaner once took `data-id` off any box whose id held "expression", and the box was drawn but dead.
+    const ids = ["expression_parser", "image_store", "javascript_url", "import_script"];
+    await openWith(page, (S) => {
+      for (const id of ids) S.diagrams["node:fraktul"].lines.push({ t: "\u00010\u0002", tok: [{ id, shape: `["Box ${id}"]`, cls: "" }], bare: id });
+    });
+    for (const id of ids) {
+      const b = box(page, `Box ${id}`);
+      await expect(b).toHaveAttribute("role", "button");
+      await b.click();
+      await expect(b).toHaveClass(/is-selected/);
+    }
+  });
+
+  test("a long path in a label is named without spaces put into it, and Space on a plain box selects it", async ({ page }) => {
+    const path = "src/components/fraktul-map/some-really-long-directory/another-long-part/file-name.ts";
+    await openWith(page, (S) => {
+      S.diagrams["node:fraktul"].lines.push({ t: "\u00010\u0002", tok: [{ id: "raw", shape: `["${path}"]`, cls: "" }], bare: "raw" });
+    });
+    const long = box(page, path);
+    await expect(long).toBeVisible();
+    expect(await long.locator("tspan").count()).toBeGreaterThan(1);
+    await long.focus();
+    await page.keyboard.press("Space");
+    await expect(long).toHaveClass(/is-selected/);
+    // The drawing is a group of buttons, not one image that hides them.
+    await expect(page.getByTestId("fraktul-map-canvas").locator("svg").first()).toHaveAttribute("role", "group");
+  });
+
+  test("whatever Mermaid hands back, what reaches the page cannot run, load or point anywhere", async ({ page }) => {
+    // A Mermaid that turned hostile: its drawing carries a script, an image with a handler, a link, a style sheet and
+    // attributes that run or fetch. None of it may fire while the drawing is read, and none of it may be in the page.
+    await page.route("**/vendor/mermaid.min.js", async (route) => {
+      const real = await route.fetch();
+      const bad = `<script>window.__ran = "script"</script><image href="x" onerror="window.__ran = 'image'"/><a href="javascript:window.__ran='link'"><text>link</text></a><style>@import url(https://example.invalid/x.css);</style><foreignObject><img xmlns="http://www.w3.org/1999/xhtml" src="x" onerror="window.__ran = 'img'"/></foreignObject><rect class="planted" onclick="window.__ran = 'click'" style="fill: url(https://example.invalid/y)" width="1" height="1"/><animate attributeName="x" onbegin="window.__ran = 'animate'" dur="1s"/><rect class="planted" style="-webkit-mask-image: -webkit-image-set('https://example.invalid/set.png' 1x); mask-image: image-set('https://example.invalid/set2.png' 1x)" width="1" height="1"/><rect class="planted" fill="url(#inside)" mask="url(https://example.invalid/m.svg#m)" width="1" height="1"/>`;
+      await route.fulfill({ response: real, body: `${await real.text()}\n;(() => { const r = mermaid.render.bind(mermaid); mermaid.render = async (...a) => { const o = await r(...a); return { ...o, svg: o.svg.replace(/<\\/svg>\\s*$/, ${JSON.stringify(bad)} + "</svg>") }; }; })();` });
+    });
+    const asked: string[] = [];
+    page.on("request", (r) => { if (r.url().includes("example.invalid")) asked.push(r.url()); });
+    await openMap(page);
+    const canvas = page.getByTestId("fraktul-map-canvas");
+    const check = (s: Element) => ({
+      planted: s.querySelectorAll(".planted").length,
+      acting: s.querySelectorAll("script, style, foreignObject, image, img, a, animate, use").length,
+      attrs: [...s.querySelectorAll("*")].flatMap((e) => [...e.attributes]).filter((a) => /^on/i.test(a.name) || a.localName === "href" || /javascript:|image|example\.invalid/i.test(a.value)).length,
+      inside: s.querySelectorAll('[fill="url(#inside)"]').length,
+    });
+    // The planted rects arrived (so the hostile drawing was the one shown) with its handler and its fetch gone.
+    expect(await canvas.locator("svg").first().evaluate(check)).toEqual({ planted: 3, acting: 0, attrs: 0, inside: 1 });
+    // The peek card's small drawing goes through the same door.
+    await box(page, "Check").hover();
+    const mini = page.getByTestId("fraktul-map-peek").locator("svg").first();
+    await expect(mini).toBeVisible();
+    expect(await mini.evaluate(check)).toEqual({ planted: 3, acting: 0, attrs: 0, inside: 1 });
+    await canvas.locator(".planted").first().dispatchEvent("click");
+    expect(await page.evaluate(() => (window as any).__ran)).toBeUndefined();
+    expect(asked).toEqual([]);
+  });
+
+  test("a box's small second line is small, and its name joins the lines with a space", async ({ page }) => {
+    await openMap(page, "page");
+    await box(page, "The diagram").click();
+    const group = box(page, /^Mermaid \d+ functions$/);
+    await expect(group).toBeVisible();
+    const sizes = await group.evaluate((g) => [...g.querySelectorAll("tspan")].map((t) => [t.classList.contains("small-line"), parseFloat(getComputedStyle(t).fontSize), t.textContent]));
+    expect(sizes.length).toBe(2);
+    expect(sizes[0][0]).toBe(false);
+    expect(sizes[1][0]).toBe(true);
+    expect(sizes[1][1]).toBeLessThan(sizes[0][1] as number);
+    // The mark that starts the small line is not left in the words.
+    expect(String(sizes[1][2])).toMatch(/^\d+ functions$/);
+  });
+
   test("each kind has its shape: a service a hexagon, a step double-sided, a queue slanted, a system a heavy box", async ({ page }) => {
     await openWith(page, (S) => {
       S.nodes.check.kind = "service";
@@ -672,13 +770,15 @@ test.describe("legend", () => {
       Object.assign(S.nodes.voice, { kind: "data", title: "Job queue" });
       S.nodes.publish.kind = "system";
     });
-    // Mermaid draws these three as polygons: a hexagon has 6 corners, a slanted box 4, a box with double sides 10.
+    // What Mermaid draws each with: a hexagon is a polygon of 6 corners, a slanted box one of 4, and a box with
+    // double sides a rectangle with a path for the two inner sides.
     const corners = (title: string) => box(page, title).locator("polygon").first().evaluate((p) => (p as SVGPolygonElement).points.length);
+    const drawnWith = (title: string) => box(page, title).evaluate((g) => [...g.children].filter((c) => c.tagName !== "text" && !c.classList.contains("drill-badge")).map((c) => c.tagName).join(" "));
     await expect(box(page, "Check")).toHaveClass(/\bis-service\b/);
     expect(await corners("Check")).toBe(6);
     await expect(legend(page).getByText("a service", { exact: true })).toBeVisible();
     await expect(box(page, "Build the map")).toHaveClass(/\bfn\b/);
-    expect(await corners("Build the map")).toBe(10);
+    expect(await drawnWith("Build the map")).toBe("rect path");
     await expect(box(page, "Voice tours")).toHaveClass(/\bdata\b/);
     expect(await corners("Voice tours")).toBe(4);
     // A system keeps its own heavy box and takes no kind colour.

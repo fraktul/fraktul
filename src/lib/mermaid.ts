@@ -25,13 +25,22 @@ export type Parsed = {
 export const MARK = (i: number) => `\u0001${i}\u0002`;
 
 /**
+ * Starts the small second line of a box (a file's name under a function, a count under a group). Mermaid draws
+ * labels as plain SVG text, so the build writes this invisible character at the head of the line and the page gives
+ * every line from there on the small style (decorate in fraktul-map.ts).
+ */
+export const SMALL = "\u2063";
+
+/**
  * Text made safe to sit inside a quoted Mermaid label. A file name or a comment in a mapped repo is written by
  * whoever contributes to that repo, and Mermaid reads more than quotes specially: `%%` starts a comment, and
- * `%%{init: …}%%` anywhere in the text, even inside a label, sets Mermaid's configuration (its `themeCSS` would
- * style the whole page). A line break would start a new statement. Each is written as an entity or a space.
+ * `%%{init: …}%%` anywhere in the text, even inside a label, sets Mermaid's configuration (colours, fonts,
+ * layout). A label that starts and ends with a backtick is read as Markdown, links included. A line break would
+ * start a new statement. Each is written as an entity or a space. The invisible character that marks a box's small
+ * line (SMALL) is fraktul's to write, so one in the text is dropped.
  */
 export const labelText = (s: string) =>
-  s.replace(/[\r\n]+/g, " ").replace(/["<>%]/g, (c) => ({ '"': "#quot;", "<": "#lt;", ">": "#gt;", "%": "#37;" })[c]!);
+  s.replace(/[\r\n]+/g, " ").replace(/\u2063/g, "").replace(/["<>%`]/g, (c) => ({ '"': "#quot;", "<": "#lt;", ">": "#gt;", "%": "#37;", "`": "#96;" })[c]!);
 const KEYWORDS = new Set(["end", "subgraph", "direction", "classDef", "class", "style", "linkStyle", "click", "flowchart", "graph", "TD", "TB", "LR", "RL", "BT"]);
 /**
  * Mermaid keywords a box must not be named: Mermaid fails to draw the diagram, and a reference to the box without a

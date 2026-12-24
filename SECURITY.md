@@ -39,9 +39,12 @@ Mermaid, three.js and the fonts ship inside the package as files (`vendor/`, wit
 `vendor/README.md`), not as npm dependencies, so `npm audit` in your project does not look inside them. This
 repository does: Dependabot watches them here, and a fix reaches you as a patch release of fraktul.
 
-Known and accepted: Mermaid 11 bundles KaTeX 0.16, which has a low-severity advisory (GHSA-238p-pmpm-9mq7). It needs
-a page whose `Object.prototype` is already polluted by other code and a diagram label with attacker-written maths.
-A map's page runs no other library that could do the first, its diagrams come from your own model file, and Mermaid
-cleans what it draws before it reaches the page, which removes links that run script. The alert is dismissed here as an accepted risk for that reason.
-Mermaid 13 drops KaTeX, but it draws diagrams with a new renderer that the map page is not yet written for; fraktul
-moves to it in a later release.
+What Mermaid draws reaches the page as shapes and escaped text: Mermaid 13 writes labels as SVG text, never as HTML,
+and refuses links that run script. It does draw an outside link, an outside image or an animation when a diagram
+asks for one, so the page reads each drawing (the map's and the peek card's) apart from itself, where nothing runs
+or loads, and keeps only plain shapes and text: a link keeps its words and loses the link, and scripts, styles,
+images, embedded pages, event attributes and anything that fetches are removed before the drawing is shown. A file
+name or a comment from a mapped repo is escaped before it becomes a label (quotes, angle brackets, percent signs,
+backticks), and the settings that colour, set the type of or lay out a drawing, or turn Markdown on in labels, are
+locked against a setting written inside a diagram. Mermaid 13 no longer brings KaTeX or DOMPurify, so no advisory
+against either applies to a map.

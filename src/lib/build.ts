@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { callsOf, langOf, readCode, type CodeFile } from "./code.ts";
 import { readLive, type Live } from "./live.ts";
-import { labelText, parseFlowchart, type Parsed } from "./mermaid.ts";
+import { labelText, parseFlowchart, SMALL, type Parsed } from "./mermaid.ts";
 import { checkoutTop, folderInCheckout, sourceUrl, type Remote } from "./remote.ts";
 import { anchorsOf, fileKey, filesOf, fnKey, headOf, loadModel, notesOf, parseRef, remoteOf, repoRoot, type Model, type ModelNode, type NoteKind, type Ref, type Tour } from "./model.ts";
 import { narration, type StepAudio } from "./voice.ts";
@@ -293,7 +293,7 @@ export function trails(root: string, diagrams: Record<string, Diagram>): Record<
 function fnLabel(f: FnInfo, withFile = false): string {
   // A function name is an identifier (the code reader takes nothing else); a file name can be anything.
   const file = labelText(f.file.split(":").slice(2).join(":").split("/").pop() ?? "");
-  return `"${f.name}()${withFile ? `<br/><small>${file}</small>` : ""}"`;
+  return `"${f.name}()${withFile ? `<br/>${SMALL}${file}` : ""}"`;
 }
 
 function make(title: string, header: string, body: string[], targets: Record<string, string>): Diagram {
@@ -345,7 +345,7 @@ function genFile(f: FileInfo, fns: Record<string, FnInfo>): Diagram {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** A box with a small second line. `title` may come from a source comment, so it is escaped. */
-const twoLine = (title: string, small: string) => `"${labelText(title)}<br/><small>${small}</small>"`;
+const twoLine = (title: string, small: string) => `"${labelText(title)}<br/>${SMALL}${small}"`;
 
 /**
  * A big file, drawn as a person would draw it (groups.ts): an overview with one box per group of functions and one
