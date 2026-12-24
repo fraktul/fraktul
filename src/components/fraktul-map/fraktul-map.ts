@@ -421,6 +421,39 @@ async function draw(keepZoom = false) {
 
 /** What Mermaid 13 draws a flowchart with. A drawing is cut down to these. */
 const DRAWN = new Set(["svg", "g", "path", "rect", "circle", "ellipse", "polygon", "polyline", "line", "text", "tspan", "title", "desc", "defs", "marker", "linearGradient", "stop"]);
+/** Attributes that only name a thing (a box's id in `data-id`, a class): any words may stand in them. */
+const NAMES = /^(id|class|role|data-.+|aria-.+)$/;
+/** The functions a `style` may use, and no name at all (a bracket that groups arithmetic). None takes an address. */
+const STYLE_FUNCTIONS = new Set(["", "rgb", "rgba", "hsl", "hsla", "color", "var", "calc", "clamp", "min", "max"]);
+/**
+ * Whether every bracket in a style is opened by a function it may use. Mermaid works its colours out in a style on
+ * the drawing itself, with `var()`, `color()`, `calc()` and `clamp()`; without that style a plain box has no fill.
+ * A list of what may be used, since CSS will gain functions that fetch and a list of those would fall behind.
+ */
+function styleFunctionsAllowed(css: string): boolean {
+  for (let at = css.indexOf("("); at !== -1; at = css.indexOf("(", at + 1)) {
+    let from = at;
+    while (from > 0 && /[\w-]/.test(css[from - 1])) from--;
+    if (!STYLE_FUNCTIONS.has(css.slice(from, at).toLowerCase())) return false;
+  }
+  return true;
+}
+/**
+ * Whether an attribute of a drawing is kept. One that handles an event goes; so does a link to anywhere but inside
+ * the drawing. A `style` stays if its functions are allowed ones and nothing in it imports, names a script or uses a
+ * backslash (which could spell a function's name). Any other value that could fetch goes: `url(` to anywhere but
+ * `#id`, CSS's image functions (`image-set('…')` takes a bare address) and `src('…')`, `@import`, a script address,
+ * or a backslash. The whole attribute goes, so a `font-family="Image Sans"` on a label is lost with it: safe, and
+ * rare.
+ */
+function attributeStays(a: Attr): boolean {
+  if (/^on/i.test(a.name)) return false;
+  if (a.localName === "href") return a.value.startsWith("#");
+  if (NAMES.test(a.name)) return true;
+  const v = a.value.replace(/[\u0000-\u0020]/g, "");
+  if (a.name === "style") return styleFunctionsAllowed(a.value) && !/@import|script:|\\/i.test(v);
+  return !/url\((?!["']?#)|image|src\(|@import|script:|\\/i.test(v);
+}
 /**
  * Mermaid's drawing, as an element for the page. Mermaid draws labels as SVG text and refuses links that run script,
  * but it does draw an outside link, an outside image and an animation when diagram text asks for one, and a map
@@ -430,19 +463,6 @@ const DRAWN = new Set(["svg", "g", "path", "rect", "circle", "ellipse", "polygon
  * the text is not a drawing. The small-line marker (SMALL in src/lib/mermaid.ts) becomes the small style here, so
  * the map and the peek card's small drawing both get it; a long small line may wrap, so every line from it on.
  */
-/** Attributes that only name a thing (a box's id in `data-id`, a class): any words may stand in them. */
-const NAMES = /^(id|class|role|data-.+|aria-.+)$/;
-/**
- * Whether an attribute of a drawing is kept. One that handles an event goes; so does a link to anywhere but inside
- * the drawing. Any other value that could fetch goes: `url(` to anywhere but `#id`, CSS's image functions
- * (`image-set('…')` takes a bare address), `@import`, a script address, or a backslash that could spell one of those.
- */
-function attributeStays(a: Attr): boolean {
-  if (/^on/i.test(a.name)) return false;
-  if (a.localName === "href") return a.value.startsWith("#");
-  if (NAMES.test(a.name)) return true;
-  return !/url\((?!["']?#)|image|@import|script:|\\/i.test(a.value.replace(/[\u0000-\u0020]/g, ""));
-}
 function drawing(svgText: string): SVGSVGElement | null {
   const doc = new DOMParser().parseFromString(svgText, "image/svg+xml"), root = doc.documentElement;
   if (root.localName !== "svg" || doc.querySelector("parsererror")) return null;

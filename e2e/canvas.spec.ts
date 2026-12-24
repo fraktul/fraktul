@@ -690,6 +690,38 @@ test.describe("legend", () => {
     expect(asked).toEqual([]);
   });
 
+  test("the drawing keeps Mermaid's colours: a plain box, its text and the lines are the theme's, in light and dark", async ({ browser }) => {
+    // Mermaid works its colours out in a style on the drawing itself; a cleaner that took that style away would
+    // leave a box with no colour class unfilled and the lines undrawn, with every other test passing.
+    for (const colorScheme of ["light", "dark"] as const) {
+      const ctx = await browser.newContext({ colorScheme, viewport: { width: 1280, height: 800 } });
+      const page = await ctx.newPage();
+      await openWith(page, (S) => {
+        S.diagrams["node:fraktul"].lines.push({ t: "\u00010\u0002", tok: [{ id: "plain_one", shape: `["Plain one"]`, cls: "" }], bare: "plain_one" });
+      });
+      const plain = box(page, "Plain one");
+      await expect(plain).toBeVisible();
+      const got = await plain.evaluate((g) => {
+        const s = g.closest("svg")!, css = getComputedStyle(document.documentElement), probe = document.createElement("i");
+        const rgb = (c: string) => { probe.style.color = c; document.body.append(probe); const v = getComputedStyle(probe).color; probe.remove(); return v; };
+        const shape = g.querySelector(":scope > :not(text)")!;
+        return {
+          own: (s.getAttribute("style") ?? "").includes("--_p"), asked: shape.getAttribute("fill"),
+          fill: getComputedStyle(shape).fill, wantFill: rgb(css.getPropertyValue("--n-plain")),
+          text: getComputedStyle(g.querySelector("text")!).fill, wantText: rgb(css.getPropertyValue("--ink")),
+          line: getComputedStyle(s.querySelector(".flowchart-link > path:not(.marker)")!).stroke, wantLine: rgb(css.getPropertyValue("--ink-2")),
+        };
+      });
+      expect(got.own, colorScheme).toBe(true);
+      // The box asks Mermaid's variable for its fill, so the fill is right only while the style is there.
+      expect(got.asked, colorScheme).toContain("var(");
+      expect(got.fill, colorScheme).toBe(got.wantFill);
+      expect(got.text, colorScheme).toBe(got.wantText);
+      expect(got.line, colorScheme).toBe(got.wantLine);
+      await ctx.close();
+    }
+  });
+
   test("a box may be named anything: one with a word the cleaner looks for still works", async ({ page }) => {
     // The cleaner once took `data-id` off any box whose id held "expression", and the box was drawn but dead.
     const ids = ["expression_parser", "image_store", "javascript_url", "import_script"];
@@ -724,7 +756,7 @@ test.describe("legend", () => {
     // attributes that run or fetch. None of it may fire while the drawing is read, and none of it may be in the page.
     await page.route("**/vendor/mermaid.min.js", async (route) => {
       const real = await route.fetch();
-      const bad = `<script>window.__ran = "script"</script><image href="x" onerror="window.__ran = 'image'"/><a href="javascript:window.__ran='link'"><text>link</text></a><style>@import url(https://example.invalid/x.css);</style><foreignObject><img xmlns="http://www.w3.org/1999/xhtml" src="x" onerror="window.__ran = 'img'"/></foreignObject><rect class="planted" onclick="window.__ran = 'click'" style="fill: url(https://example.invalid/y)" width="1" height="1"/><animate attributeName="x" onbegin="window.__ran = 'animate'" dur="1s"/><rect class="planted" style="-webkit-mask-image: -webkit-image-set('https://example.invalid/set.png' 1x); mask-image: image-set('https://example.invalid/set2.png' 1x)" width="1" height="1"/><rect class="planted" fill="url(#inside)" mask="url(https://example.invalid/m.svg#m)" width="1" height="1"/>`;
+      const bad = `<script>window.__ran = "script"</script><image href="x" onerror="window.__ran = 'image'"/><a href="javascript:window.__ran='link'"><text>link</text></a><style>@import url(https://example.invalid/x.css);</style><foreignObject><img xmlns="http://www.w3.org/1999/xhtml" src="x" onerror="window.__ran = 'img'"/></foreignObject><rect class="planted" onclick="window.__ran = 'click'" style="fill: url(https://example.invalid/y)" width="1" height="1"/><animate attributeName="x" onbegin="window.__ran = 'animate'" dur="1s"/><rect class="planted" style="-webkit-mask-image: -webkit-image-set('https://example.invalid/set.png' 1x); mask-image: image-set('https://example.invalid/set2.png' 1x)" width="1" height="1"/><rect class="planted" fill="url(#inside)" mask="url(https://example.invalid/m.svg#m)" width="1" height="1"/><rect class="planted" style="background: src('https://example.invalid/s.png'); width: calc(1px)" width="1" height="1"/><rect class="planted" style="width: calc(1px); cursor: element(#x)" width="1" height="1"/><rect class="planted" fill="src('https://example.invalid/f.png')" width="1" height="1"/><rect class="planted" style="fill: var(--a, cross-fade(red, blue)); width: calc(1px)" width="1" height="1"/><rect class="planted" style="fill: xurl(1); stroke: (element(#x)); width: calc(1px)" width="1" height="1"/><rect class="planted kept-font" style="font-family: Image Sans; fill: rgb(1, 2, 3)" width="1" height="1"/><rect class="planted kept-style" style="fill: rgb(1, 2, 3); stroke: #fff" width="1" height="1"/>`;
       await route.fulfill({ response: real, body: `${await real.text()}\n;(() => { const r = mermaid.render.bind(mermaid); mermaid.render = async (...a) => { const o = await r(...a); return { ...o, svg: o.svg.replace(/<\\/svg>\\s*$/, ${JSON.stringify(bad)} + "</svg>") }; }; })();` });
     });
     const asked: string[] = [];
@@ -734,16 +766,20 @@ test.describe("legend", () => {
     const check = (s: Element) => ({
       planted: s.querySelectorAll(".planted").length,
       acting: s.querySelectorAll("script, style, foreignObject, image, img, a, animate, use").length,
-      attrs: [...s.querySelectorAll("*")].flatMap((e) => [...e.attributes]).filter((a) => /^on/i.test(a.name) || a.localName === "href" || /javascript:|image|example\.invalid/i.test(a.value)).length,
+      attrs: [...s.querySelectorAll("*")].flatMap((e) => [...e.attributes]).filter((a) => /^on/i.test(a.name) || a.localName === "href" || /javascript:|image-set|example\.invalid|calc\(/i.test(a.value)).length,
+      keptFont: (s.querySelector(".kept-font")?.getAttribute("style") ?? "").includes("Image Sans"),
+      keptStyle: (s.querySelector(".kept-style")?.getAttribute("style") ?? "").includes("rgb(1, 2, 3)"),
+      // Mermaid's own style on the drawing, where its colours are worked out, is kept.
+      own: /--_p:\s*var\(/.test(s.getAttribute("style") ?? ""),
       inside: s.querySelectorAll('[fill="url(#inside)"]').length,
     });
     // The planted rects arrived (so the hostile drawing was the one shown) with its handler and its fetch gone.
-    expect(await canvas.locator("svg").first().evaluate(check)).toEqual({ planted: 3, acting: 0, attrs: 0, inside: 1 });
+    expect(await canvas.locator("svg").first().evaluate(check)).toEqual({ planted: 10, acting: 0, attrs: 0, keptFont: true, keptStyle: true, own: true, inside: 1 });
     // The peek card's small drawing goes through the same door.
     await box(page, "Check").hover();
     const mini = page.getByTestId("fraktul-map-peek").locator("svg").first();
     await expect(mini).toBeVisible();
-    expect(await mini.evaluate(check)).toEqual({ planted: 3, acting: 0, attrs: 0, inside: 1 });
+    expect(await mini.evaluate(check)).toEqual({ planted: 10, acting: 0, attrs: 0, keptFont: true, keptStyle: true, own: true, inside: 1 });
     await canvas.locator(".planted").first().dispatchEvent("click");
     expect(await page.evaluate(() => (window as any).__ran)).toBeUndefined();
     expect(asked).toEqual([]);
