@@ -40,7 +40,11 @@ Mermaid, three.js and the fonts ship inside the package as files (`vendor/`, wit
 repository does: Dependabot watches them here, and a fix reaches you as a patch release of fraktul.
 
 What Mermaid draws reaches the page as shapes and escaped text: Mermaid 13 writes labels as SVG text, never as HTML,
-and refuses links that run script. The page also removes anything from the drawing that could run or load (scripts,
-embedded pages, links, event attributes) before showing it. A file name or a comment from a mapped repo is escaped
-before it becomes a label, and a setting written inside a diagram cannot change the drawing's colours, fonts or
-layout. Mermaid 13 no longer brings KaTeX or DOMPurify, so no advisory against either applies to a map.
+and refuses links that run script. It does draw an outside link, an outside image or an animation when a diagram
+asks for one, so the page reads each drawing (the map's and the peek card's) apart from itself, where nothing runs
+or loads, and keeps only plain shapes and text: a link keeps its words and loses the link, and scripts, styles,
+images, embedded pages, event attributes and anything that fetches are removed before the drawing is shown. A file
+name or a comment from a mapped repo is escaped before it becomes a label (quotes, angle brackets, percent signs,
+backticks), and the settings that colour, set the type of or lay out a drawing, or turn Markdown on in labels, are
+locked against a setting written inside a diagram. Mermaid 13 no longer brings KaTeX or DOMPurify, so no advisory
+against either applies to a map.

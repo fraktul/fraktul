@@ -62,7 +62,10 @@ for (const v of VENDORED) {
   const licence = `licenses/${v.pkg.replace(/[@/]/g, "-").replace(/^-/, "")}.txt`;
   mkdirSync(join(OUT, "vendor", "licenses"), { recursive: true });
   cpSync(join(dir, "LICENSE"), join(OUT, "vendor", licence));
-  notes.push(`- ${v.to}: ${v.pkg} ${version} (${license}), ${licence}`);
+  // A bundle that carries other libraries says so in a notices file of its own; it goes with the licence.
+  const notices = join(dir, "THIRD_PARTY_NOTICES"), noticesTo = licence.replace(/\.txt$/, "-third-party.txt");
+  if (existsSync(notices)) cpSync(notices, join(OUT, "vendor", noticesTo));
+  notes.push(`- ${v.to}: ${v.pkg} ${version} (${license}), ${licence}${existsSync(notices) ? `, ${noticesTo}` : ""}`);
 }
 notes.push("", "mermaid.min.js is Mermaid's own bundle and includes the libraries Mermaid depends on, under their own licences.");
 writeFileSync(join(OUT, "vendor", "README.md"), notes.join("\n") + "\n");

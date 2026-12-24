@@ -283,13 +283,14 @@ test.describe("keyboard on boxes", () => {
     await expect(focused).toHaveCount(1);
   });
 
-  test("Enter on a plain box does not move", async ({ page }) => {
+  test("Enter on a plain box selects it, as a click does, and stays on the level", async ({ page }) => {
     await openMap(page);
-    await box(page, "You write model.yaml").focus();
+    const plain = box(page, "You write model.yaml");
+    await plain.focus();
     await page.keyboard.press("Enter");
-    await page.waitForTimeout(200);
-    await expect(page).toHaveURL(/#fraktul$/);
+    await expect(plain).toHaveClass(/is-selected/);
     await expectTrail(page, ["fraktul"]);
+    await expect(plain).toBeFocused();
   });
 });
 

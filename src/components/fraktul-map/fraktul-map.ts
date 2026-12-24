@@ -110,7 +110,7 @@ function theme() {
 type Assembled = { text: string; boxes: Map<string, Box> };
 // A title written into a quoted Mermaid label (the same rule as labelText in src/lib/mermaid.ts, which this file
 // cannot import): Mermaid reads `%%{init: …}%%` as configuration wherever it stands, so `%` goes in as an entity.
-const labelText = (s: string) => s.replace(/[\r\n]+/g, " ").replace(/["<>%]/g, (c) => ({ '"': "#quot;", "<": "#lt;", ">": "#gt;", "%": "#37;" })[c]!);
+const labelText = (s: string) => s.replace(/[\r\n]+/g, " ").replace(/\u2063/g, "").replace(/["<>%`]/g, (c) => ({ '"': "#quot;", "<": "#lt;", ">": "#gt;", "%": "#37;", "`": "#96;" })[c]!);
 /** A box written with plain square brackets, `["Title"]`: not `[[ ]]`, `[( )]`, `[/ /]` or `[\ \]`. */
 const PLAIN_BOX = /^\[(?![[(/\\])([\s\S]*)\]$/;
 
@@ -205,12 +205,15 @@ function initMermaid() {
   const th = theme();
   // `secure` lists what a directive inside diagram text may not change: Mermaid's own list, plus what colours and
   // lays out the drawing. Labels are escaped so no directive gets in (labelText), and this holds if one ever does.
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "theme", "themeVariables", "fontFamily", "fontSize", "flowchart", "layout"], theme: "base", themeVariables: th.base, flowchart: { curve: "basis", useMaxWidth: false, padding: 10, nodeSpacing: 36, rankSpacing: 46, wrappingWidth: 200 } });
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "theme", "themeVariables", "darkMode", "fontFamily", "altFontFamily", "fontSize", "flowchart", "layout", "curve", "lineHops", "wrap", "groupTitlePosition", "markdownAlwaysOn", "markdownAutoWrap"], theme: "base", themeVariables: th.base, flowchart: { curve: "basis", useMaxWidth: false, padding: 10, nodeSpacing: 36, rankSpacing: 46, wrappingWidth: 200 } });
   mermaidReady = true;
 }
 async function render(text: string): Promise<string> {
   if (!mermaidReady) initMermaid();
-  const { svg } = await mermaid.render(`m${++renderCount}`, text);
+  const { svg, warnings } = await mermaid.render(`m${++renderCount}`, text);
+  // Mermaid says what it refused or could not draw (a tag it shows as text, a link it would not make). The person
+  // writing the model finds that in the console; the reader's page has nowhere better for it.
+  for (const w of warnings ?? []) console.warn("fraktul: Mermaid:", w.code ?? "", w.message ?? w);
   return svg;
 }
 
@@ -399,10 +402,8 @@ async function draw(keepZoom = false) {
     board.replaceChildren(el("div", "error", el("strong", null, "This diagram has a Mermaid error. "), String((err as Error).message ?? err), el("pre", null, text)));
     return;
   }
-  const holder = document.createElement("div");
-  holder.innerHTML = svgText; // Mermaid's own drawing: shapes and escaped text, made inert below
-  const svg = holder.querySelector("svg") as SVGSVGElement;
-  plainSvg(svg);
+  const svg = drawing(svgText);
+  if (!svg) { board.replaceChildren(el("div", "error", el("strong", null, "This diagram could not be drawn. "), el("pre", null, text))); return; }
   board.replaceChildren(svg);
   current = { boxes, svg, els: new Map() };
   decorate(svg, boxes);
@@ -418,13 +419,33 @@ async function draw(keepZoom = false) {
   if (!readySent) { readySent = true; tell("ready", { title: SITE.meta.title, root: SITE.meta.root, tours: SITE.tours.length, ask: ASK, location: whereNow(lastHash) }); lastLink = lastHash; }
 }
 
+/** What Mermaid 13 draws a flowchart with. A drawing is cut down to these. */
+const DRAWN = new Set(["svg", "g", "path", "rect", "circle", "ellipse", "polygon", "polyline", "line", "text", "tspan", "title", "desc", "defs", "marker", "linearGradient", "stop"]);
 /**
- * Mermaid draws labels as SVG text and refuses links that run script, so its drawing holds nothing that acts. This
- * holds that true whatever a later Mermaid does: nothing that can run or load, and no attribute that handles an event.
+ * Mermaid's drawing, as an element for the page. Mermaid draws labels as SVG text and refuses links that run script,
+ * but it does draw an outside link, an outside image and an animation when diagram text asks for one, and a map
+ * sends nothing anywhere. So the text is read as a document of its own, where nothing runs or loads, cut down to
+ * plain shapes and text, and only then brought into the page: a link keeps its words and loses the link, anything
+ * else outside the list goes, and no attribute handles an event, points outside the drawing or fetches. Null when
+ * the text is not a drawing. The small-line marker (SMALL in src/lib/mermaid.ts) becomes the small style here, so
+ * the map and the peek card's small drawing both get it; a long small line may wrap, so every line from it on.
  */
-function plainSvg(svg: SVGSVGElement) {
-  svg.querySelectorAll("script, foreignObject, iframe, object, embed, image, use, a, animate, set").forEach((e) => e.remove());
-  for (const e of [svg, ...svg.querySelectorAll("*")]) for (const a of [...e.attributes]) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) e.removeAttribute(a.name);
+function drawing(svgText: string): SVGSVGElement | null {
+  const doc = new DOMParser().parseFromString(svgText, "image/svg+xml"), root = doc.documentElement;
+  if (root.localName !== "svg" || doc.querySelector("parsererror")) return null;
+  root.querySelectorAll("a").forEach((e) => e.replaceWith(...e.childNodes));
+  root.querySelectorAll("*").forEach((e) => { if (!DRAWN.has(e.localName)) e.remove(); });
+  for (const e of [root, ...root.querySelectorAll("*")]) for (const a of [...e.attributes]) if (/^on/i.test(a.name) || (a.localName === "href" && !a.value.startsWith("#")) || /script:|@import|expression|url\(\s*["']?(?!#)/i.test(a.value.replace(/[\u0000-\u0020]/g, ""))) e.removeAttribute(a.name);
+  root.querySelectorAll("g.node, g.cluster").forEach((g) => {
+    let small = false;
+    g.querySelectorAll(":scope > text tspan").forEach((t) => {
+      if (t.textContent!.startsWith("\u2063")) { small = true; t.textContent = t.textContent!.slice(1); }
+      if (small) t.classList.add("small-line");
+    });
+  });
+  // Mermaid calls the whole drawing one image, which hides the boxes inside it from a screen reader.
+  root.setAttribute("role", "group");
+  return document.importNode(root, true) as unknown as SVGSVGElement;
 }
 
 function ridOf(elem: Element): string | null {
@@ -472,17 +493,10 @@ function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
     (g as HTMLElement).dataset.rid = b.rid;
     current.els.set(b.rid, g);
     g.setAttribute("tabindex", "0");
-    // The build marks the head of a box's small second line (SMALL in src/lib/mermaid.ts); a long one may wrap.
-    let small = false;
-    g.querySelectorAll("text tspan").forEach((t) => {
-      if (t.textContent!.startsWith("\u2063")) { small = true; t.textContent = t.textContent!.slice(1); }
-      if (small) t.classList.add("small-line");
-    });
-    // Mermaid breaks a long label into lines with nothing between them. The name a screen reader says, and a test
-    // looks for, is the label with its lines joined by spaces.
+    // Mermaid breaks a long label into lines: at a space, which it drops, or after a hyphen or a slash, which it
+    // keeps. The name a screen reader says, and a test looks for, is the label put back together.
     const text = g.querySelector("text");
-    const lines = text ? [...text.querySelectorAll("tspan")].filter((t) => t.hasAttribute("x")).length : 0;
-    if (text) g.setAttribute("aria-label", lines > 1 ? [...text.querySelectorAll("tspan")].reduce((s, t) => s + (t.hasAttribute("x") && s ? " " : "") + t.textContent, "") : text.textContent!);
+    if (text) g.setAttribute("aria-label", [...text.querySelectorAll("tspan")].reduce((s, t) => s + (t.hasAttribute("x") && s && !/[-/]$/.test(s) ? " " : "") + t.textContent, "") || text.textContent!);
     g.setAttribute("role", "button");
     if (openable(b.target) && b.target !== view().key) {
       g.classList.add("is-drill");
@@ -649,7 +663,8 @@ function clickBox(b: Box | null) {
 board.addEventListener("keydown", (e) => {
   const b = boxFromEvent(e);
   if (!b) return;
-  if (e.key === "Enter" && b.target && openable(b.target)) { e.preventDefault(); if (hasDiagram(b.target)) openKey(b.target); else clickBox(b); }
+  // Every box is a button: Enter or Space does what a click does (opens it, or selects it and shows it on the right).
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); clickBox(b); }
 })
 function markSelected(rid?: string) {
   current.svg?.querySelectorAll(".is-selected").forEach((x) => x.classList.remove("is-selected"));
@@ -755,9 +770,8 @@ async function showPeek(b: Box, g: Element) {
       let svg = peekCache.get(key);
       if (!svg) { svg = await render(assemble(key, new Set(), { mini: true }).text); peekCache.set(key, svg); }
       if (peekFor !== b.rid) return;
-      mini.innerHTML = svg; // Mermaid output
-      const s = mini.querySelector("svg");
-      if (s) chromeMetal(s as SVGSVGElement);
+      const s = drawing(svg);
+      if (s) { mini.replaceChildren(s); chromeMetal(s); }
       if (s) { s.removeAttribute("width"); s.removeAttribute("height"); s.style.maxWidth = "100%"; s.style.maxHeight = "220px"; }
       placePeek(g);
     } catch { mini.replaceChildren(el("span", "muted", "(preview failed)")); }
@@ -1865,7 +1879,7 @@ function scene3d() {
     if (g.classList.contains("cluster")) { groups.push({ rid, title: b.title, ...p }); continue; }
     // A colour fraktul gave the flat box says nothing more than the block's kind; 3D reads the box as if it had none.
     const cls = b.autoTone ? undefined : CATS.find((c) => g.classList.contains(c));
-    const title = b.target ? b.title : (g.textContent || b.box).trim().replace(/\s+/g, " ");
+    const title = b.target ? b.title : (g.getAttribute("aria-label") || b.box).trim().replace(/\s+/g, " ");
     const family = shapeOf(b, cls, title);
     const st = b.target ? statusOf(b.target) : undefined;
     const lines = linesOf(b.target);
@@ -2254,9 +2268,8 @@ barMenu.addEventListener("toggle", (e) => barMenu.toggleAttribute("data-menu-ope
 // A tap outside the menu closes it, and the browser still gives that tap to what is under it. On the map that
 // would select or open a box the reader only tapped to put the menu away, so that one click is dropped.
 let closingTap = false;
-// A drag that closes the menu ends in no click, so the mark is dropped when the pointer goes up and the click
-// (if one comes, it comes right then) has had its turn.
-document.addEventListener("pointerup", () => setTimeout(() => { closingTap = false; }, 0), true);
+// Every press sets the mark anew, and a click made with a key is never dropped, so a mark left by a drag that
+// closed the menu cannot reach a later click.
 document.addEventListener("pointerdown", (e) => { closingTap = barMenu.hasAttribute("data-menu-open") && !barMenu.contains(e.target as Node) && !menuBtn.contains(e.target as Node); }, true);
 document.addEventListener("click", (e) => { if (closingTap && e.detail > 0 && canvas.contains(e.target as Node)) { e.stopPropagation(); e.preventDefault(); } closingTap = false; }, true);
 // A narrow box has room for one word of hint. Wider than a phone, the controls are back in the bar: an open menu

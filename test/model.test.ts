@@ -175,4 +175,7 @@ test("labelText: quotes, angle brackets, percent signs and line breaks cannot en
   assert.equal(labelText(`a "b" <c> 100%`), "a #quot;b#quot; #lt;c#gt; 100#37;");
   assert.equal(labelText("%%{init: {'themeCSS': '*{display:none}'}}%%"), "#37;#37;{init: {'themeCSS': '*{display:none}'}}#37;#37;");
   assert.equal(labelText("one\r\ntwo\nthree"), "one two three");
+  // A label inside backticks is Markdown to Mermaid, links included; the small-line marker is fraktul's to write.
+  assert.equal(labelText("`[README](https:example.com)`"), "#96;[README](https:example.com)#96;");
+  assert.equal(labelText("\u2063small? no"), "small? no");
 });
