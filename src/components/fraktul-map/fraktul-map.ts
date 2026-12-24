@@ -430,12 +430,25 @@ const DRAWN = new Set(["svg", "g", "path", "rect", "circle", "ellipse", "polygon
  * the text is not a drawing. The small-line marker (SMALL in src/lib/mermaid.ts) becomes the small style here, so
  * the map and the peek card's small drawing both get it; a long small line may wrap, so every line from it on.
  */
+/** Attributes that only name a thing (a box's id in `data-id`, a class): any words may stand in them. */
+const NAMES = /^(id|class|role|data-.+|aria-.+)$/;
+/**
+ * Whether an attribute of a drawing is kept. One that handles an event goes; so does a link to anywhere but inside
+ * the drawing. Any other value that could fetch goes: `url(` to anywhere but `#id`, CSS's image functions
+ * (`image-set('…')` takes a bare address), `@import`, a script address, or a backslash that could spell one of those.
+ */
+function attributeStays(a: Attr): boolean {
+  if (/^on/i.test(a.name)) return false;
+  if (a.localName === "href") return a.value.startsWith("#");
+  if (NAMES.test(a.name)) return true;
+  return !/url\((?!["']?#)|image|@import|script:|\\/i.test(a.value.replace(/[\u0000-\u0020]/g, ""));
+}
 function drawing(svgText: string): SVGSVGElement | null {
   const doc = new DOMParser().parseFromString(svgText, "image/svg+xml"), root = doc.documentElement;
   if (root.localName !== "svg" || doc.querySelector("parsererror")) return null;
   root.querySelectorAll("a").forEach((e) => e.replaceWith(...e.childNodes));
   root.querySelectorAll("*").forEach((e) => { if (!DRAWN.has(e.localName)) e.remove(); });
-  for (const e of [root, ...root.querySelectorAll("*")]) for (const a of [...e.attributes]) if (/^on/i.test(a.name) || (a.localName === "href" && !a.value.startsWith("#")) || /script:|@import|expression|url\(\s*["']?(?!#)/i.test(a.value.replace(/[\u0000-\u0020]/g, ""))) e.removeAttribute(a.name);
+  for (const e of [root, ...root.querySelectorAll("*")]) for (const a of [...e.attributes]) if (!attributeStays(a)) e.removeAttribute(a.name);
   root.querySelectorAll("g.node, g.cluster").forEach((g) => {
     let small = false;
     g.querySelectorAll(":scope > text tspan").forEach((t) => {

@@ -12,8 +12,8 @@ The first release on npm.
   campus, a service a server rack, a feature a puzzle piece (a feature called "Check" is no longer a gear). A queue
   is a pipe with messages moving through it. A key in the corner names the shapes in the level on screen. Labels are
   set in the page's own typeface, and the key hints keep a margin on both sides.
-- **Mermaid 13.** Diagrams are drawn by Mermaid 13. Labels are plain SVG text, so they are sharper, and Safari no
-  longer misplaces a box's second line. Mermaid's `<b>`, `<i>`, `<u>`, `<s>`, `<sub>`, `<sup>` and `<br/>` still work
+- **Mermaid 13.** Diagrams are drawn by Mermaid 13. Labels are plain SVG text, with no HTML inside the drawing.
+  Mermaid's `<b>`, `<i>`, `<u>`, `<s>`, `<sub>`, `<sup>` and `<br/>` still work
   in a label. A link in a label keeps its words and is no longer a link, and other HTML is shown as written; Mermaid
   says in the browser's console what it did not draw. Every box answers Enter and Space. The install no longer
   carries KaTeX or DOMPurify.
