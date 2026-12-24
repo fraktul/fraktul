@@ -525,7 +525,7 @@ test.describe("legend", () => {
       await expect(page.getByTestId("fraktul-map-style")).toBeVisible();
       await expect(page.getByTestId("fraktul-map-notes")).toBeVisible();
       // The switch is a row with its name, at least a finger tall, inside the screen.
-      expect(await theme.evaluate((e) => getComputedStyle(e, "::after").content)).toMatch(/(Dark|Light) theme/);
+      expect(await theme.evaluate((e) => getComputedStyle(e, "::after").content)).toMatch(/(Dark theme\s+☾|Light theme\s+☀)/);
       // The menu hangs under the bar, inside the screen, and every control in it is at least a finger tall.
       const box = (await menu.boundingBox())!, barBox = (await bar.boundingBox())!;
       for (const id of ["fraktul-map-style", "fraktul-map-theme", "fraktul-map-notes"]) expect((await page.getByTestId(id).boundingBox())!.height, `${id} at ${width}`).toBeGreaterThanOrEqual(44);
@@ -601,6 +601,23 @@ test.describe("legend", () => {
     expect(hits.y).toBeGreaterThanOrEqual(sb.y + sb.height);
     expect(hits.y).toBeLessThanOrEqual(sb.y + sb.height + 8);
     await ctx.close();
+  });
+
+  test("a browser without popovers still draws the map, wide and narrow", async ({ browser }) => {
+    for (const width of [1280, 375]) {
+      const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+      const page = await ctx.newPage();
+      // As Safari before 17 and Firefox before 125: no popover methods, and the selector is an error.
+      await page.addInitScript(() => {
+        for (const m of ["showPopover", "hidePopover", "togglePopover"]) delete (HTMLElement.prototype as any)[m];
+        const matches = Element.prototype.matches;
+        Element.prototype.matches = function (sel: string) { if (sel.includes(":popover-open")) throw new SyntaxError("':popover-open' is not a valid selector"); return matches.call(this, sel); };
+      });
+      // openMap waits for the boxes and fails the test on any script error.
+      await openMap(page);
+      await expect(box(page, "Check")).toBeVisible();
+      await ctx.close();
+    }
   });
 
   test("one pixel wider than a phone the controls are back in the bar and there is no menu button", async ({ page }) => {

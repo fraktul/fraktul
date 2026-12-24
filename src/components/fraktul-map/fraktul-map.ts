@@ -2196,8 +2196,9 @@ function showTheme() {
   themeBtn.title = isDark ? "Switch to light" : "Switch to dark";
   // The words beside the icon where the switch is a row of the phone menu; its name to a screen reader everywhere,
   // so that what is read out is what is shown.
-  themeBtn.dataset.label = isDark ? "Light theme" : "Dark theme";
-  themeBtn.setAttribute("aria-label", themeBtn.dataset.label);
+  // In the bar the icon shows the theme that is on; on the menu row it goes with the words, which name the other one.
+  themeBtn.dataset.label = isDark ? "Light theme  ☀" : "Dark theme  ☾";
+  themeBtn.setAttribute("aria-label", isDark ? "Light theme" : "Dark theme");
 }
 themeBtn.addEventListener("click", () => {
   // Flip to the opposite of what is on screen, whether that came from a saved choice or the system.
@@ -2217,9 +2218,11 @@ const barMenu = document.getElementById("bar-menu") as HTMLElement, menuBtn = do
 // Set here and not as an attribute, since the menu's id is scoped by the build. The browser then opens and closes
 // the menu from the button, without the tap that closes it opening it again.
 menuBtn.popoverTargetElement = barMenu;
-barMenu.addEventListener("beforetoggle", () => { barMenu.style.top = `${menuBtn.closest("header")!.getBoundingClientRect().bottom + 4}px`; });
-barMenu.addEventListener("toggle", (e) => {
+// Before the toggle and not after it: the event after it comes a moment later, and a key pressed in between would
+// read the old state.
+barMenu.addEventListener("beforetoggle", (e) => {
   const open = (e as ToggleEvent).newState === "open";
+  if (open) barMenu.style.top = `${menuBtn.closest("header")!.getBoundingClientRect().bottom + 4}px`;
   menuBtn.setAttribute("aria-expanded", String(open));
   barMenu.toggleAttribute("data-menu-open", open);
 });
@@ -2228,7 +2231,12 @@ barMenu.addEventListener("toggle", (e) => {
 const searchBox = document.getElementById("search") as HTMLInputElement, searchHint = searchBox.placeholder;
 const forWidth = () => {
   searchBox.placeholder = narrowScreen.matches ? "Search" : searchHint;
-  if (!narrowScreen.matches && barMenu.matches?.(":popover-open")) barMenu.hidePopover();
+  // Asked of the attribute the toggle keeps, not of `:popover-open`: a browser without popovers throws on that
+  // selector, and a throw here would stop the page before the map is drawn.
+  if (!narrowScreen.matches && barMenu.hasAttribute("data-menu-open")) barMenu.hidePopover();
+  // Only as a menu is it a named group; in the wide bar its controls are plain items of the bar.
+  if (narrowScreen.matches && !EMBED) { barMenu.setAttribute("role", "group"); barMenu.setAttribute("aria-label", "Menu"); }
+  else { barMenu.removeAttribute("role"); barMenu.removeAttribute("aria-label"); }
 };
 narrowScreen.addEventListener("change", forWidth); forWidth();
 const stylePick = document.getElementById("style-pick") as HTMLSelectElement;

@@ -488,8 +488,10 @@ pre.code:not(.numbered) { padding: 10px 12px; }
     :root:not([data-embed]) .bar-menu .style-pick { flex: 1; height: 44px; font-size: 16px; }
     :root:not([data-embed]) .bar-menu .btn { display: flex; align-items: center; justify-content: flex-end; flex-direction: row-reverse; gap: 10px; width: 100%; padding: 0 12px; border: 0; border-radius: 8px; background: none; box-shadow: none; font: 600 14px/1 var(--body); }
     :root:not([data-embed]) .bar-menu .btn:hover { background: var(--accent-soft); }
-    /* In the menu the theme switch is a row: its name, then the icon. */
-    :root:not([data-embed]) .bar-menu .theme-btn::after { content: attr(data-label); }
+    /* In the menu the theme switch is a row: the name of the theme a tap gives, then that theme's icon. The bar's
+       icon, which shows the theme that is on, is not drawn there. */
+    :root:not([data-embed]) .bar-menu .theme-btn { font-size: 0; }
+    :root:not([data-embed]) .bar-menu .theme-btn::after { content: attr(data-label); font-size: 14px; white-space: pre; }
   }
   .panel-hide, .panel-btn { display: none !important; }
   .stage.panel-closed { grid-template-columns: minmax(0, 1fr); }
