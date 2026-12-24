@@ -762,6 +762,25 @@ test.describe("legend", () => {
     await expect(alert).toContainText("Mermaid did not load");
   });
 
+  test("when Mermaid's file is not there at all, the canvas says so; an old browser is still told it is old", async ({ browser }) => {
+    for (const old of [false, true]) {
+      const ctx = await browser.newContext();
+      const page = await ctx.newPage();
+      if (old) await page.addInitScript(() => {
+        const Real = RegExp;
+        (window as any).RegExp = new Proxy(Real, { construct(t, args) { if (String(args[0]).includes("(?<=")) throw new SyntaxError("Invalid regular expression"); return new (t as any)(...args); } });
+      });
+      await page.route("**/vendor/mermaid.min.js", (route) => route.fulfill({ status: 404, body: "" }));
+      await page.goto(MAP);
+      const alert = page.getByTestId("fraktul-map-canvas").getByRole("alert");
+      await expect(alert).toContainText(old ? "This browser is too old to draw the map" : "Mermaid did not load");
+      await page.getByTestId("fraktul-map-theme").click();
+      await expect(alert).toContainText(old ? "too old" : "did not load");
+      await expect(page.getByTestId("fraktul-map-canvas")).not.toContainText("Mermaid error");
+      await ctx.close();
+    }
+  });
+
   test("a box may be named anything: one with a word the cleaner looks for still works", async ({ page }) => {
     // The cleaner once took `data-id` off any box whose id held "expression", and the box was drawn but dead.
     const ids = ["expression_parser", "image_store", "javascript_url", "import_script"];

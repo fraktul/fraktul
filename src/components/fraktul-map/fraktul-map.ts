@@ -2372,11 +2372,13 @@ function start() {
   const readsLookBehind = () => { try { new RegExp("(?" + "<=a)b"); return true; } catch { return false; } };
   const MISSING = "Mermaid did not load (vendor/mermaid.min.js is missing or is not Mermaid's file). Rebuild the map.";
   const TOO_OLD = "This browser is too old to draw the map. It needs Safari 16.4 or later (iOS 16.4 on an iPhone or iPad), or a current Chrome, Edge or Firefox on a computer or Android.";
+  // Whichever way Mermaid failed to arrive, an old browser is told it is old: rebuilding would not help it.
+  const without = () => { noMermaid = readsLookBehind() ? MISSING : TOO_OLD; canDraw(); };
   s.addEventListener("load", () => {
-    if (typeof mermaid === "undefined") { noMermaid = readsLookBehind() ? MISSING : TOO_OLD; canDraw(); return; }
+    if (typeof mermaid === "undefined") { without(); return; }
     stack = []; fromHash();
   });
-  s.addEventListener("error", () => { noMermaid = MISSING; canDraw(); });
+  s.addEventListener("error", without);
   document.head.append(s);
 }
 const MERMAID_URL = "vendor/mermaid.min.js";
