@@ -62,8 +62,8 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 
 /* Boxes in the diagram */
 .board g.node { cursor: pointer; transition: opacity 0.2s; }
-.board g.node.is-drill:hover .label-container, .board g.node.is-drill:hover > rect, .board g.node.is-drill:hover > polygon { filter: drop-shadow(0 3px 6px rgba(13, 102, 112, 0.35)); }
-.board g.node.is-selected .label-container, .board g.node.is-selected .label-container > *, .board g.node.is-selected > rect, .board g.node.is-selected > polygon { stroke: var(--accent) !important; stroke-width: 3px !important; }
+.board g.node.is-drill:hover > :not(text, .drill-badge) { filter: drop-shadow(0 3px 6px rgba(13, 102, 112, 0.35)); }
+.board g.node.is-selected > :not(text, .drill-badge) { stroke: var(--accent) !important; stroke-width: 3px !important; }
 .drill-badge circle { fill: var(--accent); stroke: var(--sheet); stroke-width: 2px; }
 .board g.node.is-drill:hover .drill-badge circle { filter: drop-shadow(0 0 4px var(--accent)); }
 .drill-badge path { fill: none; stroke: var(--accent-ink); stroke-width: 1.4px; stroke-linejoin: round; }
@@ -71,7 +71,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 .board g.cluster.is-expanded > rect { stroke: var(--accent) !important; stroke-dasharray: 0; stroke-width: 1.5px !important; }
 .board svg.in-tour g.node:not(.is-focus) { opacity: 0.38; }
 .board svg.in-tour g.node.is-focus { opacity: 1; }
-.board g.node.is-focus .label-container, .board g.node.is-focus .label-container > *, .board g.node.is-focus > rect, .board g.node.is-focus > polygon { stroke: var(--hi) !important; stroke-width: 4px !important; }
+.board g.node.is-focus > :not(text, .drill-badge) { stroke: var(--hi) !important; stroke-width: 4px !important; }
 .theme-btn { min-width: 36px; }
 /* The menu's controls are plain items of the bar until the screen is a phone's (see the phone rules below). */
 .bar-menu { display: contents; }
@@ -81,9 +81,10 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
   .board g.node.is-focus { animation: pulse 2.4s ease-in-out infinite; }
   @keyframes pulse { 50% { filter: drop-shadow(0 0 8px var(--hi)); } }
 }
-/* Dimmed by colour, not opacity: Safari paints anything with its own opacity inside an SVG foreignObject as a layer it
-   places without the foreignObject's offset, so the second line landed on top of the first. */
-.board .nodeLabel small { color: color-mix(in srgb, currentColor 70%, transparent); font-size: 11px; }
+/* A label on an arrow is words on the canvas, not another box: Mermaid's outline around it is dropped. */
+.board .edgeLabel rect { stroke: none; }
+/* The small second line of a box (a file under a function, a count under a group). */
+.board g.node tspan.small-line { fill-opacity: 0.7; font-size: 11px; }
 
 /* Legend */
 .legend { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; max-width: calc(100% - 24px); padding: 6px 10px; background: color-mix(in srgb, var(--sheet) 88%, transparent); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; color: var(--ink-2); }
@@ -282,7 +283,7 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .progress { position: relative; flex: 1; height: 6px; border-radius: 3px; background: var(--paper-2); cursor: pointer; overflow: hidden; }
 .progress .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); }
 .caption { min-height: 2.8em; margin: 6px 0 4px !important; padding: 8px 10px; border-radius: 8px; background: var(--paper); font-size: 14px !important; line-height: 1.45; }
-.board g.node.is-point .label-container, .board g.node.is-point .label-container > *, .board g.node.is-point > rect, .board g.node.is-point > polygon { stroke: var(--wrong) !important; stroke-width: 4px !important; }
+.board g.node.is-point > :not(text, .drill-badge) { stroke: var(--wrong) !important; stroke-width: 4px !important; }
 /* Inside the canvas, in a margin fit() leaves around the diagram: clear of the top bar's search and of the details
    panel. At the top while the legend runs along the bottom; at the bottom on a narrow screen, where the legend is gone
    and the margin above the diagram is thin. One line, so it fits there. */
@@ -330,7 +331,8 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 :root:not([data-style="y2k"]) .brand-text { font-weight: 600; letter-spacing: -0.01em; font-size: 15px; }
 :root:not([data-style="y2k"]) .panel h2 { font-weight: 600; letter-spacing: -0.015em; }
 /* Box corners follow the style (Mermaid draws plain rects). */
-.board g.node rect.label-container, .board g.node > rect { rx: var(--r-sm); ry: var(--r-sm); }
+/* Not a shape that brings its own corners (a person's pill, a feature's rounded box). */
+.board g.node > rect:not([rx]) { rx: var(--r-sm); ry: var(--r-sm); }
 
 /* ── y2k, round two: Y2K window title bars, bevelled controls, chrome scrollbars, a 3D foil star ── */
 :root[data-style="y2k"] .brand-mark {
@@ -377,7 +379,7 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 :root[data-style="y2k"] .panel::-webkit-scrollbar-track, :root[data-style="y2k"] .code::-webkit-scrollbar-track { background: var(--paper); }
 :root[data-style="y2k"] .panel::-webkit-scrollbar-thumb, :root[data-style="y2k"] .code::-webkit-scrollbar-thumb { background: linear-gradient(90deg, var(--metal-1), var(--metal-0) 30%, var(--metal-2) 70%, var(--metal-1)); border: 2px solid var(--paper); border-radius: 999px; }
 /* Metal boxes keep dark text in both themes. */
-:root[data-style="y2k"] .board g.node.is-metal .nodeLabel { color: var(--ink); }
+:root[data-style="y2k"] .board g.node.is-metal text { fill: var(--ink); }
 /* Title bar label: one line, never under the close button. */
 .tour-card .tour-head .eyebrow, .peek-head strong { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root[data-style="y2k"] .tour-card .tour-head .eyebrow { letter-spacing: 0.08em; }

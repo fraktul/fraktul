@@ -29,7 +29,8 @@ export async function openWith(page: Page, edit: (site: any) => void, hash = "")
 
 /** A diagram box on the current level, by its label. */
 export function box(page: Page, label: string | RegExp): Locator {
-  return page.getByTestId("fraktul-map-canvas").locator("svg g.node").filter({ hasText: label }).first();
+  // By its name, not its text: Mermaid draws a long label as lines with nothing between them.
+  return page.getByTestId("fraktul-map-canvas").locator("svg g.node").and(page.getByLabel(label)).first();
 }
 
 /** Moves the mouse onto the middle of an element in small steps, so every pointer event in between fires. */

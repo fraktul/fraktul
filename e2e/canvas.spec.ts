@@ -457,7 +457,7 @@ test.describe("legend", () => {
     }
     await expect(box(page, "Model file")).toHaveClass(/\bdata\b/);
     // A box with a colour class is the same size of text as any other (a stylesheet rule for source listings once shrank it).
-    const size = (title: string) => box(page, title).locator("foreignObject span").first().evaluate((e) => getComputedStyle(e).fontSize);
+    const size = (title: string) => box(page, title).locator("text").first().evaluate((e) => getComputedStyle(e).fontSize);
     expect(await size("Check")).toBe(await size("Model file"));
   });
 
@@ -503,7 +503,8 @@ test.describe("legend", () => {
     // The title is on its box, percent signs and all.
     await expect(box(page, "Check %%{init")).toBeVisible();
     await expect(box(page, "Build the map").locator("rect").first()).not.toHaveCSS("stroke-width", "40px");
-    await expect(page.getByTestId("fraktul-map-canvas").locator("svg").first().locator("style")).not.toContainText("display:none");
+    // The directive is there as the label's words, and in no stylesheet of the drawing.
+    expect(await page.getByTestId("fraktul-map-canvas").locator("svg").first().evaluate((s) => [...s.querySelectorAll("style")].map((e) => e.textContent).join(""))).not.toContain("display:none");
   });
 
   test("on a phone the bar is one row, and style, theme and Notes are rows of its menu", async ({ browser }) => {
@@ -612,6 +613,33 @@ test.describe("legend", () => {
     expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
   });
 
+  test("markup in a label is shown as written, and the drawing holds nothing that can run or load", async ({ page }) => {
+    await openWith(page, (S) => {
+      const d = S.diagrams["node:fraktul"];
+      d.lines.push({ t: "\u00010\u0002", tok: [{ id: "raw", shape: `["Raw <img src=x onerror=alert(1)> <a href='javascript:alert(1)'>link</a> end"]`, cls: "" }], bare: "raw" });
+    });
+    await expect(box(page, /^Raw .* end$/)).toBeVisible();
+    const found = await page.getByTestId("fraktul-map-canvas").locator("svg").first().evaluate((s) => ({
+      acting: s.querySelectorAll("script, foreignObject, iframe, object, embed, image, use, a, animate, set").length,
+      handlers: [...s.querySelectorAll("*")].flatMap((e) => [...e.attributes]).filter((a) => /^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)).length,
+    }));
+    expect(found).toEqual({ acting: 0, handlers: 0 });
+  });
+
+  test("a box's small second line is small, and its name joins the lines with a space", async ({ page }) => {
+    await openMap(page, "page");
+    await box(page, "The diagram").click();
+    const group = box(page, /^Mermaid \d+ functions$/);
+    await expect(group).toBeVisible();
+    const sizes = await group.evaluate((g) => [...g.querySelectorAll("tspan")].map((t) => [t.classList.contains("small-line"), parseFloat(getComputedStyle(t).fontSize), t.textContent]));
+    expect(sizes.length).toBe(2);
+    expect(sizes[0][0]).toBe(false);
+    expect(sizes[1][0]).toBe(true);
+    expect(sizes[1][1]).toBeLessThan(sizes[0][1] as number);
+    // The mark that starts the small line is not left in the words.
+    expect(String(sizes[1][2])).toMatch(/^\d+ functions$/);
+  });
+
   test("each kind has its shape: a service a hexagon, a step double-sided, a queue slanted, a system a heavy box", async ({ page }) => {
     await openWith(page, (S) => {
       S.nodes.check.kind = "service";
@@ -619,13 +647,15 @@ test.describe("legend", () => {
       Object.assign(S.nodes.voice, { kind: "data", title: "Job queue" });
       S.nodes.publish.kind = "system";
     });
-    // Mermaid draws these three as polygons: a hexagon has 6 corners, a slanted box 4, a box with double sides 10.
+    // What Mermaid draws each with: a hexagon is a polygon of 6 corners, a slanted box one of 4, and a box with
+    // double sides a rectangle with a path for the two inner sides.
     const corners = (title: string) => box(page, title).locator("polygon").first().evaluate((p) => (p as SVGPolygonElement).points.length);
+    const drawnWith = (title: string) => box(page, title).evaluate((g) => [...g.children].filter((c) => c.tagName !== "text" && !c.classList.contains("drill-badge")).map((c) => c.tagName).join(" "));
     await expect(box(page, "Check")).toHaveClass(/\bis-service\b/);
     expect(await corners("Check")).toBe(6);
     await expect(legend(page).getByText("a service", { exact: true })).toBeVisible();
     await expect(box(page, "Build the map")).toHaveClass(/\bfn\b/);
-    expect(await corners("Build the map")).toBe(10);
+    expect(await drawnWith("Build the map")).toBe("rect path");
     await expect(box(page, "Voice tours")).toHaveClass(/\bdata\b/);
     expect(await corners("Voice tours")).toBe(4);
     // A system keeps its own heavy box and takes no kind colour.

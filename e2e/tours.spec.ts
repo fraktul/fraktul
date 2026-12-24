@@ -58,7 +58,7 @@ const counter = (page: Page, text: string) => expect(stepLabel(page)).toContainT
 
 /** The ids of the boxes the tour has lit on the level on screen, sorted. */
 const lit = (page: Page) => page.getByTestId("fraktul-map-canvas").locator("svg g.node.is-focus")
-  .evaluateAll((els) => els.map((e) => e.id.match(/flowchart-(.+)-\d+$/)?.[1] ?? e.id).sort());
+  .evaluateAll((els) => els.map((e) => e.getAttribute("data-id") ?? e.id).sort());
 const inTour = (page: Page) => page.getByTestId("fraktul-map-canvas").locator("svg").first().evaluate((s) => s.classList.contains("in-tour"));
 const folded = (page: Page) => card(page).evaluate((c) => c.classList.contains("is-min"));
 const tourParams = (page: Page) => { const h = new URL(page.url()).hash.slice(1); const [path, q = ""] = h.split("?"); const p = new URLSearchParams(q); return { path, tour: p.get("tour"), step: p.get("step") }; };

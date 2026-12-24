@@ -71,7 +71,7 @@
     "@fontsource/syncopate": "^5.3.1",
     "@playwright/test": "1.66.0",
     "marked": "^18.4.4",
-    "mermaid": "11.17.2",
+    "mermaid": "13.0.0",
     "shiki": "^4.8.2",
     "three": "0.170.0",
     "wrangler": "^4.177.0"

@@ -12,9 +12,12 @@ The first release on npm.
   campus, a service a server rack, a feature a puzzle piece (a feature called "Check" is no longer a gear). A queue
   is a pipe with messages moving through it. A key in the corner names the shapes in the level on screen. Labels are
   set in the page's own typeface, and the key hints keep a margin on both sides.
+- **Mermaid 13.** Diagrams are drawn by Mermaid 13. Labels are plain SVG text, so they are sharper, and Safari no
+  longer misplaces a box's second line. Mermaid's `<b>`, `<i>` and `<br/>` still work in a label; other HTML in a
+  label is shown as written. The install no longer carries KaTeX or DOMPurify.
 - **A file name cannot restyle a map.** Mermaid reads `%%{init: …}%%` as its settings wherever it stands, so a file
   or a heading comment in a mapped repo could carry one into a diagram. Percent signs in labels are written as
-  entities, and Mermaid is told that no diagram may change how it is styled.
+  entities, and Mermaid is told that no diagram may change its colours, fonts or layout.
 - **A menu on a phone.** The map's bar is one row on a phone: the mark, search, Tours and a menu button. Style,
   the theme switch and Notes are rows of the menu, and the list of search hits is as wide as the screen. A browser too old for the menu keeps
   the controls in the bar.

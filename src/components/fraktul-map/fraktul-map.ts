@@ -203,9 +203,9 @@ let renderCount = 0;
 let mermaidReady = false;
 function initMermaid() {
   const th = theme();
-  // `secure` lists what a directive inside diagram text may not change. Mermaid's own list, plus everything that
-  // styles the drawing: labels are escaped so no directive gets in, and this holds if one ever does.
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "theme", "themeCSS", "themeVariables", "fontFamily", "darkMode", "look", "flowchart", "fontSize", "altFontFamily", "layout", "handDrawnSeed", "htmlLabels", "markdownAutoWrap", "elk"], theme: "base", themeVariables: th.base, flowchart: { htmlLabels: true, curve: "basis", useMaxWidth: false, padding: 10, nodeSpacing: 36, rankSpacing: 46 } });
+  // `secure` lists what a directive inside diagram text may not change: Mermaid's own list, plus what colours and
+  // lays out the drawing. Labels are escaped so no directive gets in (labelText), and this holds if one ever does.
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "theme", "themeVariables", "fontFamily", "fontSize", "flowchart", "layout"], theme: "base", themeVariables: th.base, flowchart: { curve: "basis", useMaxWidth: false, padding: 10, nodeSpacing: 36, rankSpacing: 46, wrappingWidth: 200 } });
   mermaidReady = true;
 }
 async function render(text: string): Promise<string> {
@@ -400,8 +400,9 @@ async function draw(keepZoom = false) {
     return;
   }
   const holder = document.createElement("div");
-  holder.innerHTML = svgText; // Mermaid's own output, rendered with securityLevel "strict"
+  holder.innerHTML = svgText; // Mermaid's own drawing: shapes and escaped text, made inert below
   const svg = holder.querySelector("svg") as SVGSVGElement;
+  plainSvg(svg);
   board.replaceChildren(svg);
   current = { boxes, svg, els: new Map() };
   decorate(svg, boxes);
@@ -417,11 +418,21 @@ async function draw(keepZoom = false) {
   if (!readySent) { readySent = true; tell("ready", { title: SITE.meta.title, root: SITE.meta.root, tours: SITE.tours.length, ask: ASK, location: whereNow(lastHash) }); lastLink = lastHash; }
 }
 
-function ridOf(elem: Element): string | null {
-  const m = elem.id.match(/flowchart-(.+)-\d+$/);
-  return m ? m[1] : null;
+/**
+ * Mermaid draws labels as SVG text and refuses links that run script, so its drawing holds nothing that acts. This
+ * holds that true whatever a later Mermaid does: nothing that can run or load, and no attribute that handles an event.
+ */
+function plainSvg(svg: SVGSVGElement) {
+  svg.querySelectorAll("script, foreignObject, iframe, object, embed, image, use, a, animate, set").forEach((e) => e.remove());
+  for (const e of [svg, ...svg.querySelectorAll("*")]) for (const a of [...e.attributes]) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) e.removeAttribute(a.name);
 }
 
+function ridOf(elem: Element): string | null {
+  return elem.getAttribute("data-id");
+}
+
+/** What Mermaid draws a box with: everything in its group but the label and the badge fraktul adds. */
+const SHAPE = ":scope > :not(text, .drill-badge)";
 let gradientCount = 0;
 /** y2k style: district and plain boxes get a brushed-metal fill (an SVG gradient made from the --metal-* tokens). */
 function chromeMetal(svg: SVGSVGElement) {
@@ -446,7 +457,7 @@ function chromeMetal(svg: SVGSVGElement) {
   const CATEGORY = ["model", "code", "human", "data", "ext", "fn", "fnx", "file", "focus"];
   svg.querySelectorAll("g.node").forEach((g) => {
     if (CATEGORY.some((c) => g.classList.contains(c))) return;
-    g.querySelectorAll(".label-container, .label-container > *, :scope > rect, :scope > polygon").forEach((shape) => (shape as SVGElement).style.setProperty("fill", `url(#${id})`, "important"));
+    g.querySelectorAll(SHAPE).forEach((shape) => { if (shape.getAttribute("fill") !== "none") (shape as SVGElement).style.setProperty("fill", `url(#${id})`, "important"); });
     g.classList.add("is-metal");
   });
 }
@@ -461,6 +472,18 @@ function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
     (g as HTMLElement).dataset.rid = b.rid;
     current.els.set(b.rid, g);
     g.setAttribute("tabindex", "0");
+    // The build marks the head of a box's small second line (SMALL in src/lib/mermaid.ts); a long one may wrap.
+    let small = false;
+    g.querySelectorAll("text tspan").forEach((t) => {
+      if (t.textContent!.startsWith("\u2063")) { small = true; t.textContent = t.textContent!.slice(1); }
+      if (small) t.classList.add("small-line");
+    });
+    // Mermaid breaks a long label into lines with nothing between them. The name a screen reader says, and a test
+    // looks for, is the label with its lines joined by spaces.
+    const text = g.querySelector("text");
+    const lines = text ? [...text.querySelectorAll("tspan")].filter((t) => t.hasAttribute("x")).length : 0;
+    if (text) g.setAttribute("aria-label", lines > 1 ? [...text.querySelectorAll("tspan")].reduce((s, t) => s + (t.hasAttribute("x") && s ? " " : "") + t.textContent, "") : text.textContent!);
+    g.setAttribute("role", "button");
     if (openable(b.target) && b.target !== view().key) {
       g.classList.add("is-drill");
       const bb = (g as SVGGraphicsElement).getBBox();
@@ -479,7 +502,7 @@ function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
     if (b.target && statusOf(b.target) === "planned") g.classList.add("is-planned");
   });
   svg.querySelectorAll("g.cluster").forEach((g) => {
-    const b = boxes.get(g.id) ?? [...boxes.values()].find((x) => x.expanded && g.id.endsWith(x.rid));
+    const b = boxes.get(g.getAttribute("data-id") ?? "");
     if (!b || !b.expanded) return;
     g.classList.add("is-expanded");
     (g as HTMLElement).dataset.rid = b.rid;
@@ -1851,7 +1874,7 @@ function scene3d() {
     const tone = cls ?? SHAPE_TONE[family] ?? (b.target ? "code" : "plain");
     items.push({ rid, title, sub, family, status: st, tone, ...p, size: lines ? Math.max(0.08, Math.min(1, Math.log10(lines + 1) / 4)) : null, hash: fnv(b.target ?? rid), drill });
   }
-  svg.querySelectorAll("path.flowchart-link").forEach((path) => {
+  svg.querySelectorAll(".flowchart-link > path:not(.marker)").forEach((path) => {
     const pe = path as SVGPathElement, len = pe.getTotalLength();
     if (!len) return;
     const m = toSvg.multiply(pe.getScreenCTM()!);
