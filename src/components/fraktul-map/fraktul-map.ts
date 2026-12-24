@@ -36,7 +36,9 @@ const dataEl = document.getElementById("fraktul-data") as HTMLElement;
 const fromFile = dataEl.hasAttribute("data-file");
 const SITE: Site = fromFile ? (globalThis as any).fraktulData ?? {} : JSON.parse(dataEl.textContent || "{}");
 if (fromFile && !SITE.meta) {
-  (document.getElementById("board") as HTMLElement).replaceChildren(Object.assign(document.createElement("p"), { className: "error", textContent: "The map's data did not load (fraktul-data.js is missing next to this page). Rebuild the map and publish the whole folder." }));
+  const missing = Object.assign(document.createElement("p"), { className: "error", textContent: "The map's data did not load (fraktul-data.js is missing next to this page). Rebuild the map and publish the whole folder." });
+  missing.setAttribute("role", "alert");
+  (document.getElementById("board") as HTMLElement).replaceChildren(missing);
   throw new Error("fraktul: fraktul-data.js did not load");
 }
 delete (globalThis as any).fraktulData;
@@ -380,7 +382,23 @@ function flip(text: string): string {
   const swap: Record<string, string> = { LR: "TB", RL: "BT", TB: "LR", TD: "LR", BT: "RL" };
   return [head.replace(/\b(LR|RL|TB|TD|BT)\b/, (d) => swap[d]), ...rest].join("\n");
 }
+/** Why there is no Mermaid to draw with, once that is known; null while its file may still be on the way. */
+let noMermaid: string | null = null;
+/** Whether Mermaid is there to draw with. When it is known not to be, the canvas says why, and stays saying it. */
+function canDraw(): boolean {
+  if (typeof mermaid !== "undefined") return true;
+  if (noMermaid && board.firstElementChild?.getAttribute("data-why") !== "no-mermaid") {
+    const p = el("p", "error", noMermaid);
+    p.setAttribute("role", "alert");
+    p.setAttribute("data-why", "no-mermaid");
+    board.replaceChildren(p);
+  }
+  return false;
+}
 async function draw(keepZoom = false) {
+  // The one door every level comes through: a click, a theme switch or a link must not turn "this browser is too
+  // old" into an error that blames the diagram. Before Mermaid's file has arrived there is nothing to draw with yet.
+  if (!canDraw()) return;
   // The card is about a box of the level being replaced.
   hidePeek();
   const v = view();
@@ -1947,6 +1965,8 @@ function after3d() {
 }
 async function set3d(on: boolean) {
   if (on === in3d) return;
+  // 3D is built from the flat drawing; with none, it would hide the canvas's message behind an empty space.
+  if (on && !current.svg) return;
   in3d = on;
   btn3d.setAttribute("aria-pressed", String(on));
   btn3d.title = on ? "Back to the flat map (3)" : "Fly through this level in 3D (3)";
@@ -2344,8 +2364,21 @@ function start() {
   } catch { /* the map still draws once Mermaid is here */ }
   const s = document.createElement("script");
   s.src = MERMAID_URL;
-  s.addEventListener("load", () => { stack = []; fromHash(); });
-  s.addEventListener("error", () => board.replaceChildren(el("p", "error", "Mermaid did not load (vendor/mermaid.min.js is missing next to this page). Rebuild the map.")));
+  // Mermaid's file is written for browsers from 2023 on: it uses a regex look-behind, which Safari before 16.4 (and
+  // so every browser on an iPhone or iPad before iOS 16.4) cannot read. Such a browser fetches the file, stops at
+  // that syntax and still says it loaded. So the browser is asked whether it reads a look-behind; if it does and
+  // Mermaid is still not there, what arrived was not Mermaid's file. The pattern is put together from two pieces so
+  // that this script holds no look-behind of its own.
+  const readsLookBehind = () => { try { new RegExp("(?" + "<=a)b"); return true; } catch { return false; } };
+  const MISSING = "Mermaid did not load (vendor/mermaid.min.js is missing or is not Mermaid's file). Rebuild the map.";
+  const TOO_OLD = "This browser is too old to draw the map. It needs Safari 16.4 or later (iOS 16.4 on an iPhone or iPad), or a current Chrome, Edge or Firefox on a computer or Android.";
+  // Whichever way Mermaid failed to arrive, an old browser is told it is old: rebuilding would not help it.
+  const without = () => { noMermaid = readsLookBehind() ? MISSING : TOO_OLD; canDraw(); };
+  s.addEventListener("load", () => {
+    if (typeof mermaid === "undefined") { without(); return; }
+    stack = []; fromHash();
+  });
+  s.addEventListener("error", without);
   document.head.append(s);
 }
 const MERMAID_URL = "vendor/mermaid.min.js";

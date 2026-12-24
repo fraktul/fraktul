@@ -29,6 +29,9 @@ npm install --save-dev fraktul
 Node 24.21 or newer, and a project in git (fraktul reads only files git tracks). Narrated tours also need an Apple
 silicon Mac with [uv](https://docs.astral.sh/uv/) and ffmpeg.
 
+The map it builds opens in a browser from 2023 or later: Safari 16.4 (iOS 16.4 on an iPhone or iPad), or a current
+Chrome, Edge or Firefox on a computer or Android. An older browser is told so in place of the diagram.
+
 ```bash
 npx fraktul skill      # install the agent skill: then ask your AI assistant to "map this system with fraktul"
 npx fraktul init       # or start by hand: a starter model at docs/arch/model.yaml, from your project's folders
