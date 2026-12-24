@@ -423,19 +423,28 @@ async function draw(keepZoom = false) {
 const DRAWN = new Set(["svg", "g", "path", "rect", "circle", "ellipse", "polygon", "polyline", "line", "text", "tspan", "title", "desc", "defs", "marker", "linearGradient", "stop"]);
 /** Attributes that only name a thing (a box's id in `data-id`, a class): any words may stand in them. */
 const NAMES = /^(id|class|role|data-.+|aria-.+)$/;
+// A bracket with no name before it groups arithmetic inside calc() or color().
+const STYLE_FUNCTIONS = /(?<![\w-])(rgba?|hsla?|color|var|calc|clamp|min|max)?\([^()]*\)/gi;
 /**
  * Whether an attribute of a drawing is kept. One that handles an event goes; so does a link to anywhere but inside
  * the drawing. Any other value that could fetch goes: `url(` to anywhere but `#id`, CSS's image functions
  * (`image-set('…')` and `src('…')` take a bare address), `@import`, a script address, or a backslash that could spell
  * one of those. The whole attribute goes, so a font named "Image Sans" is lost with it: safe, and rare. A `style`
- * is held tighter, since CSS will gain functions this list does not know: the only functions it may use are colours.
+ * is held tighter, since CSS will gain functions this list does not know: it may use only the functions Mermaid's own
+ * style on the drawing uses (colours, arithmetic and its own variables), none of which takes an address.
  */
 function attributeStays(a: Attr): boolean {
   if (/^on/i.test(a.name)) return false;
   if (a.localName === "href") return a.value.startsWith("#");
   if (NAMES.test(a.name)) return true;
   const v = a.value.replace(/[\u0000-\u0020]/g, "");
-  if (a.name === "style" && /\(/.test(v.replace(/\b(rgba?|hsla?)\([^()]*\)/gi, ""))) return false;
+  if (a.name === "style") {
+    // Take away the functions a style may use, innermost first; a bracket left over belongs to one it may not.
+    // With its spaces kept: a name glued to the word before it would not be read as a name.
+    let rest = a.value.replace(/[\u0000-\u0020]+/g, " "), before = "";
+    while (rest !== before) { before = rest; rest = rest.replace(STYLE_FUNCTIONS, ""); }
+    if (rest.includes("(")) return false;
+  }
   return !/url\((?!["']?#)|image|src\(|@import|script:|\\/i.test(v);
 }
 /**
