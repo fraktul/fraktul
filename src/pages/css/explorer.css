@@ -81,6 +81,9 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
   .board g.node.is-focus { animation: pulse 2.4s ease-in-out infinite; }
   @keyframes pulse { 50% { filter: drop-shadow(0 0 8px var(--hi)); } }
 }
+/* Mermaid works these two text colours out from the fill with CSS that a browser a few years old cannot read, and
+   the text would fall back to black on a dark box. They are given here instead. */
+.board svg, .peek-mini svg { --mermaid-nodeTextColor: var(--ink); --mermaid-flowchartEdgeLabelColor: var(--ink); }
 /* A label on an arrow is words on the canvas, not another box: Mermaid's outline around it is dropped. */
 .board .edgeLabel rect { stroke: none; }
 /* The small second line of a box (a file under a function, a count under a group). */
