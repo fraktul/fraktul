@@ -390,7 +390,11 @@ test.describe("search", () => {
     const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
     await openMap(page);
+    // A phone's box is short, so its hint is one word; a wide touch screen keeps the long hint without the key.
+    await expect(searchBox(page)).toHaveAttribute("placeholder", "Search");
+    await page.setViewportSize({ width: 1024, height: 768 });
     await expect(searchBox(page)).toHaveAttribute("placeholder", "Find a block, file or function");
+    await page.setViewportSize({ width: 390, height: 844 });
     await searchBox(page).tap();
     await searchBox(page).pressSequentially("check", { delay: 10 });
     await expect(items(page).first()).toContainText("Check");

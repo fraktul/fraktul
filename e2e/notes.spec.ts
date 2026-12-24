@@ -159,6 +159,8 @@ test.describe("notes", () => {
       await route.fulfill({ response: res, body: html });
     });
     await openMap(page);
+    // On a phone Notes is a row of the bar's menu.
+    await page.getByTestId("fraktul-map-menu-button").tap();
     await page.getByTestId("fraktul-map-notes").tap();
     const list = page.getByTestId("fraktul-map-note-list");
     await expect(rows(page).first()).toBeVisible();

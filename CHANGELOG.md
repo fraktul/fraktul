@@ -15,8 +15,12 @@ The first release on npm.
 - **A file name cannot restyle a map.** Mermaid reads `%%{init: …}%%` as its settings wherever it stands, so a file
   or a heading comment in a mapped repo could carry one into a diagram. Percent signs in labels are written as
   entities, and Mermaid is told that no diagram may change how it is styled.
+- **A menu on a phone.** The map's bar is one row on a phone: the mark, search, Tours and a menu button. Style,
+  the theme switch and Notes are rows of the menu, and the list of search hits is as wide as the screen. A browser too old for the menu keeps
+  the controls in the bar.
 - **3D labels you can read.** The small line under a block's name (its size, and "click to enter") was too faint
-  where it stood in front of a coloured shape. It is lighter now and passes AA there.
+  where it stood in front of a coloured shape. It is lighter now, and every label sits on a dark plate, so both
+  lines pass AA at full strength whatever is behind them (a label far off fades out on purpose).
 - **Functions named `$`.** The code reader lost the calls of a one-line function named `$`, because `$` means
   something else in the pattern it used to cut the name off the line.
 - **A small install.** The npm package carries Mermaid, three.js and the fonts as the files a map serves, not as

@@ -347,5 +347,7 @@
   --space-edge:#5d7290;
   --space-label:#d6e6ff;
   --space-label-2:#b4c2d8;
+  /* The plate behind a label: dark enough that both lines pass AA whatever shape or light stands behind it. */
+  --space-label-back:rgba(4, 6, 12, 0.78);
   --space-label-dim:#4c5a70;
 }

@@ -506,6 +506,165 @@ test.describe("legend", () => {
     await expect(page.getByTestId("fraktul-map-canvas").locator("svg").first().locator("style")).not.toContainText("display:none");
   });
 
+  test("on a phone the bar is one row, and style, theme and Notes are rows of its menu", async ({ browser }) => {
+    for (const width of [360, 375, 599, 600, 859, 860]) {
+      const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width, height: 800 } });
+      const page = await ctx.newPage();
+      await openMap(page);
+      const bar = page.getByTestId("fraktul-map-header"), menu = page.getByTestId("fraktul-map-menu"), button = page.getByTestId("fraktul-map-menu-button");
+      // One row: everything showing in the bar shares a centre line, and nothing runs past the screen.
+      const mids = await bar.evaluate((h) => [...h.querySelectorAll<HTMLElement>(":scope > a, :scope > .search input, :scope > button")].filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
+      expect(mids.length, `at ${width}`).toBe(4);
+      expect(Math.max(...mids) - Math.min(...mids), `at ${width}`).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0);
+      const theme = page.getByTestId("fraktul-map-theme");
+      await expect(theme).toBeHidden();
+      await expect(button).toHaveAttribute("aria-expanded", "false");
+      await button.tap();
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      await expect(page.getByTestId("fraktul-map-style")).toBeVisible();
+      await expect(page.getByTestId("fraktul-map-notes")).toBeVisible();
+      // The switch is a row with its name, at least a finger tall, inside the screen.
+      expect(await theme.evaluate((e) => getComputedStyle(e, "::after").content)).toMatch(/(Dark theme\s+☾|Light theme\s+☀)/);
+      // The menu hangs under the bar, inside the screen, and every control in it is at least a finger tall.
+      const box = (await menu.boundingBox())!, barBox = (await bar.boundingBox())!;
+      for (const id of ["fraktul-map-style", "fraktul-map-theme", "fraktul-map-notes"]) expect((await page.getByTestId(id).boundingBox())!.height, `${id} at ${width}`).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+      expect(box.y + box.height).toBeLessThanOrEqual(800);
+      // The words of the three rows start on one line down the menu.
+      const lefts = await menu.evaluate((m) => { const x = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().left); }; const theme = m.querySelector<HTMLElement>(".theme-btn")!; return [x(m.querySelector("label")!), Math.round(theme.getBoundingClientRect().left + parseFloat(getComputedStyle(theme).paddingLeft)), x(m.querySelector(".notes-btn")!)]; });
+      expect(Math.max(...lefts) - Math.min(...lefts), `row starts ${lefts} at ${width}`).toBeLessThanOrEqual(1);
+      // The search box keeps a usable width.
+      expect((await page.getByTestId("fraktul-map-search").boundingBox())!.width, `search at ${width}`).toBeGreaterThanOrEqual(120);
+      await page.getByTestId("fraktul-map-style").selectOption("y2k");
+      await expect(page.locator("html")).toHaveAttribute("data-style", "y2k");
+      await page.getByTestId("fraktul-map-style").selectOption("flat");
+      const before = await page.locator("html").getAttribute("data-theme");
+      await theme.tap();
+      await expect(page.locator("html")).not.toHaveAttribute("data-theme", before ?? "none");
+      // A second tap on the button closes the menu; so does opening Notes.
+      await button.tap();
+      await expect(theme).toBeHidden();
+      await button.tap();
+      await page.getByTestId("fraktul-map-notes").tap();
+      await expect(page.getByTestId("fraktul-map-notes-dialog")).toBeVisible();
+      await expect(theme).toBeHidden();
+      await ctx.close();
+    }
+  });
+
+  test("the phone menu: Escape closes it and nothing else, and widening the window puts its controls back in the bar", async ({ page }) => {
+    await page.setViewportSize({ width: 860, height: 700 });
+    await openMap(page);
+    const button = page.getByTestId("fraktul-map-menu-button"), theme = page.getByTestId("fraktul-map-theme");
+    await box(page, "Someone explores").click();
+    await expect(box(page, "Someone explores")).toHaveClass(/is-selected/);
+    await button.click();
+    await expect(theme).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(theme).toBeHidden();
+    await expect(box(page, "Someone explores")).toHaveClass(/is-selected/);
+    // With the menu closed, Escape is the map's again.
+    await page.keyboard.press("Escape");
+    await expect(box(page, "Someone explores")).not.toHaveClass(/is-selected/);
+    // Notes opened from the menu gives focus back to the menu's button, not to a row nobody can see.
+    await button.click();
+    await page.getByTestId("fraktul-map-notes").click();
+    await page.getByTestId("fraktul-map-notes-close").click();
+    await expect(button).toBeFocused();
+    await button.click();
+    await expect(theme).toBeVisible();
+    await page.setViewportSize({ width: 861, height: 700 });
+    await expect(button).toBeHidden();
+    await expect(theme).toBeVisible();
+    // The menu is closed, not just out of sight: the keys are the map's again.
+    await expect(page.getByTestId("fraktul-map-menu")).not.toHaveAttribute("data-menu-open", "");
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await box(page, "Someone explores").click();
+    await expect(box(page, "Someone explores")).toHaveClass(/is-selected/);
+    await page.keyboard.press("Escape");
+    await expect(box(page, "Someone explores")).not.toHaveClass(/is-selected/);
+    const mids = await page.getByTestId("fraktul-map-header").evaluate((h) => [...h.querySelectorAll<HTMLElement>("a, input, select, button")].filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
+    expect(Math.max(...mids) - Math.min(...mids)).toBeLessThanOrEqual(1);
+    expect((await theme.boundingBox())!.y).toBeLessThan(60);
+  });
+
+  test("on a phone a map with no notes has a two-row menu, and the search hits are as wide as the screen", async ({ browser }) => {
+    const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 740 } });
+    const page = await ctx.newPage();
+    await openWith(page, (S) => { for (const n of Object.values<any>(S.nodes)) n.notes = []; });
+    await page.getByTestId("fraktul-map-menu-button").tap();
+    await expect(page.getByTestId("fraktul-map-theme")).toBeVisible();
+    await expect(page.getByTestId("fraktul-map-notes")).toBeHidden();
+    await page.keyboard.press("Escape");
+    const search = page.getByTestId("fraktul-map-search");
+    await search.tap();
+    await search.pressSequentially("check", { delay: 10 });
+    const hits = (await page.getByTestId("fraktul-map-search-results").boundingBox())!, sb = (await search.boundingBox())!;
+    expect(hits.x).toBeLessThanOrEqual(8);
+    expect(hits.x + hits.width).toBeGreaterThanOrEqual(352);
+    expect(hits.y).toBeGreaterThanOrEqual(sb.y + sb.height);
+    expect(hits.y).toBeLessThanOrEqual(sb.y + sb.height + 8);
+    await ctx.close();
+  });
+
+  test("a browser without popovers draws the map and keeps the controls in the bar", async ({ browser }) => {
+    for (const width of [1280, 375, 360]) {
+      const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+      const page = await ctx.newPage();
+      // As Safari before 17 and Firefox before 125: no popover property or methods, and the selector is an error.
+      await page.addInitScript(() => {
+        for (const m of ["popover", "showPopover", "hidePopover", "togglePopover"]) delete (HTMLElement.prototype as any)[m];
+        for (const fn of ["matches", "querySelector", "querySelectorAll", "closest"] as const) {
+          const real = (Element.prototype as any)[fn];
+          (Element.prototype as any)[fn] = function (sel: string) { if (String(sel).includes(":popover-open")) throw new SyntaxError("':popover-open' is not a valid selector"); return real.call(this, sel); };
+        }
+      });
+      // openMap waits for the boxes and fails the test on any script error.
+      await openMap(page);
+      await expect(box(page, "Check")).toBeVisible();
+      await expect(page.locator("html")).not.toHaveAttribute("data-menu", "");
+      await expect(page.getByTestId("fraktul-map-menu-button")).toBeHidden();
+      if (width > 860) { await ctx.close(); continue; }
+      // On a phone: the controls in one row of the bar, a finger tall, and search on the row under them.
+      const boxes: { y: number; height: number; width: number }[] = [];
+      for (const id of ["fraktul-map-style", "fraktul-map-theme", "fraktul-map-notes", "fraktul-map-tours"]) { await expect(page.getByTestId(id)).toBeVisible(); boxes.push((await page.getByTestId(id).boundingBox())!); }
+      for (const b of boxes) expect(b.height, `at ${width}`).toBeGreaterThanOrEqual(44);
+      const mids = boxes.map((b) => Math.round(b.y + b.height / 2));
+      expect(Math.max(...mids) - Math.min(...mids), `one row at ${width}`).toBeLessThanOrEqual(1);
+      const search = (await page.getByTestId("fraktul-map-search").boundingBox())!;
+      expect(search.y).toBeGreaterThan(boxes[0].y + boxes[0].height - 1);
+      expect(search.width).toBeGreaterThanOrEqual(width - 40);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await ctx.close();
+    }
+  });
+
+  test("the tap that puts the phone menu away does nothing to the map under it", async ({ page }) => {
+    await page.setViewportSize({ width: 700, height: 700 });
+    await openMap(page);
+    const person = box(page, "Someone explores");
+    await page.getByTestId("fraktul-map-menu-button").click();
+    await expect(page.getByTestId("fraktul-map-theme")).toBeVisible();
+    await person.click();
+    await expect(page.getByTestId("fraktul-map-theme")).toBeHidden();
+    await expect(person).not.toHaveClass(/is-selected/);
+    // The next tap is the map's.
+    await person.click();
+    await expect(person).toHaveClass(/is-selected/);
+  });
+
+  test("one pixel wider than a phone the controls are back in the bar and there is no menu button", async ({ page }) => {
+    await page.setViewportSize({ width: 861, height: 700 });
+    await openMap(page);
+    await expect(page.getByTestId("fraktul-map-menu-button")).toBeHidden();
+    for (const id of ["fraktul-map-style", "fraktul-map-theme", "fraktul-map-notes", "fraktul-map-tours"]) await expect(page.getByTestId(id)).toBeVisible();
+    const tops = await page.getByTestId("fraktul-map-header").evaluate((h) => [...h.querySelectorAll<HTMLElement>("a, input, select, button")].filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+  });
+
   test("each kind has its shape: a service a hexagon, a step double-sided, a queue slanted, a system a heavy box", async ({ page }) => {
     await openWith(page, (S) => {
       S.nodes.check.kind = "service";
