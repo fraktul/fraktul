@@ -2192,13 +2192,13 @@ new MutationObserver(() => { mermaidReady = false; peekCache.clear(); if (stack.
 const themeBtn = document.getElementById("theme-btn") as HTMLButtonElement;
 function showTheme() {
   const isDark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
-  themeBtn.textContent = isDark ? "☾" : "☀";
+  (document.getElementById("theme-icon") as HTMLElement).textContent = isDark ? "☾" : "☀";
   themeBtn.title = isDark ? "Switch to light" : "Switch to dark";
   // The words beside the icon where the switch is a row of the phone menu; its name to a screen reader everywhere,
   // so that what is read out is what is shown.
   // In the bar the icon shows the theme that is on; on the menu row it goes with the words, which name the other one.
   themeBtn.dataset.label = isDark ? "Light theme  ☀" : "Dark theme  ☾";
-  themeBtn.setAttribute("aria-label", isDark ? "Light theme" : "Dark theme");
+  themeBtn.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
 }
 themeBtn.addEventListener("click", () => {
   // Flip to the opposite of what is on screen, whether that came from a saved choice or the system.
@@ -2213,7 +2213,7 @@ themeBtn.addEventListener("click", () => {
 showTheme();
 // The phone menu: style, theme and Notes, opened by the bar's last button. The browser closes it on Escape, on a
 // tap outside it, and when Notes opens its dialog. A browser without popovers keeps the controls in the bar (the
-// styles ask @supports), so nothing is out of reach there.
+// styles ask for :root[data-menu], set in index.html), so nothing is out of reach there.
 const barMenu = document.getElementById("bar-menu") as HTMLElement, menuBtn = document.getElementById("menu-btn") as HTMLButtonElement;
 // Set here and not as an attribute, since the menu's id is scoped by the build. The browser then opens and closes
 // the menu from the button, without the tap that closes it opening it again.
@@ -2226,6 +2226,13 @@ barMenu.addEventListener("beforetoggle", (e) => {
   menuBtn.setAttribute("aria-expanded", String(open));
   barMenu.toggleAttribute("data-menu-open", open);
 });
+// The settled state, in case a toggle that was announced did not happen.
+barMenu.addEventListener("toggle", (e) => barMenu.toggleAttribute("data-menu-open", (e as ToggleEvent).newState === "open"));
+// A tap outside the menu closes it, and the browser still gives that tap to what is under it. On the map that
+// would select or open a box the reader only tapped to put the menu away, so that one click is dropped.
+let closingTap = false;
+document.addEventListener("pointerdown", (e) => { closingTap = barMenu.hasAttribute("data-menu-open") && !barMenu.contains(e.target as Node) && !menuBtn.contains(e.target as Node); }, true);
+document.addEventListener("click", (e) => { if (closingTap && canvas.contains(e.target as Node)) { e.stopPropagation(); e.preventDefault(); } closingTap = false; }, true);
 // A narrow box has room for one word of hint. Wider than a phone, the controls are back in the bar: an open menu
 // would be left floating with no button to close it.
 const searchBox = document.getElementById("search") as HTMLInputElement, searchHint = searchBox.placeholder;
@@ -2235,7 +2242,7 @@ const forWidth = () => {
   // selector, and a throw here would stop the page before the map is drawn.
   if (!narrowScreen.matches && barMenu.hasAttribute("data-menu-open")) barMenu.hidePopover();
   // Only as a menu is it a named group; in the wide bar its controls are plain items of the bar.
-  if (narrowScreen.matches && !EMBED) { barMenu.setAttribute("role", "group"); barMenu.setAttribute("aria-label", "Menu"); }
+  if (narrowScreen.matches && document.documentElement.hasAttribute("data-menu")) { barMenu.setAttribute("role", "group"); barMenu.setAttribute("aria-label", "Menu"); }
   else { barMenu.removeAttribute("role"); barMenu.removeAttribute("aria-label"); }
 };
 narrowScreen.addEventListener("change", forWidth); forWidth();

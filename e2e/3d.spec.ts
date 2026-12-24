@@ -118,6 +118,21 @@ test.describe("3D view: switching", () => {
     await expect(key.getByRole("listitem")).toHaveText(["Feature", "Database", "Person"]);
   });
 
+  test("a label stands where its transform puts it: centred on its pin, its foot on it", async ({ page }) => {
+    await enter3d(page);
+    // The label is moved to its pin and then back by half its width and all its height. A margin on it once pushed
+    // it off the pin, and the room the page keeps around labels is worked out from the pin.
+    const off = await space(page).evaluate((s) => {
+      const host = s.getBoundingClientRect();
+      return [...s.querySelectorAll<HTMLElement>("[data-testid=fraktul-map-space-label]")].filter((d) => Number(d.style.opacity || 1) > 0.05).map((d) => {
+        const [x, y] = d.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/)!.slice(1).map(Number), r = d.getBoundingClientRect(), base = d.offsetParent!.getBoundingClientRect();
+        return [Math.abs(r.left + r.width / 2 - base.left - x), Math.abs(r.bottom - base.top - y), host.width];
+      });
+    });
+    expect(off.length).toBeGreaterThan(2);
+    for (const [dx, dy] of off) { expect(dx).toBeLessThanOrEqual(1); expect(dy).toBeLessThanOrEqual(1); }
+  });
+
   test("key 3 switches 3D on and off", async ({ page }) => {
     await openMap(page);
     await page.keyboard.press("3");

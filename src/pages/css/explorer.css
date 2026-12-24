@@ -394,11 +394,12 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .space { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: var(--space-bg); }
 .space[hidden] { display: none; }
 .space-gl { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
-.space-label { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; background: var(--space-label-back); font: 600 12.5px/1.3 var(--body); color: var(--space-label); text-shadow: 0 0 6px var(--space-bg), 0 0 2px var(--space-bg); will-change: transform; }
+.space-label { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; padding: 2px 6px; border-radius: 6px; background: var(--space-label-back); font: 600 12.5px/1.3 var(--body); color: var(--space-label); text-shadow: 0 0 6px var(--space-bg), 0 0 2px var(--space-bg); will-change: transform; }
 .space-label small { display: block; font-weight: 400; font-size: 11.5px; color: var(--space-label-2); }
 .space-label.is-hover { color: #ffffff; }
 .space-label.is-focus { color: var(--space-focus); }
-.space-label.is-dim { color: var(--space-label-dim); }
+/* A dimmed label recedes: no plate, so it does not lay a dark patch over the scene. */
+.space-label.is-dim { color: var(--space-label-dim); background: none; }
 /* Key hints sit on their own glass strip so they read on any sky, light or dark. */
 .space-hint { position: absolute; z-index: 3; left: 12px; bottom: 10px; margin: 0; padding: 5px 10px; box-sizing: border-box; max-width: calc(100% - 24px); font: 500 12px/1.8 var(--body); color: var(--ink-2);
   background: color-mix(in srgb, var(--sheet) 88%, transparent); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: none; }
@@ -472,27 +473,24 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   /* The list of hits is as wide as the screen, not as the short search box. With no `top` it stays under the box. */
   .results, .no-hits { position: fixed; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); top: auto; margin-top: 4px; }
   .bar .btn { flex: none; min-height: 44px; }
-  /* A browser with no popovers cannot open the menu, so there the controls stay in the bar and search wraps under. */
-  @supports not selector(:popover-open) {
-    .bar { flex-wrap: wrap; }
-    .bar .search { order: 10; flex: 1 1 100%; }
-    .bar .style-pick { margin-left: auto; }
-  }
-  @supports selector(:popover-open) {
-    :root:not([data-embed]) .menu-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 0; }
-    :root:not([data-embed]) .bar-menu { display: none; }
-    :root:not([data-embed]) .bar-menu:popover-open { display: grid; gap: 2px; position: fixed; inset: auto max(8px, env(safe-area-inset-right, 0px)) auto auto; margin: 0; padding: 6px; min-width: 220px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; background: var(--sheet); color: var(--ink); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); }
-    /* Each row starts with its words on one line down the menu; the select sits right beside its label. */
-    :root:not([data-embed]) .bar-menu .menu-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 6px 0 12px; }
-    :root:not([data-embed]) .bar-menu .menu-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; font: 600 14px/1 var(--body); }
-    :root:not([data-embed]) .bar-menu .style-pick { flex: 1; height: 44px; font-size: 16px; }
-    :root:not([data-embed]) .bar-menu .btn { display: flex; align-items: center; justify-content: flex-end; flex-direction: row-reverse; gap: 10px; width: 100%; padding: 0 12px; border: 0; border-radius: 8px; background: none; box-shadow: none; font: 600 14px/1 var(--body); }
-    :root:not([data-embed]) .bar-menu .btn:hover { background: var(--accent-soft); }
-    /* In the menu the theme switch is a row: the name of the theme a tap gives, then that theme's icon. The bar's
-       icon, which shows the theme that is on, is not drawn there. */
-    :root:not([data-embed]) .bar-menu .theme-btn { font-size: 0; }
-    :root:not([data-embed]) .bar-menu .theme-btn::after { content: attr(data-label); font-size: 14px; white-space: pre; }
-  }
+  /* A browser with no popovers cannot open a menu, so there the controls stay in the bar and search wraps under
+     them. :root[data-menu] is set before first paint where there is a menu (index.html). */
+  :root:not([data-menu]):not([data-embed]) .bar { flex-wrap: wrap; }
+  :root:not([data-menu]):not([data-embed]) .bar .search { order: 10; flex: 1 1 100%; }
+  :root:not([data-menu]):not([data-embed]) .bar .style-pick { margin-left: auto; height: 44px; }
+  :root[data-menu] .menu-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 0; }
+  :root[data-menu] .bar-menu { display: none; }
+  :root[data-menu] .bar-menu:popover-open { display: grid; gap: 2px; position: fixed; inset: auto max(8px, env(safe-area-inset-right, 0px)) auto auto; margin: 0; padding: 6px; min-width: 220px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; background: var(--sheet); color: var(--ink); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); }
+  /* Each row starts with its words on one line down the menu; the select sits right beside its label. */
+  :root[data-menu] .bar-menu .menu-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 6px 0 12px; }
+  :root[data-menu] .bar-menu .menu-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; font: 600 14px/1 var(--body); }
+  :root[data-menu] .bar-menu .style-pick { flex: 1; height: 44px; font-size: 16px; }
+  :root[data-menu] .bar-menu .btn { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; padding: 0 12px; border: 0; border-radius: 8px; background: none; box-shadow: none; font: 600 14px/1 var(--body); }
+  :root[data-menu] .bar-menu .btn:hover { background: var(--accent-soft); }
+  /* In the menu the theme switch is a row: the name of the theme a tap gives, then that theme's icon. The bar's
+     icon, which shows the theme that is on, is not drawn there. */
+  :root[data-menu] .bar-menu .theme-icon { display: none; }
+  :root[data-menu] .bar-menu .theme-btn::after { content: attr(data-label); white-space: pre; }
   .panel-hide, .panel-btn { display: none !important; }
   .stage.panel-closed { grid-template-columns: minmax(0, 1fr); }
   .panel[hidden] { display: block !important; }
