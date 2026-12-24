@@ -722,15 +722,44 @@ test.describe("legend", () => {
     }
   });
 
-  test("a browser too old to read Mermaid's file is told so, and no diagram is blamed", async ({ page }) => {
-    // Such a browser fetches the file, stops at syntax it does not know, and reports the script as loaded.
-    await page.route("**/vendor/mermaid.min.js", (route) => route.fulfill({ contentType: "text/javascript", body: "var x = /(?<!a)b/; ((" }));
+  test("a browser too old to read Mermaid's file is told so, and stays told whatever the reader does next", async ({ page }) => {
+    // Such a browser fetches the file, stops at a look-behind, and reports the script as loaded. Chromium reads a
+    // look-behind, so the test also makes it refuse one, as the old browser does.
+    await page.addInitScript(() => {
+      const Real = RegExp;
+      (window as any).RegExp = new Proxy(Real, { construct(t, args) { if (String(args[0]).includes("(?<=")) throw new SyntaxError("Invalid regular expression: invalid group specifier name"); return new (t as any)(...args); } });
+    });
+    await page.route("**/vendor/mermaid.min.js", (route) => route.fulfill({ contentType: "text/javascript", body: "((" }));
     await page.goto(MAP);
     const canvas = page.getByTestId("fraktul-map-canvas");
-    await expect(canvas).toContainText("This browser is too old to draw the map");
-    await expect(canvas).not.toContainText("Mermaid error");
+    const told = async () => {
+      await expect(canvas.getByRole("alert")).toContainText("This browser is too old to draw the map");
+      await expect(canvas).not.toContainText("Mermaid error");
+    };
+    await told();
     // The rest of the page is there: the panel says what the map is.
     await expect(page.getByTestId("fraktul-map-panel")).toContainText("fraktul");
+    // Each of these draws a level again.
+    await page.getByTestId("fraktul-map-theme").click();
+    await told();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await told();
+    await page.evaluate(() => { location.hash = "#check"; });
+    await told();
+    await page.getByTestId("fraktul-map-nav").getByRole("button", { name: "3D" }).click();
+    await told();
+    await expect(canvas.getByRole("alert")).toBeVisible();
+  });
+
+  test("a file that is not Mermaid's, in a browser that could read it, is called missing, not the browser old", async ({ page }) => {
+    // A host that answers every unknown path with its home page serves HTML here.
+    await page.route("**/vendor/mermaid.min.js", (route) => route.fulfill({ contentType: "text/javascript", body: "<!doctype html><title>Home</title>" }));
+    await page.goto(MAP);
+    const alert = page.getByTestId("fraktul-map-canvas").getByRole("alert");
+    await expect(alert).toContainText("Mermaid did not load");
+    await expect(alert).not.toContainText("too old");
+    await page.getByTestId("fraktul-map-theme").click();
+    await expect(alert).toContainText("Mermaid did not load");
   });
 
   test("a box may be named anything: one with a word the cleaner looks for still works", async ({ page }) => {
