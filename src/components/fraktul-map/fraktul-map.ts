@@ -2189,6 +2189,9 @@ function showTheme() {
   const isDark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
   themeBtn.textContent = isDark ? "☾" : "☀";
   themeBtn.title = isDark ? "Switch to light" : "Switch to dark";
+  themeBtn.setAttribute("aria-label", themeBtn.title);
+  // The words beside the icon where the switch is a row of the phone menu.
+  themeBtn.dataset.label = isDark ? "Light theme" : "Dark theme";
 }
 themeBtn.addEventListener("click", () => {
   // Flip to the opposite of what is on screen, whether that came from a saved choice or the system.
@@ -2201,6 +2204,19 @@ themeBtn.addEventListener("click", () => {
   showTheme();
 });
 showTheme();
+// The phone menu: style, theme and Notes, opened by the bar's last button. The browser closes it on Escape, on a
+// tap outside it, and when Notes opens its dialog.
+const barMenu = document.getElementById("bar-menu") as HTMLElement, menuBtn = document.getElementById("menu-btn") as HTMLButtonElement;
+// Set here and not as an attribute, since the menu's id is scoped by the build. The browser then opens and closes
+// the menu from the button, without the tap that closes it opening it again.
+menuBtn.popoverTargetElement = barMenu;
+barMenu.addEventListener("beforetoggle", () => { barMenu.style.top = `${menuBtn.closest("header")!.getBoundingClientRect().bottom + 4}px`; });
+barMenu.addEventListener("toggle", (e) => menuBtn.setAttribute("aria-expanded", String((e as ToggleEvent).newState === "open")));
+// A phone's search box is short: its hint is too, and a phone has no "/" key to mention.
+const phone = matchMedia("(max-width: 860px)");
+const searchHint = (document.getElementById("search") as HTMLInputElement).placeholder;
+const showHint = () => { (document.getElementById("search") as HTMLInputElement).placeholder = phone.matches ? "Search" : searchHint; };
+phone.addEventListener("change", showHint); showHint();
 const stylePick = document.getElementById("style-pick") as HTMLSelectElement;
 stylePick.value = document.documentElement.dataset.style === "y2k" ? "y2k" : "flat";
 stylePick.addEventListener("change", () => {

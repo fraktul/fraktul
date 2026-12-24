@@ -506,6 +506,53 @@ test.describe("legend", () => {
     await expect(page.getByTestId("fraktul-map-canvas").locator("svg").first().locator("style")).not.toContainText("display:none");
   });
 
+  test("on a phone the bar is one row, and style, theme and Notes are rows of its menu", async ({ browser }) => {
+    for (const width of [360, 375, 599, 600, 859, 860]) {
+      const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width, height: 800 } });
+      const page = await ctx.newPage();
+      await openMap(page);
+      const bar = page.getByTestId("fraktul-map-header"), menu = page.getByTestId("fraktul-map-menu"), button = page.getByTestId("fraktul-map-menu-button");
+      // One row: everything showing in the bar shares a centre line, and nothing runs past the screen.
+      const mids = await bar.evaluate((h) => [...h.querySelectorAll<HTMLElement>(":scope > a, :scope > .search input, :scope > button")].filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
+      expect(mids.length, `at ${width}`).toBe(4);
+      expect(Math.max(...mids) - Math.min(...mids), `at ${width}`).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0);
+      const theme = page.getByTestId("fraktul-map-theme");
+      await expect(theme).toBeHidden();
+      await expect(button).toHaveAttribute("aria-expanded", "false");
+      await button.tap();
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      await expect(page.getByTestId("fraktul-map-style")).toBeVisible();
+      await expect(page.getByTestId("fraktul-map-notes")).toBeVisible();
+      // The switch is a row with its name, at least a finger tall, inside the screen.
+      expect(await theme.evaluate((e) => getComputedStyle(e, "::after").content)).toMatch(/(Dark|Light) theme/);
+      const box = (await menu.boundingBox())!;
+      expect((await theme.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      const before = await page.locator("html").getAttribute("data-theme");
+      await theme.tap();
+      await expect(page.locator("html")).not.toHaveAttribute("data-theme", before ?? "none");
+      // A second tap on the button closes the menu; so does opening Notes.
+      await button.tap();
+      await expect(theme).toBeHidden();
+      await button.tap();
+      await page.getByTestId("fraktul-map-notes").tap();
+      await expect(page.getByTestId("fraktul-map-notes-dialog")).toBeVisible();
+      await expect(theme).toBeHidden();
+      await ctx.close();
+    }
+  });
+
+  test("one pixel wider than a phone the controls are back in the bar and there is no menu button", async ({ page }) => {
+    await page.setViewportSize({ width: 861, height: 700 });
+    await openMap(page);
+    await expect(page.getByTestId("fraktul-map-menu-button")).toBeHidden();
+    for (const id of ["fraktul-map-style", "fraktul-map-theme", "fraktul-map-notes", "fraktul-map-tours"]) await expect(page.getByTestId(id)).toBeVisible();
+    const tops = await page.getByTestId("fraktul-map-header").evaluate((h) => [...h.querySelectorAll<HTMLElement>("a, input, select, button")].filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+  });
+
   test("each kind has its shape: a service a hexagon, a step double-sided, a queue slanted, a system a heavy box", async ({ page }) => {
     await openWith(page, (S) => {
       S.nodes.check.kind = "service";

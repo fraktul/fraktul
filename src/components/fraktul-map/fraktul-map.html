@@ -14,14 +14,22 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
       <ol class="results" id="results" role="listbox" aria-label="Results" hidden data-testid="fraktul-map-search-results"></ol>
       <p class="no-hits" id="no-hits" role="status" hidden data-testid="fraktul-map-search-empty">No matches</p>
     </div>
-    <label class="sr" for="style-pick">Style</label>
-    <select class="style-pick" id="style-pick" data-testid="fraktul-map-style">
-      <option value="flat">Flat</option>
-      <option value="y2k">Y2K</option>
-    </select>
-    <button class="btn icon theme-btn" id="theme-btn" type="button" title="Theme: follow the system" data-testid="fraktul-map-theme">◐</button>
-    <button class="btn notes-btn" id="notes-btn" type="button" aria-expanded="false" hidden data-testid="fraktul-map-notes">Notes</button>
+    <!-- On a wide screen these sit in the bar. On a phone they are the rows of the menu the last button opens. -->
+    <div class="bar-menu" id="bar-menu" popover data-testid="fraktul-map-menu">
+      <div class="menu-row">
+        <label class="sr menu-label" for="style-pick">Style</label>
+        <select class="style-pick" id="style-pick" data-testid="fraktul-map-style">
+          <option value="flat">Flat</option>
+          <option value="y2k">Y2K</option>
+        </select>
+      </div>
+      <button class="btn icon theme-btn" id="theme-btn" type="button" title="Theme: follow the system" data-testid="fraktul-map-theme">◐</button>
+      <button class="btn notes-btn" id="notes-btn" type="button" aria-expanded="false" hidden data-testid="fraktul-map-notes">Notes</button>
+    </div>
     <button class="btn tours-btn" id="tours-btn" type="button" aria-expanded="false" data-testid="fraktul-map-tours">Tours</button>
+    <button class="btn icon menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false" data-testid="fraktul-map-menu-button">
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
   </header>
 
   <nav class="crumbs" aria-label="Where you are" data-testid="fraktul-map-nav">
