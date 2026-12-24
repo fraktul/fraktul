@@ -1148,7 +1148,11 @@ notesBtn.addEventListener("click", () => openNotes("all"));
 notesSearch.addEventListener("input", drawNotes);
 (document.getElementById("notes-close") as HTMLElement).addEventListener("click", () => notesDlg.close());
 notesDlg.addEventListener("click", (e) => { if (e.target === notesDlg) notesDlg.close(); });
-notesDlg.addEventListener("close", () => { notesBtn.setAttribute("aria-expanded", "false"); syncHash(); });
+notesDlg.addEventListener("close", () => {
+  notesBtn.setAttribute("aria-expanded", "false"); syncHash();
+  // On a phone the Notes button is inside the closed menu, where focus cannot go back to: the menu's button takes it.
+  if (!notesBtn.getClientRects().length) document.getElementById("menu-btn")?.focus();
+});
 
 // ───────────── tours ─────────────
 // A tour is a path through the map: each step shows one diagram with some boxes highlighted. With narration rendered
@@ -2113,7 +2117,8 @@ if (HOST) window.addEventListener("message", (e) => {
 document.addEventListener("keydown", (e) => {
   const t = e.target as HTMLElement;
   // A modal dialog (the tours, saving a recording) has the keys; the map behind it is out of reach.
-  if (t.matches("input, textarea") || document.querySelector("dialog:modal")) return;
+  // The open phone menu too: its Escape closes it, and must not also climb a level.
+  if (t.matches("input, textarea") || document.querySelector("dialog:modal, [data-menu-open]")) return;
   if (e.key === "/") { e.preventDefault(); search.focus(); }
   // Up a level: Backspace or U. With the mouse locked in 3D, Esc belongs to the browser (it gives the mouse back),
   // so these are the keys that climb out of a level there.
@@ -2189,9 +2194,10 @@ function showTheme() {
   const isDark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
   themeBtn.textContent = isDark ? "☾" : "☀";
   themeBtn.title = isDark ? "Switch to light" : "Switch to dark";
-  themeBtn.setAttribute("aria-label", themeBtn.title);
-  // The words beside the icon where the switch is a row of the phone menu.
+  // The words beside the icon where the switch is a row of the phone menu; its name to a screen reader everywhere,
+  // so that what is read out is what is shown.
   themeBtn.dataset.label = isDark ? "Light theme" : "Dark theme";
+  themeBtn.setAttribute("aria-label", themeBtn.dataset.label);
 }
 themeBtn.addEventListener("click", () => {
   // Flip to the opposite of what is on screen, whether that came from a saved choice or the system.
@@ -2205,18 +2211,26 @@ themeBtn.addEventListener("click", () => {
 });
 showTheme();
 // The phone menu: style, theme and Notes, opened by the bar's last button. The browser closes it on Escape, on a
-// tap outside it, and when Notes opens its dialog.
+// tap outside it, and when Notes opens its dialog. A browser without popovers keeps the controls in the bar (the
+// styles ask @supports), so nothing is out of reach there.
 const barMenu = document.getElementById("bar-menu") as HTMLElement, menuBtn = document.getElementById("menu-btn") as HTMLButtonElement;
 // Set here and not as an attribute, since the menu's id is scoped by the build. The browser then opens and closes
 // the menu from the button, without the tap that closes it opening it again.
 menuBtn.popoverTargetElement = barMenu;
 barMenu.addEventListener("beforetoggle", () => { barMenu.style.top = `${menuBtn.closest("header")!.getBoundingClientRect().bottom + 4}px`; });
-barMenu.addEventListener("toggle", (e) => menuBtn.setAttribute("aria-expanded", String((e as ToggleEvent).newState === "open")));
-// A phone's search box is short: its hint is too, and a phone has no "/" key to mention.
-const phone = matchMedia("(max-width: 860px)");
-const searchHint = (document.getElementById("search") as HTMLInputElement).placeholder;
-const showHint = () => { (document.getElementById("search") as HTMLInputElement).placeholder = phone.matches ? "Search" : searchHint; };
-phone.addEventListener("change", showHint); showHint();
+barMenu.addEventListener("toggle", (e) => {
+  const open = (e as ToggleEvent).newState === "open";
+  menuBtn.setAttribute("aria-expanded", String(open));
+  barMenu.toggleAttribute("data-menu-open", open);
+});
+// A narrow box has room for one word of hint. Wider than a phone, the controls are back in the bar: an open menu
+// would be left floating with no button to close it.
+const searchBox = document.getElementById("search") as HTMLInputElement, searchHint = searchBox.placeholder;
+const forWidth = () => {
+  searchBox.placeholder = narrowScreen.matches ? "Search" : searchHint;
+  if (!narrowScreen.matches && barMenu.matches?.(":popover-open")) barMenu.hidePopover();
+};
+narrowScreen.addEventListener("change", forWidth); forWidth();
 const stylePick = document.getElementById("style-pick") as HTMLSelectElement;
 stylePick.value = document.documentElement.dataset.style === "y2k" ? "y2k" : "flat";
 stylePick.addEventListener("change", () => {

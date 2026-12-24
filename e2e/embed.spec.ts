@@ -4,6 +4,19 @@ import { MAP } from "./map.ts";
 // A fraktul inside another site's page: the same build, opened with ?embed in an iframe (docs: Publishing).
 
 test.describe("embedded in another page", () => {
+  test("on a phone an embedded map has no menu: Notes and Tours stand in the bar, a finger tall, on one line", async ({ browser }) => {
+    const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 700 } });
+    const page = await ctx.newPage();
+    await page.goto(`${MAP}?embed`);
+    await expect(page.locator("svg g.node").first()).toBeVisible();
+    await expect(page.getByTestId("fraktul-map-menu-button")).toBeHidden();
+    const notes = (await page.getByTestId("fraktul-map-notes").boundingBox())!, tours = (await page.getByTestId("fraktul-map-tours").boundingBox())!;
+    for (const b of [notes, tours]) expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(notes.y + notes.height / 2 - (tours.y + tours.height / 2))).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
   test("opens on the level in its address, in the host's theme, with the diagram given the room", async ({ page }) => {
     await page.goto("/host/embed.html");
     const f = page.frameLocator('[data-testid="embed"]');
