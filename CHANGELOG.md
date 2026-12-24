@@ -23,7 +23,7 @@ The first release on npm.
   the controls in the bar.
 - **3D labels you can read.** The small line under a block's name (its size, and "click to enter") was too faint
   where it stood in front of a coloured shape. It is lighter now, and every label sits on a dark plate, so both
-  lines pass AA whatever is behind them.
+  lines pass AA at full strength whatever is behind them (a label far off fades out on purpose).
 - **Functions named `$`.** The code reader lost the calls of a one-line function named `$`, because `$` means
   something else in the pattern it used to cut the name off the line.
 - **A small install.** The npm package carries Mermaid, three.js and the fonts as the files a map serves, not as

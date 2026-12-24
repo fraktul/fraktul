@@ -17,6 +17,9 @@
         if (qt === "light" || qt === "dark") document.documentElement.dataset.theme = qt; else delete document.documentElement.dataset.theme;
         document.documentElement.dataset.style = qs === "y2k" ? "y2k" : "flat";
       }
+      // The phone bar's menu is a popover. A browser that has none, and an embedded map (no style or theme switch
+      // to put in one), keep the controls in the bar; the styles ask for this mark.
+      if ("popover" in HTMLElement.prototype && !q.has("embed")) document.documentElement.dataset.menu = "";
     </script>
   </head>
   <body>

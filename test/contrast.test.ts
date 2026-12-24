@@ -16,6 +16,7 @@ test("3D labels: both lines pass AA on their plate, whatever stands behind it", 
   const back = css.match(/--space-label-back:\s*rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/);
   assert.ok(back, "--space-label-back is an rgba colour");
   assert.match(explorer, /\.space-label \{[^}]*background: var\(--space-label-back\)/, "the label is drawn on its plate");
+  assert.match(explorer, /\.space-label small \{[^}]*color: var\(--space-label-2\)/, "the small line takes its colour from the token");
   const a = Number(back[4]);
   const plate = [1, 2, 3].map((i) => Number(back[i]) * a + 255 * (1 - a));
   for (const name of ["space-label", "space-label-2", "space-focus"]) {
