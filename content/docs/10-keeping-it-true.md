@@ -9,12 +9,13 @@ nobody can list, so nobody trusts it.
 
 **Nothing fails when a diagram is wrong**, so nobody fixes it. fraktul's answer is a fraktul that can fail.
 
-## Three things can be wrong
+## Four things can be wrong
 
 | What drifts | Example | What notices |
 |---|---|---|
 | The fraktul points at code that moved | A file was renamed; a function was deleted | `fraktul check` fails |
 | The code grew and the fraktul did not | A new module nobody added to any block | `fraktul check` lists it; `--strict` fails |
+| The fraktul and the requirements differ | A requirement that no block or tour step shows | `fraktul check` with [requirements](/docs/requirements) lists it; `--strict` fails |
 | The system talks differently than drawn | Checkout started calling a new service | `fraktul check` with [traces](/docs/traces) lists it; `--strict` fails |
 
 Below the levels you write, nothing can drift at all: files, functions, calls and source are read from the code

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Requirements.** `requirements:` in the model names the files that hold a project's requirements (ids and titles in
+  Markdown, or a YAML or JSON list), and blocks and tour steps name the ones they come from. `fraktul check` fails on an
+  id that does not exist, lists requirements that nothing names and, where `needed_on` asks, blocks and steps that name
+  none; `--strict` fails on both. `not_on_map` and `no_requirement` leave one out with a reason. The map shows them on a
+  block's panel and a tour stop's card with a link to the source line, opens one to every place that names it, and finds
+  them in search, `fraktul query` and `fraktul show`.
+- **`fraktul.json` version 2.** A map with requirements writes `version: 2`, with a `requirements` list and the ids each
+  block and step names. Every other map is still version 1.
+
 ## 0.1.0
 
 The first release on npm.

@@ -87,6 +87,7 @@ past eight tours the rest fold away. A click starts that tour at that stop.
 | `next` | The step that follows. Default: the next one in the list. |
 | `branches` | Other ways on: `{ label, to }`, where `to` is a step id or `tour:<id>`. |
 | `say` | Narration to speak (below). |
+| `requirements` | Ids of the requirements this step comes from, or `no_requirement` with the reason it has none. See [Requirements](/docs/requirements). |
 
 The check fails on a missing view, focus box, expanded block, narration cue or target step.
 

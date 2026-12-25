@@ -143,6 +143,23 @@ the code would not tell you: a gotcha is something the code will not warn you ab
 - One fact per note, in a sentence or two. Do not repeat the summary or describe what the code plainly does.
 - Never invent a decision or a reason. If you do not know why, write a `question`.
 
+### Requirements: where a block or a step comes from
+
+When the project has written requirements, or the map is of something not built yet, point the model at them and name
+them on the map:
+
+```yaml
+requirements:
+  files: [docs/requirements.md]        # Markdown (ids at the start of headings, list items or rows), or a YAML list
+  id: "REQ-\\d+"                       # the pattern of an id
+  needed_on: { tours: ["*"] }          # every stop of these tours must name one; kinds: [feature] for blocks
+  not_on_map: { REQ-12: Why it has no place on the map. }
+```
+
+Then `requirements: [REQ-1]` on a block or a tour step. `fraktul check` lists requirements nothing names and steps
+that name none. Do not make the list empty by naming a requirement the step does not show: a gap is what the person
+wants to see. Report it. Write `not_on_map` or `no_requirement: <reason>` only for a reason you were given.
+
 ### A map written in parts
 
 When several agents (or people) map a system together, for example one per repo, give each its own file and list
@@ -237,16 +254,16 @@ built map's `fraktul.json` without the repos.
 | Command | Does |
 |---|---|
 | `fraktul init [model]` | A starter model from the project's folders |
-| `fraktul check [model] [--strict] [--json]` | Every reference must exist; `--strict` also fails on unmapped files, calls and services |
+| `fraktul check [model] [--strict] [--json]` | Every reference must exist; `--strict` also fails on unmapped files, calls and services, and on requirement gaps |
 | `fraktul dev [model] [--port 8080]` | The live fraktul, rebuilt when anything in the model's folder changes |
 | `fraktul build [model] [--out dir]` | A static folder for any host. `FRAKTUL_PUBLIC=1` leaves the source out |
-| `fraktul query <words> [--kind block,note,...]` | Find blocks, files, functions, notes and tours on the map |
-| `fraktul show <target>` | Everything the map knows about one block, file, function, tour or note |
+| `fraktul query <words> [--kind block,note,...]` | Find blocks, files, functions, notes, requirements and tours on the map |
+| `fraktul show <target>` | Everything the map knows about one block, file, function, tour, note or requirement |
 | `fraktul traces <source>... [--model path] [--mermaid]` | Traces into `traces.json` |
 | `fraktul voice [model]` | Speak the tours' narration (Apple silicon) |
 | `fraktul skill` | Install or update this skill in a project |
 
-`fraktul check --json` prints `errors`, `unmentioned`, `traces`, `skipped`, `unreachable` and `stats` for you to
+`fraktul check --json` prints `errors`, `unmentioned`, `requirements`, `traces`, `skipped`, `unreachable` and `stats` for you to
 read instead of the text report.
 
 ## When you are done

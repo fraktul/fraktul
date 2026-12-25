@@ -40,7 +40,7 @@ Checks every anchor, diagram box, narration cue and tour step against the code. 
 
 | Flag | Does |
 |---|---|
-| `--strict` | Also fail on files and decision records the model doesn't mention, and on calls and services the traces show that the fraktul does not. |
+| `--strict` | Also fail on files and decision records the model doesn't mention, on [requirements](/docs/requirements) nothing names, and on calls and services the traces show that the fraktul does not. |
 | `--json` | Print the report as JSON. |
 
 ## query
@@ -49,7 +49,7 @@ Checks every anchor, diagram box, narration cue and tour step against the code. 
 fraktul query <words...> [--model path | --from dir] [--kind list] [--limit 10] [--json]
 ```
 
-Finds blocks, files, functions, notes, tours and tour stops on the map, best first. Words like "how", "does",
+Finds blocks, files, functions, notes, requirements, tours and tour stops on the map, best first. Words like "how", "does",
 "the" or "did we" are left out, so a question works: `fraktul query how does checkout pay`. A title or a name that
 matches counts most, then a path, a note's text, a summary or a doc comment, then a stop's narration, then the
 titles of the blocks a thing sits in.
@@ -66,7 +66,7 @@ How a question is asked brings a kind of note first: "why" or "did we pick" a de
 |---|---|
 | `--from <dir or file>` | Read a built map's `fraktul.json` (the folder `fraktul build` wrote, or the file). Needs no repos. |
 | `--model <path>` | Work the map out from the model here, as a build would. Default when `--from` is not given: the usual two places. |
-| `--kind <list>` | Only these, comma-separated: `block`, `file`, `function`, `note`, `tour`, `step`. Default: all. |
+| `--kind <list>` | Only these, comma-separated: `block`, `file`, `function`, `note`, `tour`, `step`, `requirement`. Default: all. |
 | `--limit <n>` | At most this many results (default `10`, at most `50`). |
 | `--json` | Print one JSON object: `{ query, map, count, hits }`, each hit with its `type`, `key`, `title`, `summary`, `where`, `path`, `line` and `link`. |
 
@@ -87,6 +87,7 @@ this order:
 | `tour:one-order`, `tour:one-order/3`, `note:api-1` | A tour, one of its stops, a note |
 | `billing:src/pay.ts#charge`, `src/pay.ts#charge` | A function (without a repo, any repo that has the file) |
 | `billing:src/pay.ts`, `src/pay.ts` | A file |
+| `REQ-7`, `req:REQ-7` | A requirement, with every block and tour stop that names it |
 
 A block shows its place on the map, summary, notes, what it contains and where it is drawn, its files and functions,
 the tour stops that visit it and its diagram. A function shows where it is on disk, its callers and callees, the
