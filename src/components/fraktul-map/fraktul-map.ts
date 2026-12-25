@@ -6,10 +6,11 @@ type Line = { t: string; tok: Tok[]; bare?: string; kind?: string };
 type Diagram = { header: string; direction: string; lines: Line[]; ids: string[]; expand: string[]; title: string; targets: Record<string, string>; generated?: boolean };
 type Anchor = { kind: string; key: string; label: string; missing?: boolean };
 type NoteInfo = { id: string; kind: string; text: string; anchors: Omit<Anchor, "kind">[] };
-type NodeInfo = { id: string; title: string; kind?: string; status?: string; summary?: string; detail?: string; live?: string[]; anchors: Anchor[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null; tours: { tour: string; step: number }[] };
+type NodeInfo = { id: string; title: string; kind?: string; status?: string; summary?: string; detail?: string; live?: string[]; anchors: Anchor[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null; tours: { tour: string; step: number }[]; requirements?: string[] };
+type Requirement = { id: string; key: string; title: string; repo: string; path: string; line: number; url: string | null; reason: string | null; blocks: string[]; steps: { tour: string; step: number }[] };
 type FileInfo = { key: string; repo: string; path: string; lang: string; lines: number; doc: string; functions: string[]; imports: string[]; importedBy: string[]; url: string | null; excerpt?: string; exists: boolean };
 type FnInfo = { key: string; file: string; name: string; line: number; end: number; doc: string; params: string; exported: boolean; code: string; calls: string[]; calledBy: string[]; url: string | null };
-type Step = { id: string; view: string; focus?: string[]; expand?: string[]; title: string; text: string; next?: string; branches?: { label: string; to: string }[] };
+type Step = { id: string; view: string; focus?: string[]; expand?: string[]; title: string; text: string; next?: string; branches?: { label: string; to: string }[]; requirements?: string | string[] };
 type Tour = { id: string; title: string; summary: string; section?: string; steps: Step[] };
 type Site = {
   meta: { built: string; commit: string | null; root: string; repos: Record<string, { title: string; github: string | null; present: boolean; remote: string | null; host: string | null; restricted: boolean }>; defaultRepo: string; title: string; brand: string; voice: any };
@@ -20,6 +21,8 @@ type Site = {
   parts: Record<string, { key: string; file: string; title: string; note: string; functions: string[] }>;
   live: any;
   tours: Tour[];
+  /** Only for a model with requirements; `needed`: the blocks and stops that should name one and do not. */
+  requirements?: { list: Requirement[]; needed: { blocks: string[]; steps: { tour: string; step: number }[] } };
 };
 type View = { key: string; expanded: string[] };
 type Box = { rid: string; target: string | null; box: string; title: string; expandable: boolean; expanded: boolean; /** Its colour class was given by fraktul, not written in the diagram. */ autoTone?: boolean };
@@ -79,6 +82,7 @@ const hasAll = (text: string, words: string[]) => { const l = text.toLowerCase()
 const kindOf = (key: string) => key.split(":")[0];
 const nodeOf = (key: string) => (kindOf(key) === "node" ? SITE.nodes[key.slice(5)] : undefined);
 const adrOf = (key: string) => SITE.live.adrs.find((a: any) => `adr:${a.num}` === key);
+const reqOf = (key: string) => SITE.requirements?.list.find((r) => r.key === key);
 function titleOf(key: string): string {
   const k = kindOf(key);
   if (k === "node") return SITE.nodes[key.slice(5)]?.title ?? key;
@@ -86,13 +90,14 @@ function titleOf(key: string): string {
   if (k === "fn") return `${SITE.fns[key]?.name ?? key.split("#")[1]}()`;
   if (k === "part") return SITE.parts?.[key]?.title ?? key.split("#")[1];
   if (k === "adr") { const a = adrOf(key); return a ? `ADR ${a.num}` : key; }
+  if (k === "req") return key.slice(4);
   return key;
 }
 function statusOf(key: string): string | undefined {
   return nodeOf(key)?.status;
 }
 const hasDiagram = (key: string | null) => !!key && !!SITE.diagrams[key];
-const openable = (key: string | null) => !!key && (hasDiagram(key) || kindOf(key) === "adr" || !!SITE.files[key]);
+const openable = (key: string | null) => !!key && (hasDiagram(key) || kindOf(key) === "adr" || !!reqOf(key) || !!SITE.files[key]);
 
 // ───────────── assemble Mermaid text: a diagram, with blocks expanded in place ─────────────
 // Diagram colours come from the design tokens (tokens.css), read when a diagram is drawn, so light and dark both follow.
@@ -340,7 +345,7 @@ function reveal(key: string): boolean {
     if (panel.hidden) setPanel(true);
     return reveal(`node:${block}`);
   }
-  const known = k === "node" ? !!SITE.nodes[key.slice(5)] : k === "adr" ? !!adrOf(key) : hasDiagram(key) || !!SITE.files[key];
+  const known = k === "node" ? !!SITE.nodes[key.slice(5)] : k === "adr" ? !!adrOf(key) : hasDiagram(key) || !!SITE.files[key] || !!reqOf(key);
   if (!known) return false;
   if (hasDiagram(key)) {
     stack = stackTo(key).map((x) => ({ key: x, expanded: [...(SITE.diagrams[x]?.expand ?? [])] }));
@@ -350,7 +355,7 @@ function reveal(key: string): boolean {
     return true;
   }
   if (panel.hidden) setPanel(true);
-  if (k === "adr" && stack.length) { select(key); return true; }
+  if ((k === "adr" || k === "req") && stack.length) { select(key); return true; }
   const level = shownOn(key) ?? `node:${SITE.meta.root}`;
   const box = Object.entries(SITE.diagrams[level].targets).find(([, t]) => t === key)?.[0];
   stack = stackTo(level).map((x) => ({ key: x, expanded: [...(SITE.diagrams[x]?.expand ?? [])] }));
@@ -871,7 +876,7 @@ function drawCrumbs() {
 function chip(key: string): HTMLElement {
   const st = statusOf(key);
   const k = kindOf(key);
-  const label = st ?? (k === "fn" ? "function" : k === "file" ? (SITE.files[key]?.lang === "other" ? "file" : "code") : k === "adr" ? "decision" : k === "part" ? "group" : "");
+  const label = st ?? (k === "fn" ? "function" : k === "file" ? (SITE.files[key]?.lang === "other" ? "file" : "code") : k === "adr" ? "decision" : k === "req" ? "requirement" : k === "part" ? "group" : "");
   return el("span", `chip chip-${st ?? k}`, label);
 }
 /** A map of several repos says which one a block, file or function is in. */
@@ -891,6 +896,7 @@ function summaryOf(key: string): string {
   if (k === "fn") return SITE.fns[key]?.doc ?? "";
   if (k === "part") { const p = SITE.parts?.[key]; return p ? `${p.functions.length} functions of ${titleOf(p.file)}. ${p.note}` : ""; }
   if (k === "adr") { const a = adrOf(key); return a ? `${a.title}. ${a.status}` : ""; }
+  if (k === "req") return reqOf(key)?.title ?? "";
   return "";
 }
 function link(label: string, key: string, cls = "a"): HTMLElement {
@@ -935,6 +941,7 @@ function drawPanel() {
   if (k === "fn") parts.push(...fnPanel(SITE.fns[key]));
   if (k === "part" && SITE.parts?.[key]) parts.push(...partPanel(SITE.parts[key]));
   if (k === "adr") parts.push(...adrPanel(adrOf(key)));
+  if (k === "req") parts.push(...reqPanel(key));
   if (!isView) {
     const back = button(`Back to ${titleOf(view().key)}`, "btn", () => { selected = null; selectedRid = null; drawPanel(); markSelected(); });
     back.dataset.testid = "fraktul-map-panel-back";
@@ -987,6 +994,8 @@ function nodePanel(n: NodeInfo, isView: boolean): HTMLElement[] {
   const level = ({ system: "System", district: "System", service: "Service", feature: "Feature" } as Record<string, string>)[n.kind ?? ""];
   if (level) out.push(el("p", "level", level));
   if (n.summary) out.push(el("p", "summary", n.summary));
+  if (n.requirements?.length) out.push(el("h3", null, "Requirements"), reqList(n.requirements));
+  else if (SITE.requirements?.needed.blocks.includes(n.id)) out.push(noReq("This block names no requirement yet."));
   if (n.notes.length) out.push(el("h3", null, "Notes"), noteList(n.notes));
   for (const l of n.live ?? []) { const b = liveBlock(l); if (b) out.push(b); }
   const groups: [string, string][] = [["functions", "Functions"], ["files", "Code"], ["data", "Data"], ["docs", "Docs"], ["adrs", "Decisions (ADRs)"]];
@@ -1022,6 +1031,38 @@ function nodePanel(n: NodeInfo, isView: boolean): HTMLElement[] {
     const kids = d.ids.map((i) => d.targets[i]).filter((t) => t && kindOf(t) === "node") as string[];
     if (kids.length) out.push(el("h3", null, "Blocks in this diagram"), el("ul", "anchors", ...kids.map((t) => el("li", null, link(titleOf(t), t), " ", chip(t)))));
   }
+  return out;
+}
+
+/** Requirements a block or a tour stop comes from: each opens its own panel, with every place that names it. */
+function reqList(ids: string[]): HTMLElement {
+  return testId(el("ul", "anchors reqs", ...ids.map((id) => {
+    const r = reqOf(`req:${id}`);
+    const li = el("li", r ? null : "missing", link(r?.title ? `${id}: ${r.title}` : id, `req:${id}`), r ? null : el("span", "muted", " (not found)"));
+    if (r?.url) { const a = ext("source ↗", r.url); a.title = `${r.path}, line ${r.line}`; a.setAttribute("aria-label", `Source of ${id}`); li.append(" ", testId(a, "requirement-source")); }
+    return li;
+  })), "requirements");
+}
+const noReq = (text: string) => testId(el("p", "req-gap", text), "requirement-gap");
+/** A stop's requirements for its card, or that it should name one and does not. */
+function stopReqs(t: Tour, s: Step): HTMLElement | null {
+  const ids = [...new Set([s.requirements ?? []].flat().map(String))];
+  if (ids.length) return el("div", "stop-reqs", el("span", "eyebrow", ids.length === 1 ? "Requirement" : "Requirements"), reqList(ids));
+  const at = t.steps.indexOf(s) + 1;
+  return SITE.requirements?.needed.steps.some((x) => x.tour === t.id && x.step === at) ? noReq("This stop names no requirement yet.") : null;
+}
+function reqPanel(key: string): HTMLElement[] {
+  const r = reqOf(key);
+  if (!r) return [el("h2", null, titleOf(key)), el("p", "muted", "This requirement is not in the project's files.")];
+  const out: HTMLElement[] = [el("h2", null, r.title ? `${r.id}: ${r.title}` : r.id), el("p", "muted mono", `${r.path}:${r.line}`)];
+  if (r.url) out.push(sourceLink(r.repo, r.url));
+  if (r.reason) out.push(el("h3", null, "Left off the map on purpose"), el("p", null, r.reason));
+  else if (!r.blocks.length && !r.steps.length) out.push(noReq("Not on the map yet: no block or tour stop names it."));
+  if (r.blocks.length) out.push(el("h3", null, "Blocks"), testId(el("ul", "anchors", ...r.blocks.map((id) => el("li", null, button(SITE.nodes[id].title, "a", () => reveal(`node:${id}`)), " ", chip(`node:${id}`)))), "requirement-blocks"));
+  if (r.steps.length) out.push(el("h3", null, "Tour stops"), testId(el("ul", "anchors", ...r.steps.flatMap((x) => {
+    const t = SITE.tours.find((y) => y.id === x.tour), s = t?.steps[x.step - 1];
+    return t && s ? [el("li", null, `${t.title}, `, button(`stop ${x.step}: ${s.title}`, "a", () => startTour(t.id, s.id)))] : [];
+  })), "requirement-stops"));
   return out;
 }
 
@@ -1410,6 +1451,7 @@ async function showStep() {
     el("p", null, s.text),
     listen ? player(nar!, caption) : nar ? el("div", "listen-row", testId(button("▶ Listen", "btn small primary", () => { (tour as any).listen = true; showStep(); }), "tour-card-listen"), el("span", "muted small", `${fmt(nar.duration)} narrated`)) : null,
     listen ? caption : null,
+    stopReqs(t, s),
     s.branches?.length ? el("div", "branches", el("span", "eyebrow", "Or branch"), ...s.branches.map((b) => testId(button(`${b.label} →`, "btn branch", () => go(b.to)), "tour-branch"))) : null,
     dives.length ? el("div", "dives", el("span", "eyebrow", "Dive in"), ...dives.slice(0, 4).map((b) => testId(button(`${b.title} ↘`, "btn small", () => { audio.pause(); tourCard.classList.add("is-min"); openKey(b.target!); }), "tour-dive"))) : null,
     el("div", "tour-nav", prevBtn, nx ? testId(button("Next →", "btn primary", () => go(nx)), "tour-next") : button("Finish", "btn primary", () => { saveProgress(t, n, true); endTour(); })),
@@ -1713,6 +1755,7 @@ function find(qs: string): Hit[] {
   for (const x of Object.values(SITE.files)) { const sc = hasAll(x.path, words) ? f(x.path) : 0; if (sc) out.push({ key: x.key, label: x.path, sub: SITE.meta.repos[x.repo]?.title ?? x.repo, score: 3 * sc }); }
   for (const x of Object.values(SITE.fns)) { const sc = hasAll(`${x.name} ${spaced(x.name)}`, words) ? f(x.name) : 0; if (sc) out.push({ key: x.key, label: `${x.name}()`, sub: [manyRepos && repoTitle(SITE.files[x.file]?.repo ?? null), SITE.files[x.file]?.path].filter(Boolean).join(" · "), score: 3 * sc + (x.exported ? 0.3 : 0) }); }
   for (const a of SITE.live.adrs) { const sc = hasAll(`${a.title} ${a.num}`, words) ? Math.max(f(a.title), f(String(a.num)), 0.2) : 0; if (sc) out.push({ key: `adr:${a.num}`, label: `ADR ${a.num}: ${a.title}`, sub: "decision", score: 3 * sc }); }
+  for (const r of SITE.requirements?.list ?? []) { const sc = hasAll(`${r.id} ${r.title}`, words) ? Math.max(f(r.id), f(r.title), 0.2) : 0; if (sc) out.push({ key: r.key, label: `${r.id} ${r.title}`.trim(), sub: ["requirement", !r.blocks.length && !r.steps.length && (r.reason ? "left off on purpose" : "not on the map yet")].filter(Boolean).join(" · "), score: 3 * sc }); }
   // Tours are a way in too: a match starts the tour.
   for (const t of SITE.tours) {
     if (!hasAll(`${t.title} ${t.summary}`, words)) continue;
