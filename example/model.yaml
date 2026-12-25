@@ -18,6 +18,14 @@ coverage:
 
 expect: { tours: 8 }
 
+# What the check has to do, written in Markdown, and the tour whose every stop says which of it it shows.
+requirements:
+  files: [example/requirements.md]
+  id: "CHECK-\\d+"
+  needed_on: { tours: [keep-it-true] }
+  not_on_map:
+    CHECK-8: True of the whole command, so no one block or stop shows it.
+
 nodes:
   fraktul:
     title: fraktul
@@ -113,6 +121,7 @@ nodes:
     summary: >-
       Fails when an anchor, a diagram box, a narration cue or a tour step no longer exists; lists what the model does not
       mention yet; enforces the depth and tour counts you ask for.
+    requirements: [CHECK-6, CHECK-7]
     diagram: |
       flowchart LR
         load["Load the model"]:::code
@@ -136,7 +145,7 @@ nodes:
         %% @link refs src/lib/check.ts#checkModel
         %% @link depth src/lib/check.ts#modelDepth
     anchors:
-      files: [scripts/check-model.ts, src/lib/init.ts, src/lib/traces.ts]
+      files: [scripts/check-model.ts, src/lib/requirements.ts, src/lib/init.ts, src/lib/traces.ts]
       functions: ["src/lib/check.ts#checkModel", "src/lib/check.ts#modelDepth"]
     notes:
       - id: check-git-tracked
@@ -586,6 +595,7 @@ tours:
         view: check
         focus: [load, refs]
         title: Every reference is tried
+        requirements: [CHECK-1]
         text: Files and functions named in the model must still exist.
         say: >-
           [[load]] The check starts by loading the model. [[refs]] Then it tries every anchor and every link: each file
@@ -595,6 +605,7 @@ tours:
         view: check
         focus: [boxes]
         title: Diagram links hold
+        requirements: [CHECK-2]
         text: "@link boxes, block/inner and @expand must point at real things."
         say: >-
           [[boxes]] Inside the diagrams, every at link must name a box that is really there, every block slash inner box
@@ -603,6 +614,7 @@ tours:
         view: check
         focus: [tours_ok]
         title: Tours can't break
+        requirements: [CHECK-3]
         text: Views, focus boxes, cues, next steps and branches are all checked.
         say: >-
           [[tours_ok]] Tours are checked too. Each step's view must be a block with a diagram. Every box it lights up, and
@@ -611,6 +623,7 @@ tours:
         view: check
         focus: [coverage]
         title: Nothing new hides
+        requirements: [CHECK-4]
         text: Files in the repo that the model doesn't mention are listed.
         say: >-
           [[coverage]] Coverage works the other way round. You tell fraktul which folders count, and it lists every file
@@ -620,6 +633,7 @@ tours:
         view: check
         focus: [depth]
         title: Ask for what you need
+        requirements: [CHECK-5]
         text: expect sets how deep blocks drill and how many tours there must be.
         say: >-
           [[depth]] With expect, a team can set its own bar: how many levels deep each top block must go, and how many
@@ -628,6 +642,7 @@ tours:
         view: check
         focus: [verdict, ci]
         title: Run it in CI
+        requirements: [CHECK-6]
         text: One command, a clear pass or fail, on every push.
         say: >-
           [[verdict]] All of this ends in one answer, pass or fail, with a list of what to fix. [[ci]] Put it in your CI,

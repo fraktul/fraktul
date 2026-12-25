@@ -3,14 +3,14 @@
 // give the same answers. Frontdesk ranks with the same recipe in its own code, so results feel the same there.
 
 import { join } from "node:path";
-import type { MapBlock, MapFile, MapFunction, MapJson, MapNote, MapStep, MapTour } from "./mapjson.ts";
+import type { MapBlock, MapFile, MapFunction, MapJson, MapNote, MapRequirement, MapStep, MapTour } from "./mapjson.ts";
 
-export type HitType = "block" | "file" | "function" | "note" | "tour" | "step";
-export const HIT_TYPES: HitType[] = ["block", "file", "function", "note", "tour", "step"];
+export type HitType = "block" | "file" | "function" | "note" | "tour" | "step" | "requirement";
+export const HIT_TYPES: HitType[] = ["block", "file", "function", "note", "tour", "step", "requirement"];
 
 export type Hit = {
   type: HitType;
-  /** node:<id> | file:... | fn:... | note:<note id> | tour:<id> | tour:<id>/<n>. Pass it to `fraktul show`. */
+  /** node:<id> | file:... | fn:... | note:<note id> | req:<id> | tour:<id> | tour:<id>/<n>. Pass it to `fraktul show`. */
   key: string;
   title: string;
   /** At most 300 characters: a block's summary, a file's or function's doc, a note's text, a tour's summary, a step's text. */
@@ -20,9 +20,9 @@ export type Hit = {
   /** The block it belongs to (itself for a block; the first of `blocks` for code; the view for a step), or null. */
   block: string | null;
   repo: string | null;
-  /** Repo-relative path for a file or function, else null. */
+  /** Repo-relative path for a file, function or requirement, else null. */
   path: string | null;
-  /** First line for a function, else null. */
+  /** First line for a function, the line a requirement is on, else null. */
   line: number | null;
   link: string;
   /** Where it sits, for a person: "Shop › API", a repo title, a path, a block title, a tour title. */
@@ -49,6 +49,8 @@ export type ShowResult =
       absolutePath: string | null }
   | { type: "tour"; key: string; title: string; link: string; where: Ref[]; tour: MapTour }
   | { type: "step"; key: string; title: string; link: string; where: Ref[]; tour: MapTour; step: MapStep }
+  | { type: "requirement"; key: string; title: string; link: string; where: Ref[]; requirement: MapRequirement; blocks: Ref[];
+      steps: { tour: string; title: string; step: number; stepTitle: string }[]; absolutePath: string | null }
   | { type: "note"; key: string; title: string; link: string; where: Ref[]; note: MapNote; block: Ref };
 export type ShowMiss = { error: "not_found"; target: string; suggestions: Hit[] };
 
@@ -217,8 +219,8 @@ function scoreOf(hits: WordHit[], weights: number[], whole: string, runs: string
   return total;
 }
 
-const ORDER: HitType[] = ["block", "tour", "note", "step", "file", "function"];
-const BONUS: Record<HitType, number> = { block: 2, tour: 2, note: 1, step: 0, file: 0, function: 0 };
+const ORDER: HitType[] = ["block", "tour", "note", "requirement", "step", "file", "function"];
+const BONUS: Record<HitType, number> = { block: 2, tour: 2, note: 1, requirement: 1, step: 0, file: 0, function: 0 };
 const cut = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1)}…`);
 
 type Candidate = { type: HitType; hit: Omit<Hit, "type" | "score">; fields: Field[]; bonus: number; noteKind?: MapNote["kind"] };
@@ -242,15 +244,17 @@ function candidates(map: MapJson): Candidate[] {
   const add = (type: HitType, hit: Omit<Hit, "type" | "score">, fields: Field[], bonus = BONUS[type], noteKind?: MapNote["kind"]) =>
     out.push({ type, hit: { ...hit, summary: cut(hit.summary, 300) }, fields: fields.filter((f) => f.text).map((f) => ({ ...f, text: f.text.toLowerCase() })), bonus, noteKind });
   for (const b of map.blocks) add("block", { key: b.key, title: b.title, summary: b.summary, block: b.id, repo: b.repo, path: null, line: null, link: b.link, where: trailText(map, b) },
-    [{ text: b.title, weight: 5, name: true }, { text: b.id, weight: 5, name: true }, { text: b.summary, weight: 2 }, { text: above(b.id, false), weight: 1, place: true }]);
+    [{ text: b.title, weight: 5, name: true }, { text: b.id, weight: 5, name: true }, { text: b.summary, weight: 2 }, { text: (b.requirements ?? []).join(" "), weight: 1 }, { text: above(b.id, false), weight: 1, place: true }]);
   for (const t of map.tours) {
     add("tour", { key: `tour:${t.id}`, title: t.title, summary: t.summary, block: null, repo: null, path: null, line: null, link: t.link, where: t.section ?? "Tours" },
       [{ text: t.title, weight: 5, name: true }, { text: t.id, weight: 5, name: true }, { text: t.summary, weight: 2 }, { text: t.section ?? "", weight: 1, place: true }]);
     for (const s of t.steps) add("step", { key: `tour:${t.id}/${s.n}`, title: s.title, summary: s.text, block: s.view, repo: blocks.get(s.view)?.repo ?? null, path: null, line: null, link: s.link, where: t.title },
-      [{ text: s.title, weight: 2 }, { text: s.text, weight: 1 }, { text: s.say ?? "", weight: 1 }, { text: t.title, weight: 1, place: true }]);
+      [{ text: s.title, weight: 2 }, { text: s.text, weight: 1 }, { text: s.say ?? "", weight: 1 }, { text: (s.requirements ?? []).join(" "), weight: 1 }, { text: t.title, weight: 1, place: true }]);
   }
   for (const n of map.notes) add("note", { key: `note:${n.id}`, title: cut(n.text, 80), summary: n.text, block: n.block, repo: blocks.get(n.block)?.repo ?? null, path: null, line: null, link: n.link, where: blocks.get(n.block)?.title ?? n.block },
     [{ text: n.text, weight: 3 }, { text: above(n.block, true), weight: 1, place: true }], BONUS.note, n.kind);
+  for (const r of map.requirements ?? []) add("requirement", { key: r.key, title: `${r.id} ${r.title}`.trim(), summary: onMap(r), block: r.blocks[0] ?? null, repo: r.repo, path: r.path, line: r.line, link: r.link, where: repoTitle(r.repo) },
+    [{ text: r.id, weight: 5, name: true }, { text: r.title, weight: 4, name: true }, { text: above(r.blocks[0], true), weight: 1, place: true }]);
   for (const f of map.files) add("file", { key: f.key, title: f.path, summary: f.doc, block: f.blocks[0] ?? null, repo: f.repo, path: f.path, line: null, link: f.link, where: repoTitle(f.repo) },
     [...named(f.path.split("/").pop()!, 5), { text: code(f.path), weight: 3 }, { text: f.doc, weight: 2 }, { text: above(f.blocks[0], true), weight: 1, place: true }]);
   for (const f of map.functions) add("function", { key: f.key, title: `${f.name}()`, summary: f.doc, block: f.blocks[0] ?? null, repo: f.repo, path: f.path, line: f.line, link: f.link, where: f.path },
@@ -290,11 +294,16 @@ export function query(map: MapJson, q: string, opts: { kinds?: HitType[]; limit?
 
 // ───────────── one thing ─────────────
 
+/** Where a requirement stands on the map, in a few words. */
+const onMap = (r: MapRequirement) => {
+  const n = r.blocks.length + r.steps.length;
+  return n ? `Named in ${n} place${n === 1 ? "" : "s"} on the map.` : r.reason ? `Left off the map on purpose: ${r.reason}` : "Not on the map yet: no block or tour stop names it.";
+};
 const trailText = (map: MapJson, b: MapBlock) => b.trail.map((id) => map.blocks.find((x) => x.id === id)?.title ?? id).join(" › ");
 
 /**
  * The key a target names: any Hit key, else a block id, `tour:<id>[/<n>]`, `note:<id>`, `[<repo>:]<path>#<function>`,
- * `[<repo>:]<path>`, tried in that order. A path without a repo is looked for in every repo, in the map's order.
+ * `[<repo>:]<path>`, a requirement as `req:<id>` or its id, tried in that order. A path without a repo is looked for in every repo, in the map's order.
  */
 export function resolve(map: MapJson, target: string): string | null {
   const t = target.trim();
@@ -310,6 +319,9 @@ export function resolve(map: MapJson, target: string): string | null {
     const key = fn ? `fn:${repo}:${path}#${fn}` : `file:${repo}:${path}`;
     if ((fn ? map.functions : map.files).some((x) => x.key === key)) return key;
   }
+  const req = t.replace(/^req:/, "").toLowerCase();
+  const found = map.requirements?.find((r) => `req:${r.id}` === t || r.id === t) ?? map.requirements?.find((r) => r.id.toLowerCase() === req);
+  if (found) return found.key;
   return null;
 }
 
@@ -352,6 +364,14 @@ export function show(map: MapJson, target: string): ShowResult | ShowMiss {
       absolutePath: abs(f.repo, f.path),
     };
   }
+  if (key.startsWith("req:")) {
+    const r = map.requirements!.find((x) => x.key === key)!;
+    return {
+      type: "requirement", key, title: `${r.id} ${r.title}`.trim(), link: r.link, where: trailOf(r.blocks[0]), requirement: r, blocks: r.blocks.map(ref),
+      steps: r.steps.map((v) => { const t = map.tours.find((x) => x.id === v.tour)!; return { tour: t.id, title: t.title, step: v.step, stepTitle: t.steps[v.step - 1].title }; }),
+      absolutePath: abs(r.repo, r.path),
+    };
+  }
   if (key.startsWith("note:")) {
     const n = map.notes.find((x) => x.id === key.slice(5))!;
     return { type: "note", key, title: cut(n.text, 80), link: n.link, where: trailOf(n.block), note: n, block: ref(n.block) };
@@ -365,7 +385,10 @@ export function show(map: MapJson, target: string): ShowResult | ShowMiss {
 
 // ───────────── as text, for a person or an assistant to read ─────────────
 
-const HIT_LABEL: Record<HitType, string> = { block: "block", file: "file", function: "function", note: "note", tour: "tour", step: "tour stop" };
+const HIT_LABEL: Record<HitType, string> = { block: "block", file: "file", function: "function", note: "note", tour: "tour", step: "tour stop", requirement: "requirement" };
+
+/** The requirements a tour stop comes from, or nothing. */
+const named = (ids: string[] | undefined) => (ids?.length ? [`   From: ${ids.join(", ")}`] : []);
 
 export function formatQuery(r: QueryResult): string {
   if (!r.hits.length) return `Nothing on the map "${r.map.title}" matches "${r.query}".`;
@@ -394,6 +417,7 @@ export function formatShow(r: ShowResult | ShowMiss): string {
     out.push(`${b.title}  [block ${b.id}${b.kind ? `, ${b.kind}` : ""}${b.status ? `, ${b.status}` : ""}]`, `Where: ${where}${b.repo ? `   Repo: ${b.repo}` : ""}`, `Defined in: ${b.source}`);
     if (b.summary) out.push("", b.summary);
     notes(r.notes);
+    list("Requirements", (b.requirements ?? []).map((x) => `${x}  (fraktul show req:${x})`));
     list("Inside it", r.children.map((c) => `${c.id}: ${c.title}${c.summary ? `. ${cut(c.summary, 120)}` : ""}`));
     list("Shown in", r.parents.map((p) => `${p.id}: ${p.title}`));
     list("Files", r.files.map((f) => `${f.repo}:${f.path}${lineCount(f.lines, " (", ")")}${f.doc ? `. ${cut(f.doc, 100)}` : ""}`));
@@ -419,6 +443,11 @@ export function formatShow(r: ShowResult | ShowMiss): string {
     list("Calls", r.calls.map((c) => `${c.name}() ${c.path}:${c.line}`));
     list("Called by", r.calledBy.map((c) => `${c.name}() ${c.path}:${c.line}`));
     out.push("", ...(f.code ? ["Source:", ...f.code.split("\n").map((l, i) => `${String(f.line + i).padStart(5)}  ${l}`)] : ["Source: not in this map (a public build, or a private repo)."]));
+  } else if (r.type === "requirement") {
+    const q = r.requirement;
+    out.push(`${r.title}  [requirement in ${q.repo}:${q.path}, line ${q.line}]`, `On disk: ${r.absolutePath ? `${r.absolutePath}:${q.line}` : "(not on this machine, or a public map)"}`, "", onMap(q));
+    list("Blocks", r.blocks.map((b) => `${b.id}: ${b.title}`));
+    list("Tour stops", r.steps.map((t) => `${t.title}, stop ${t.step}: ${t.stepTitle}  (fraktul show tour:${t.tour}/${t.step})`));
   } else if (r.type === "note") {
     out.push(`${r.note.kind}: ${r.note.text}`, `On block: ${r.block.id} (${r.block.title})   Where: ${where}`);
     list("About", r.note.anchors);
@@ -426,7 +455,7 @@ export function formatShow(r: ShowResult | ShowMiss): string {
     const t = r.tour;
     out.push(`${t.title}  [tour ${t.id}, ${t.steps.length} stops${t.narrated ? `, narrated, ${Math.round(t.seconds)} s` : ""}]`, t.summary);
     const steps = r.type === "step" ? [r.step] : t.steps;
-    for (const s of steps) out.push("", `${s.n}. ${s.title}  (view ${s.view}${s.focus.length ? `, focus ${s.focus.join(", ")}` : ""})`, `   ${s.text}`, ...(s.say ? [`   Says: ${s.say}`] : []));
+    for (const s of steps) out.push("", `${s.n}. ${s.title}  (view ${s.view}${s.focus.length ? `, focus ${s.focus.join(", ")}` : ""})`, `   ${s.text}`, ...(s.say ? [`   Says: ${s.say}`] : []), ...named(s.requirements));
   }
   out.push("", `Link: #${r.link}`);
   return out.join("\n");

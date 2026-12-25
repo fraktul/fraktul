@@ -1,4 +1,4 @@
-// Checks the model against the repos: every file, function, ADR and diagram reference must exist, and anything in the
+// Checks the model against the repos: every file, function, ADR, requirement and diagram reference must exist, and anything in the
 // repo the model does not mention yet is listed.
 
 import { compareTraces, loadObserved, type TraceReport } from "./traces.ts";
@@ -6,11 +6,12 @@ import { readCode } from "./code.ts";
 import { readAdrs } from "./live.ts";
 import { parseFlowchart, RESERVED_IDS } from "./mermaid.ts";
 import { anchorsOf, filesOf, matches, notesOf, parseRef, positional, remoteOf, repoRoot, tourIdErrors, whyNoFiles, type Model, type Ref, KINDS, NOTE_KINDS, PLAIN_ID } from "./model.ts";
+import { checkRequirements, type RequirementsReport } from "./requirements.ts";
 import { HOST_KINDS, redact } from "./remote.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-export type Report = { errors: string[]; unmentioned: { files: string[]; adrs: string[] }; skipped: string[]; unreachable: string[]; /** Narrated steps without an `id`: adding a step before one renames its audio file. */ unnamedNarration: string[]; /** Coverage `include` patterns that match no file, so they cover nothing. */ emptyIncludes: { repo: string; pattern: string }[]; /** Checked-out repos with coverage that fraktul can read no file in, and why. */ emptyRepos: { repo: string; reason: string }[]; stats: Record<string, number>; /** The model against what traces saw, when there is a traces summary. */ traces?: TraceReport };
+export type Report = { errors: string[]; unmentioned: { files: string[]; adrs: string[] }; skipped: string[]; unreachable: string[]; /** Narrated steps without an `id`: adding a step before one renames its audio file. */ unnamedNarration: string[]; /** Coverage `include` patterns that match no file, so they cover nothing. */ emptyIncludes: { repo: string; pattern: string }[]; /** Checked-out repos with coverage that fraktul can read no file in, and why. */ emptyRepos: { repo: string; reason: string }[]; stats: Record<string, number>; /** The model against what traces saw, when there is a traces summary. */ traces?: TraceReport; /** Requirements and the gaps between them and the map, when the model has `requirements`. */ requirements?: RequirementsReport };
 
 const ID = /^[a-z][a-z0-9_]*$/;
 
@@ -155,6 +156,13 @@ export function checkModel(model: Model): Report {
     }
   }
 
+  // Requirements: the ids blocks and steps name, and the gaps on both sides. The files they are read from are named by
+  // the model, so coverage counts them as mentioned.
+  const reqs = checkRequirements(model);
+  errors.push(...reqs.errors);
+  for (const f of reqs.files) mention(parseRef(f, D));
+  for (const r of reqs.skipped) skipped.add(r);
+
   // What the repo has that the model does not mention yet.
   const files: string[] = [];
   const emptyIncludes: Report["emptyIncludes"] = [];
@@ -188,6 +196,7 @@ export function checkModel(model: Model): Report {
   };
   return {
     ...(observed ? { traces: compareTraces(model, observed) } : {}),
+    ...(reqs.report ? { requirements: reqs.report } : {}),
     errors: [...model.loadErrors, ...errors.map(located)],
     unmentioned: { files, adrs: unAdrs },
     skipped: [...skipped],

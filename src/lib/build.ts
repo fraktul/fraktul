@@ -8,6 +8,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { callsOf, langOf, readCode, type CodeFile } from "./code.ts";
 import { readLive, type Live } from "./live.ts";
 import { labelText, parseFlowchart, SMALL, type Parsed } from "./mermaid.ts";
+import { placesOf, readRequirements, requirementsOf, unsourced, type Places, type Requirement } from "./requirements.ts";
 import { checkoutTop, folderInCheckout, sourceUrl, type Remote } from "./remote.ts";
 import { anchorsOf, fileKey, filesOf, fnKey, headOf, loadModel, notesOf, parseRef, remoteOf, repoRoot, type Model, type ModelNode, type NoteKind, type Ref, type Tour } from "./model.ts";
 import { narration, type StepAudio } from "./voice.ts";
@@ -27,7 +28,9 @@ export type NoteInfo = { id: string; kind: NoteKind; text: string; anchors: Anch
  * `repo`: the repo a block is in (buildSite says how it is worked out), or null. `tours`: the stops that show it, with
  * `step` from 1.
  */
-export type NodeInfo = Omit<ModelNode, "diagram" | "anchors" | "notes"> & { id: string; anchors: (AnchorInfo & { kind: string })[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null; tours: { tour: string; step: number }[] };
+export type NodeInfo = Omit<ModelNode, "diagram" | "anchors" | "notes" | "requirements"> & { requirements?: string[]; id: string; anchors: (AnchorInfo & { kind: string })[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null; tours: { tour: string; step: number }[] };
+/** A requirement and every place on the map that names it. `reason`: why it is left off the map on purpose. */
+export type RequirementInfo = Requirement & Places & { key: string; url: string | null; reason: string | null };
 export type Site = {
   meta: { built: string; commit: string | null; root: string; home: string | null; repos: Record<string, SiteRepo>; defaultRepo: string; title: string; brand: string; voice: unknown };
   nodes: Record<string, NodeInfo>;
@@ -37,6 +40,8 @@ export type Site = {
   parts: Record<string, PartInfo>;
   live: Live;
   tours: Tour[];
+  /** Only for a model with `requirements`; `needed`: the blocks and stops that should name one and do not. */
+  requirements?: { list: RequirementInfo[]; needed: Places };
   /** Narration audio per tour and step (fraktul voice), when rendered. */
   voice: Record<string, { voice: string; steps: Record<string, { file: string; duration: number; cues: { t: number; focus: string[] }[]; captions: { t: number; end: number; text: string }[] }> }>;
   /** Walkthroughs people recorded in the map (recordings/*.json). */
@@ -183,7 +188,7 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
     const { diagram: _d, anchors: _a, notes: _n, ...rest } = n;
     const anchors = anchorsOf(n, D).map((a) => ({ kind: a.kind, ...describe(a.ref) }));
     const notes = notesOf(id, n).map((x) => ({ id: x.id, kind: x.kind, text: x.text, anchors: x.anchors.map((a) => describe(a.startsWith("adr:") ? a.slice(4).padStart(4, "0") : parseRef(a, n.anchors?.repo ?? D))) }));
-    nodes[id] = { id, ...rest, anchors, notes, usedIn: usedIn[id] ?? [], repo: null, tours: [] };
+    nodes[id] = { id, ...rest, ...(rest.requirements === undefined ? {} : { requirements: requirementsOf(n) }), anchors, notes, usedIn: usedIn[id] ?? [], repo: null, tours: [] };
   }
   // The repo a block is in: the one all its code shares, else the one it names, else that of the nearest block above
   // it. A map of many repos shows it, so a reader always knows which checkout they are in.
@@ -204,6 +209,19 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
     const cues = [...(s.say ?? "").matchAll(/\[\[([^\]]*)\]\]/g)].flatMap((m) => m[1].split(",").map((x) => x.trim()));
     for (const id of new Set([s.view, ...[...(s.focus ?? []), ...cues].flatMap((f) => blocksAt(s.view, f))])) nodes[id]?.tours.push({ tour: t.id, step: i + 1 });
   });
+
+  // Requirements, each with the places that name it. A repo marked private keeps its titles out, like its contents.
+  let requirements: Site["requirements"];
+  if (model.requirements) {
+    const places = placesOf(model);
+    const list = readRequirements(model).list.map((r) => ({
+      ...r, title: model.repos[r.repo].private ? "" : r.title, key: `req:${r.id}`, url: process.env.FRAKTUL_PUBLIC ? null : urlOf(r.repo, r.path, r.line),
+      reason: model.requirements!.not_on_map?.[r.id] ?? null, ...(places.get(r.id) ?? { blocks: [], steps: [] }),
+    }));
+    requirements = { list, needed: unsourced(model) };
+    const where = (r: RequirementInfo) => { const n = r.blocks.length + r.steps.length; return n ? plural(n, "place") : r.reason ? "left off on purpose" : "not on the map yet"; };
+    live.blocks.requirements ??= { title: plural(list.length, "requirement"), list: list.map((r) => ({ label: `${r.id} ${r.title}`.trim(), note: where(r), key: r.key })), fold: list.length > 12 };
+  }
 
   // What traces saw (fraktul traces): each block that stands for a service shows its real traffic, and the top of
   // the map says what the traces show that the model does not.
@@ -267,7 +285,7 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
   }
   const recDir = join(model.dir, "recordings");
   const recordings = existsSync(recDir) ? readdirSync(recDir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(recDir, f), "utf8"))).filter((r) => r.file && existsSync(join(recDir, r.file))).map((r) => ({ ...r, file: `recordings/${r.file}` })) : [];
-  return { voice, recordings, meta: { built: new Date().toISOString(), commit: headOf(model, D), root: model.root, home: model.home ?? process.env.FRAKTUL_HOME ?? (process.env.FRAKTUL_SITE ? "/" : null), repos, defaultRepo: D, title: model.title ?? "System map", brand: model.brand ?? model.title ?? "System map", voice: model.voice ?? null }, nodes, diagrams, files, fns, parts, live, tours: model.tours };
+  return { voice, recordings, meta: { built: new Date().toISOString(), commit: headOf(model, D), root: model.root, home: model.home ?? process.env.FRAKTUL_HOME ?? (process.env.FRAKTUL_SITE ? "/" : null), repos, defaultRepo: D, title: model.title ?? "System map", brand: model.brand ?? model.title ?? "System map", voice: model.voice ?? null }, nodes, diagrams, files, fns, parts, live, tours: model.tours, ...(requirements ? { requirements } : {}) };
 }
 
 /**

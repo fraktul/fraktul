@@ -82,11 +82,13 @@ export function sourceUrl(r: Remote, path: string, ref: string | null, from?: nu
   const p = encPath(path.replace(/^\/+/, ""));
   const end = to ?? from;
   const at = ref ?? "HEAD";
+  // A host shows Markdown as a page, which has no lines to go to: a link to a line asks for the text itself.
+  const text = !!from && /\.(?:md|mdx|markdown)$/i.test(path);
   switch (r.kind) {
-    case "github": return `${r.web}/blob/${at}/${p}${from ? `#L${from}${end !== from ? `-L${end}` : ""}` : ""}`;
-    case "gitlab": return `${r.web}/-/blob/${at}/${p}${from ? `#L${from}${end !== from ? `-${end}` : ""}` : ""}`;
+    case "github": return `${r.web}/blob/${at}/${p}${text ? "?plain=1" : ""}${from ? `#L${from}${end !== from ? `-L${end}` : ""}` : ""}`;
+    case "gitlab": return `${r.web}/-/blob/${at}/${p}${text ? "?plain=1" : ""}${from ? `#L${from}${end !== from ? `-${end}` : ""}` : ""}`;
     case "bitbucket": return `${r.web}/src/${at}/${p}${from ? `#lines-${from}${end !== from ? `:${end}` : ""}` : ""}`;
-    case "gitea": return `${r.web}/src/${ref ? `commit/${ref}` : "branch/HEAD"}/${p}${from ? `#L${from}${end !== from ? `-L${end}` : ""}` : ""}`;
+    case "gitea": return `${r.web}/src/${ref ? `commit/${ref}` : "branch/HEAD"}/${p}${text ? "?display=source" : ""}${from ? `#L${from}${end !== from ? `-L${end}` : ""}` : ""}`;
     case "azure": {
       const q = new URLSearchParams({ path: `/${path.replace(/^\/+/, "")}` });
       if (ref) q.set("version", `GC${ref}`);
