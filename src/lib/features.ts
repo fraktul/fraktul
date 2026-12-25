@@ -91,6 +91,7 @@ const MORE: [string, string][] = [
   ["Starts itself", "fraktul init writes a first model from your project's folders and installs the agent skill. The model passes the check as written."],
   ["Live facts", "Show numbers and lists read from the project at build time: the latest test run, open decisions, a table of rules."],
   ["Decision records", "Point a block at its ADRs. The panel lists them with their status, and the check fails when one is deleted."],
+  ["Requirements", "Say which requirement each block and tour step comes from. The check lists the requirements nobody drew and the steps nobody asked for."],
   ["Several repos", "One fraktul can span repositories, each linked to its own host. Repos that are not checked out are skipped, not broken."],
   ["Two styles, light and dark", "A quiet flat style by default and a liquid-chrome y2k style, both meeting WCAG AA contrast."],
   ["Phones", "The fraktul pans, pinches and taps. Hover peeks become taps; the details panel folds away."],

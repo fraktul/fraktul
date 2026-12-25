@@ -127,7 +127,7 @@ function plainText(s: string): string {
 }
 /** The words that are bold with the id ("**REQ-1 Pay by card.** The shop ..."), else the first sentence. */
 function firstSentence(s: string): string {
-  const bold = /^\s*(?:\*\*|__)/.test(s) ? "" : plainText(s.match(/^([^*]+?)(?:\*\*|__)(?=\s|$)/)?.[1] ?? "");
+  const bold = /^\s*(?:\*\*|__)/.test(s) ? "" : plainText(s.match(/^([^*]+?)(?:\*\*|__)(?=[\s.,:;]|$)/)?.[1] ?? "");
   if (bold) return bold;
   const t = plainText(s), one = t.match(/^.+?[.!?](?=\s+\p{Lu})/u)?.[0] ?? t;
   return one.length > 200 ? `${one.slice(0, 199)}…` : one;

@@ -40,6 +40,8 @@ A declined card keeps the cart. Nothing is stored.
 
 **REQ-13** Prices show in cents.
 
+1. **REQ-14: Gift wrap**: the shopper picks a paper.
+
 \`\`\`md
 ## REQ-50: Only an example
 \`\`\`
@@ -68,6 +70,7 @@ test("requirements: headings, list items, table rows and bold paragraphs in one 
     ["REQ-10", "Refund within 30 days, also for part of an order.", 19],
     ["REQ-11", "Gift cards.", 21],
     ["REQ-13", "Prices show in cents.", 25],
+    ["REQ-14", "Gift wrap", 27],
   ], "a mention, a row with no title, code and a comment are not requirements; a heading wins over a table row");
   assert.deepEqual([r.list[0].repo, r.list[0].path], ["req_md", "docs/reqs.md"]);
 });
@@ -142,7 +145,7 @@ test("check: only files git tracks are read, and a source not on this machine is
 const GAPS = `requirements:
   files: [docs/reqs.md]
   needed_on: { tours: ["one-*"], kinds: [feature, service] }
-  not_on_map: { REQ-3: The till prints it., REQ-13: A rule for every page. }
+  not_on_map: { REQ-3: The till prints it., REQ-13: A rule for every page., REQ-14: Done by hand. }
 coverage: [{ repo: REPO, include: ["docs/**"] }]`;
 const run = (path: string, ...a: string[]) => spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "check-model.ts"), ...a], { encoding: "utf8", env: { ...process.env, FRAKTUL_MODEL: path } });
 
@@ -152,11 +155,11 @@ test("check: lists requirements nothing names and blocks and steps that name non
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.unmentioned.files, [], "the file requirements are read from counts as mentioned");
   assert.deepEqual(r.requirements!.unplaced.map((x) => x.id), ["REQ-1", "REQ-2", "REQ-11"]);
-  assert.deepEqual(r.requirements!.notOnMap.map((x) => x.id), ["REQ-3", "REQ-13"]);
+  assert.deepEqual(r.requirements!.notOnMap.map((x) => x.id), ["REQ-3", "REQ-13", "REQ-14"]);
   assert.deepEqual(r.requirements!.unsourced, { blocks: ["api"], steps: [{ tour: "one-order", step: 1 }] });
   const plain = run(path);
   assert.equal(plain.status, 0, plain.stdout + plain.stderr);
-  assert.match(plain.stdout, /6 requirements: 1 on the map, 2 left off on purpose, 3 not on the map yet\n {2}requirement {2}REQ-1 Take a card payment {2}\(docs\/reqs\.md:5\)/);
+  assert.match(plain.stdout, /7 requirements: 1 on the map, 3 left off on purpose, 3 not on the map yet\n {2}requirement {2}REQ-1 Take a card payment {2}\(docs\/reqs\.md:5\)/);
   assert.match(plain.stdout, /No requirement named, where needed_on asks for one \(1 block, 1 tour step\):\n {2}block {2}api: API\n {2}step {3}one-order stop 1 \(checkout\): The customer checks out/);
   assert.equal(run(path, "--strict").status, 1);
 });

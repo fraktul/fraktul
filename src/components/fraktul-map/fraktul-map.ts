@@ -1755,7 +1755,9 @@ function find(qs: string): Hit[] {
   for (const x of Object.values(SITE.files)) { const sc = hasAll(x.path, words) ? f(x.path) : 0; if (sc) out.push({ key: x.key, label: x.path, sub: SITE.meta.repos[x.repo]?.title ?? x.repo, score: 3 * sc }); }
   for (const x of Object.values(SITE.fns)) { const sc = hasAll(`${x.name} ${spaced(x.name)}`, words) ? f(x.name) : 0; if (sc) out.push({ key: x.key, label: `${x.name}()`, sub: [manyRepos && repoTitle(SITE.files[x.file]?.repo ?? null), SITE.files[x.file]?.path].filter(Boolean).join(" · "), score: 3 * sc + (x.exported ? 0.3 : 0) }); }
   for (const a of SITE.live.adrs) { const sc = hasAll(`${a.title} ${a.num}`, words) ? Math.max(f(a.title), f(String(a.num)), 0.2) : 0; if (sc) out.push({ key: `adr:${a.num}`, label: `ADR ${a.num}: ${a.title}`, sub: "decision", score: 3 * sc }); }
-  for (const r of SITE.requirements?.list ?? []) { const sc = hasAll(`${r.id} ${r.title}`, words) ? Math.max(f(r.id), f(r.title), 0.2) : 0; if (sc) out.push({ key: r.key, label: `${r.id} ${r.title}`.trim(), sub: ["requirement", !r.blocks.length && !r.steps.length && (r.reason ? "left off on purpose" : "not on the map yet")].filter(Boolean).join(" · "), score: 3 * sc }); }
+  // Ids mostly start alike (REQ-1, REQ-2, ...), so an id counts only for a query with a number in it: "req" or a word
+  // the ids share would otherwise fill the list.
+  for (const r of SITE.requirements?.list ?? []) { const sc = hasAll(`${r.id} ${r.title}`, words) ? Math.max(/\d/.test(q) ? f(r.id) : 0, f(r.title), 0.2) : 0; if (sc) out.push({ key: r.key, label: `${r.id} ${r.title}`.trim(), sub: ["requirement", !r.blocks.length && !r.steps.length && (r.reason ? "left off on purpose" : "not on the map yet")].filter(Boolean).join(" · "), score: 3 * sc }); }
   // Tours are a way in too: a match starts the tour.
   for (const t of SITE.tours) {
     if (!hasAll(`${t.title} ${t.summary}`, words)) continue;
