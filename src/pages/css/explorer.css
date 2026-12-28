@@ -229,6 +229,15 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .btn.branch { border-color: var(--hi); }
 .tour-nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
 
+.for-whom { font-size: 13.5px; line-height: 1.45; }
+.tour-end { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+/* What a person sees at a stop: a small plain screen, its words as they are */
+.screen { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); overflow: hidden; }
+.screen figcaption { padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--paper-2); font: 600 12px/1.4 var(--body); color: var(--ink-2); }
+.screen p, .tour-card .screen p { margin: 0; padding: 10px 12px; font-size: 14px; line-height: 1.5; white-space: pre-line; }
+.screen-choices { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
+.screen-choices span { padding: 4px 10px; border: 1px solid var(--ink-2); border-radius: 6px; font-size: 12.5px; }
+
 /* Tours dialog */
 .tours { border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(760px, calc(100% - 32px)); background: var(--sheet); color: var(--ink); }
 .tours::backdrop { background: rgba(10, 15, 12, 0.45); }

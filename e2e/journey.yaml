@@ -1,0 +1,56 @@
+# A small made-up shop with one whole journey, for the e2e tests (journeys.spec.ts).
+version: 1
+title: Small shop
+root: shop
+repos:
+  fraktul: { path: "." }
+nodes:
+  shop:
+    title: Small shop
+    kind: system
+    status: planned
+    summary: Sells telescopes.
+    diagram: |
+      flowchart LR
+        shopper(["A shopper"]):::human --> storefront["Storefront"] --> checkout["Checkout"]
+        checkout --> paying["Paying"]
+        checkout --> delivery["Delivery"]
+tours:
+  - id: look-around
+    title: Look around
+    summary: What there is.
+    steps:
+      - { id: look, view: shop, focus: [storefront], title: The front page, text: Everything starts here. }
+  - id: pay-by-card
+    title: Pay by card, or not
+    summary: One order from the cart to the end, whichever way it goes.
+    for: A shopper
+    goal: Get a telescope sent home
+    steps:
+      - id: pay-by-card-order
+        view: shop
+        focus: [shopper, storefront]
+        title: The shopper places the order
+        text: The cart, the address and the card are on one page, so there is one thing left to press.
+        screen: { title: Checkout, text: "1 telescope\nTotal: $101.96", choices: [Place order] }
+      - id: pay-by-card-charge
+        view: shop
+        focus: [checkout, paying]
+        title: The card is charged
+        text: Checkout asks for the money before anything is sent, so an unpaid telescope never leaves.
+        branches: [{ label: The card is refused, to: pay-by-card-refused }]
+      - id: pay-by-card-sent
+        view: shop
+        focus: [checkout, delivery]
+        title: The order is on its way
+        text: Delivery gives back a tracking number, and the page shows it.
+        screen: { title: Your order is complete, text: "We've sent you a confirmation email.", choices: [Continue shopping] }
+        ends: Order placed
+      - id: pay-by-card-refused
+        view: shop
+        focus: [paying, storefront]
+        title: The card is refused
+        text: Nothing was sent and the cart is still there, so another card is one step away.
+        screen: { title: Checkout, text: "Your card was refused. You have not been charged.", choices: [Use another card, Back to the shop] }
+        branches: [{ label: Another card, to: pay-by-card-order }]
+        ends: Nothing is bought

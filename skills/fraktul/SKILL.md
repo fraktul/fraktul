@@ -192,6 +192,10 @@ tours:
           [[checkout]] and hands it to checkout when the customer pays.
 ```
 
+- For something not built yet, write a tour as a whole journey: `for:` and `goal:` on the tour, `screen:` on a step
+  (the exact words the person sees: a text, or `{ title, text, choices }`), and `ends: <how it ends>` on the last step
+  of the main path and of every side path. Side paths go after the main path and are reached by `branches`. The map
+  draws the whole journey as one diagram. Give every step an `id`.
 - Many tours (one set per repo or audience): give each a `section: <heading>`, such as `Start here`, so the Tours
   dialog groups them.
 - Five to nine steps. One idea per step. `text` is one or two sentences; `say` can be four or five.

@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { trails, type Site } from "./build.ts";
+import { isJourney, screenOf, type Screen } from "./journeys.ts";
 import { requirementsOf } from "./requirements.ts";
 import { FRAKTUL, repoRoot, type Model } from "./model.ts";
 
@@ -12,7 +13,7 @@ export type NoteKind = "gotcha" | "decision" | "question" | "todo" | "scope";
 
 export type MapJson = {
   format: "fraktul-map";
-  /** 2 for a map with requirements, which adds the fields marked "version 2"; every other map is still 1. */
+  /** 2 for a map with requirements or journeys, which adds the fields marked "version 2"; every other map is still 1. */
   version: 1 | 2;
   /** fraktul's own version (package.json). */
   fraktul: string;
@@ -174,6 +175,9 @@ export type MapTour = {
   summary: string;
   /** The tour's section in the tours index, or null. */
   section: string | null;
+  /** Version 2: who goes through it, and what they want; null when the model does not say. */
+  for?: string | null;
+  goal?: string | null;
   /** The model file that defines it, relative to the model's folder. */
   source: string;
   /** At least one step has rendered audio. */
@@ -198,9 +202,13 @@ export type MapStep = {
   say: string | null;
   /** Rendered audio, relative to index.html, or null. */
   audio: { file: string; duration: number } | null;
-  /** Step id or "tour:<id>" this step goes on to; null means the next step in order (or the end). */
+  /** Step id or "tour:<id>" this step goes on to; null means the next step in order, or the end (last step, or `ends`). */
   next: string | null;
   branches: { label: string; to: string }[];
+  /** Version 2: how the journey is over here, or null. With one, the step does not go on to the next. */
+  ends?: string | null;
+  /** Version 2: what the person sees here, or null. */
+  screen?: Screen | null;
   /** Version 2: ids of the requirements it comes from. */
   requirements?: string[];
   /** "?tour=<id>&step=<n>". */
@@ -219,6 +227,7 @@ const fileOfFn = (key: string) => `file:${key.slice(3, key.lastIndexOf("#"))}`;
 /** The map as data, from what buildSite read: nothing here reads a file of the project again. */
 export function mapJson(site: Site, model: Model): MapJson {
   const pub = !!process.env.FRAKTUL_PUBLIC;
+  const journeys = site.tours.some(isJourney);
   const diagrams = site.diagrams;
   const trail = trails(site.meta.root, diagrams);
   const order = [...Object.keys(trail), ...Object.keys(site.nodes).filter((id) => !trail[id])];
@@ -248,7 +257,7 @@ export function mapJson(site: Site, model: Model): MapJson {
   });
 
   return {
-    format: "fraktul-map", version: site.requirements ? 2 : 1, fraktul: VERSION, built: site.meta.built, public: pub,
+    format: "fraktul-map", version: site.requirements || journeys ? 2 : 1, fraktul: VERSION, built: site.meta.built, public: pub,
     title: site.meta.title, brand: site.meta.brand, root: site.meta.root, commit: site.meta.commit,
     repos: Object.fromEntries(Object.entries(site.meta.repos).map(([k, r]) => {
       const root = !pub && r.present ? repoRoot(model, k) : null;
@@ -275,10 +284,10 @@ export function mapJson(site: Site, model: Model): MapJson {
         id: s.id!, n: i + 1, view: s.view, focus: s.focus ?? [], title: s.title, text: s.text,
         say: s.say ? s.say.replace(/\[\[[^\]]*\]\]/g, " ").replace(/\s+/g, " ").trim() : null,
         audio: audio[s.id!] ? { file: audio[s.id!].file, duration: audio[s.id!].duration } : null,
-        next: s.next ?? null, branches: s.branches ?? [], ...(site.requirements ? { requirements: requirementsOf(s) } : {}), link: tourLink(t.id, i + 1),
+        next: s.next ?? null, branches: s.branches ?? [], ...(journeys ? { ends: s.ends ?? null, screen: screenOf(s) } : {}), ...(site.requirements ? { requirements: requirementsOf(s) } : {}), link: tourLink(t.id, i + 1),
       }));
       const seconds = steps.reduce((sum, s) => sum + (s.audio?.duration ?? 0), 0);
-      return { id: t.id, title: t.title, summary: t.summary, section: t.section ?? null, source: model.sources.tours[t.id], narrated: steps.some((s) => s.audio), seconds: Math.round(seconds * 100) / 100, link: tourLink(t.id), steps };
+      return { id: t.id, title: t.title, summary: t.summary, section: t.section ?? null, ...(journeys ? { for: t.for ?? null, goal: t.goal ?? null } : {}), source: model.sources.tours[t.id], narrated: steps.some((s) => s.audio), seconds: Math.round(seconds * 100) / 100, link: tourLink(t.id), steps };
     }),
     ...(site.requirements ? { requirements: site.requirements.list.map((r) => ({ id: r.id, key: r.key, title: r.title, repo: r.repo, path: r.path, line: r.line, blocks: r.blocks, steps: r.steps, reason: r.reason, url: r.url, link: keyLink(r.key) })) } : {}),
   };

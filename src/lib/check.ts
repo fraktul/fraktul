@@ -6,6 +6,7 @@ import { readCode } from "./code.ts";
 import { readAdrs } from "./live.ts";
 import { parseFlowchart, RESERVED_IDS } from "./mermaid.ts";
 import { anchorsOf, filesOf, matches, notesOf, parseRef, positional, remoteOf, repoRoot, tourIdErrors, whyNoFiles, type Model, type Ref, KINDS, NOTE_KINDS, PLAIN_ID } from "./model.ts";
+import { journeyErrors } from "./journeys.ts";
 import { checkRequirements, type RequirementsReport } from "./requirements.ts";
 import { HOST_KINDS, redact } from "./remote.ts";
 import { existsSync, readFileSync } from "node:fs";
@@ -155,6 +156,8 @@ export function checkModel(model: Model): Report {
       }
     }
   }
+
+  errors.push(...journeyErrors(model));
 
   // Requirements: the ids blocks and steps name, and the gaps on both sides. The files they are read from are named by
   // the model, so coverage counts them as mentioned.

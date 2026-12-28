@@ -8,6 +8,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { callsOf, langOf, readCode, type CodeFile } from "./code.ts";
 import { readLive, type Live } from "./live.ts";
 import { labelText, parseFlowchart, SMALL, type Parsed } from "./mermaid.ts";
+import { isDrawn, journeyDiagram } from "./journeys.ts";
 import { placesOf, readRequirements, requirementsOf, unsourced, type Places, type Requirement } from "./requirements.ts";
 import { checkoutTop, folderInCheckout, sourceUrl, type Remote } from "./remote.ts";
 import { anchorsOf, fileKey, filesOf, fnKey, headOf, loadModel, notesOf, parseRef, remoteOf, repoRoot, type Model, type ModelNode, type NoteKind, type Ref, type Tour } from "./model.ts";
@@ -174,6 +175,8 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
     for (const p of g.parts) parts[p.key] = p;
   }
   for (const f of Object.values(fns)) diagrams[f.key] = genFn(f, fns);
+
+  for (const t of model.tours) if (isDrawn(t)) { const { body, targets } = journeyDiagram(t, model.tours); diagrams[`journey:${t.id}`] = make(t.title, "flowchart TD", body, targets); }
 
   // 4. Node panels.
   const describe = (ref: Ref | string): AnchorInfo => {

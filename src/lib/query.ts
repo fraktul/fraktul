@@ -249,7 +249,7 @@ function candidates(map: MapJson): Candidate[] {
     add("tour", { key: `tour:${t.id}`, title: t.title, summary: t.summary, block: null, repo: null, path: null, line: null, link: t.link, where: t.section ?? "Tours" },
       [{ text: t.title, weight: 5, name: true }, { text: t.id, weight: 5, name: true }, { text: t.summary, weight: 2 }, { text: t.section ?? "", weight: 1, place: true }]);
     for (const s of t.steps) add("step", { key: `tour:${t.id}/${s.n}`, title: s.title, summary: s.text, block: s.view, repo: blocks.get(s.view)?.repo ?? null, path: null, line: null, link: s.link, where: t.title },
-      [{ text: s.title, weight: 2 }, { text: s.text, weight: 1 }, { text: s.say ?? "", weight: 1 }, { text: (s.requirements ?? []).join(" "), weight: 1 }, { text: t.title, weight: 1, place: true }]);
+      [{ text: s.title, weight: 2 }, { text: s.text, weight: 1 }, { text: s.say ?? "", weight: 1 }, { text: [s.screen?.title, s.screen?.text, s.ends].filter(Boolean).join(" "), weight: 1 }, { text: (s.requirements ?? []).join(" "), weight: 1 }, { text: t.title, weight: 1, place: true }]);
   }
   for (const n of map.notes) add("note", { key: `note:${n.id}`, title: cut(n.text, 80), summary: n.text, block: n.block, repo: blocks.get(n.block)?.repo ?? null, path: null, line: null, link: n.link, where: blocks.get(n.block)?.title ?? n.block },
     [{ text: n.text, weight: 3 }, { text: above(n.block, true), weight: 1, place: true }], BONUS.note, n.kind);
@@ -387,6 +387,11 @@ export function show(map: MapJson, target: string): ShowResult | ShowMiss {
 
 const HIT_LABEL: Record<HitType, string> = { block: "block", file: "file", function: "function", note: "note", tour: "tour", step: "tour stop", requirement: "requirement" };
 
+/** What a person sees at a tour stop, where it leads and how it ends, when the map says. */
+const seen = (s: MapStep) => [
+  ...(s.screen ? [`   Shows: ${s.screen.title ? `${s.screen.title}: ` : ""}"${s.screen.text}"${s.screen.choices?.length ? `  [${s.screen.choices.join("] [")}]` : ""}`] : []),
+  ...s.branches.map((b) => `   Or: ${b.label} (goes to ${b.to})`), ...(s.ends ? [`   Ends: ${s.ends}`] : []),
+];
 /** The requirements a tour stop comes from, or nothing. */
 const named = (ids: string[] | undefined) => (ids?.length ? [`   From: ${ids.join(", ")}`] : []);
 
@@ -453,9 +458,9 @@ export function formatShow(r: ShowResult | ShowMiss): string {
     list("About", r.note.anchors);
   } else {
     const t = r.tour;
-    out.push(`${t.title}  [tour ${t.id}, ${t.steps.length} stops${t.narrated ? `, narrated, ${Math.round(t.seconds)} s` : ""}]`, t.summary);
+    out.push(`${t.title}  [tour ${t.id}, ${t.steps.length} stops${t.narrated ? `, narrated, ${Math.round(t.seconds)} s` : ""}]`, t.summary, ...(t.for || t.goal ? [`For: ${[t.for, t.goal].filter(Boolean).join(". Goal: ")}`] : []));
     const steps = r.type === "step" ? [r.step] : t.steps;
-    for (const s of steps) out.push("", `${s.n}. ${s.title}  (view ${s.view}${s.focus.length ? `, focus ${s.focus.join(", ")}` : ""})`, `   ${s.text}`, ...(s.say ? [`   Says: ${s.say}`] : []), ...named(s.requirements));
+    for (const s of steps) out.push("", `${s.n}. ${s.title}  (view ${s.view}${s.focus.length ? `, focus ${s.focus.join(", ")}` : ""})`, `   ${s.text}`, ...seen(s), ...(s.say ? [`   Says: ${s.say}`] : []), ...named(s.requirements));
   }
   out.push("", `Link: #${r.link}`);
   return out.join("\n");

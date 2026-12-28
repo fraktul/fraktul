@@ -145,7 +145,7 @@ nodes:
         %% @link refs src/lib/check.ts#checkModel
         %% @link depth src/lib/check.ts#modelDepth
     anchors:
-      files: [scripts/check-model.ts, src/lib/requirements.ts, src/lib/init.ts, src/lib/traces.ts]
+      files: [scripts/check-model.ts, src/lib/requirements.ts, src/lib/journeys.ts, src/lib/init.ts, src/lib/traces.ts]
       functions: ["src/lib/check.ts#checkModel", "src/lib/check.ts#modelDepth"]
     notes:
       - id: check-git-tracked
