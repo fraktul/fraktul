@@ -53,7 +53,8 @@ export function activate(context: vscode.ExtensionContext): void {
       return null;
     }
     const one = all.length === 1 && !ask ? all[0] : (await vscode.window.showQuickPick(all.map((m) => ({ label: m.title, description: vscode.workspace.asRelativePath(m.path), m })), { placeHolder: "Which map?" }))?.m;
-    if (one) await context.workspaceState.update("model", one.path);
+    // Only a real choice is remembered. With one map there was none, and another branch may bring a second.
+    if (one) await context.workspaceState.update("model", all.length > 1 ? one.path : undefined);
     return one?.path ?? null;
   }
 
