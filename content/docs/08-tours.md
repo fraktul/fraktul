@@ -87,12 +87,62 @@ past eight tours the rest fold away. A click starts that tour at that stop.
 | `next` | The step that follows. Default: the next one in the list. |
 | `branches` | Other ways on: `{ label, to }`, where `to` is a step id or `tour:<id>`. |
 | `say` | Narration to speak (below). |
+| `screen` | What the person sees here, word for word: a text, or `{ title, text, choices }`. See [A whole journey](#a-whole-journey). |
+| `ends` | How the journey is over here, such as `Order placed`. The tour does not go on to the next step in the list. |
+| `requirements` | Ids of the requirements this step comes from, or `no_requirement` with the reason it has none. See [Requirements](/docs/requirements). |
 
 The check fails on a missing view, focus box, expanded block, narration cue or target step.
 
 > [!TIP]
 > Write a tour for each question people actually ask: "what happens when an order comes in?", "where does this number
 > come from?". A tour that follows one piece of data through the system is easier to follow than a tour of components.
+
+### A whole journey
+
+To design something before it is built, write the tour as everything one person can go through to get one thing done,
+the ways it goes wrong included. Say who it is `for` and their `goal`, show the `screen` they see, and say where it
+`ends`:
+
+```yaml
+tours:
+  - id: pay-by-card
+    title: Pay by card, or not
+    summary: One order, whichever way it goes.
+    for: A shopper
+    goal: Get a telescope sent home
+    steps:
+      - id: order
+        view: shop
+        title: The shopper places the order
+        text: There is one thing left to press.
+        screen: { title: Checkout, text: "Total: $101.96", choices: [Place order] }
+        branches: [{ label: The card is refused, to: refused }]
+      - id: sent
+        view: shop
+        title: The order is on its way
+        text: The page shows a tracking number.
+        ends: Order placed
+      - id: refused
+        view: shop
+        title: The card is refused
+        text: The cart is still there.
+        screen: "Your card was refused. You have not been charged."
+        branches: [{ label: Another card, to: order }]
+        ends: Nothing is bought
+```
+
+Write the main path first and the side paths after it. `ends` keeps them apart: `sent` does not run on into `refused`.
+An ending can still offer a way on, as a branch. Two steps with the same `ends` share one ending.
+
+**Whole journey**, in the Tours dialog and on each stop's card, draws every step, side path and ending in one diagram.
+Click a step to stand on it. The panel lists the ways it ends. Another tour is drawn as one box, so the diagram stays
+the size of its own journey. A tour with branches gets the diagram too, without any of these fields. A link opens it:
+`#journey%3Apay-by-card`.
+
+The words in `screen` are drawn as a plain screen on the card. Its `choices` are a picture of the buttons, not buttons:
+use `branches` for where they lead.
+
+Once a tour has an `ends`, the check fails on a step nothing leads to and on one from which no way reaches an end.
 
 ## Narration
 

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>fraktul</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      iframe { display: block; width: 100%; height: 100%; border: 0; }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Stands between the map and VS Code. The map talks only with a page that has a web address (docs: Add to your site,
+      // "Talking to an embedded map"), and a VS Code panel has none, so this page has it for both.
+      const frame = document.createElement("iframe");
+      frame.title = "The map";
+      frame.allow = "autoplay";
+      let link = "", theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
+      const up = (msg) => window.parent.postMessage({ fraktul: 1, ...msg }, "*"); // titles and paths, never source
+      const show = () => { frame.src = `map/index.html?embed&panel=1&theme=${theme}&host=${encodeURIComponent(location.origin)}&v=${Date.now()}#${link}`; };
+
+      window.addEventListener("message", (e) => {
+        const m = e.data;
+        if (!m || m.fraktul !== 1) return;
+        if (e.source === frame.contentWindow && e.origin === location.origin) {
+          if (m.type === "location") link = m.link;
+          if (m.type === "ready") { link = m.location?.link ?? link; frame.contentDocument.addEventListener("click", outside, true); }
+          up(m);
+        } else if (e.source === window.parent) {
+          if (m.type === "reload") { if (m.top) link = ""; show(); }
+          else if (m.type === "theme") { if (m.theme !== theme) { theme = m.theme === "dark" ? "dark" : "light"; show(); } }
+          else frame.contentWindow.postMessage(m, location.origin);
+        }
+      });
+      // A panel can't open a tab, so a link that leaves the map is handed over.
+      function outside(e) {
+        const a = e.target.closest?.("a[target=_blank]");
+        if (!a || !/^https?:$/.test(a.protocol)) return;
+        e.preventDefault();
+        up({ type: "external", href: a.href });
+      }
+      document.body.append(frame);
+      show();
+    </script>
+  </body>
+</html>

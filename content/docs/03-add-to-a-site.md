@@ -118,7 +118,8 @@ mode, its narration playing (`#?tour=one-order&step=1&play=1`). If the browser w
 first, the stop's play button is there as usual. `?notes=gotcha` (or another kind, or `all`) opens the list of
 [notes](/docs/model#notes), and an address without `notes=` closes it.
 
-Inside the frame, search, tours, hover cards, 3D and keyboard keys all work once the reader clicks into it. The brand
+Inside the frame, search, tours, hover cards, 3D and keyboard keys all work once the reader clicks into it. A frame of 540 px
+or lower has no hover cards, which would cover the diagram, unless it has `ask=1`. The brand
 opens what is on screen as the full fraktul in a new tab. An embedded fraktul saves no preferences, so it never
 changes how the full page opens for the same reader. A height of 480 to 640 pixels suits most pages; the page around
 it stays where it is while the reader moves through levels.
@@ -166,7 +167,7 @@ From the fraktul:
 | `type` | When | Fields |
 |---|---|---|
 | `ready` | Once, when the first level is drawn. Nothing comes before it. | `title`, `root` (the top block's id), `tours` (how many), `ask` (Ask about this is on), `location` |
-| `location` | After every change of what is shown: a level drawn, a box selected or cleared, a tour stop shown, a tour ended. Not sent again for the same `link`. | `link` (the address after `#`), `view` and `selected` (`{ key, title }`, `selected` null when the panel shows the level), `trail` (the breadcrumbs, top first), `repo` (of what is on view, or null), `tour` (`{ id, title, step, steps, stepId }` or null) |
+| `location` | After every change of what is shown: a level drawn, a box selected or cleared, a tour stop shown, a tour ended. Not sent again for the same `link`. | `link` (the address after `#`), `view` and `selected` (`{ key, title }`, `selected` null when the panel shows the level), `trail` (the breadcrumbs, top first), `repo` (of what is on view, or null), `tour` (`{ id, title, step, steps, stepId, stop }` or null). `stop` is what the tour card says: `title`, `text`, `here` (the map is on this stop's level), `back` and `next` (there is one), `branches` (their labels), `ends`, `whole` (the tour has a [whole journey](/docs/tours) diagram, at `journey:<id>`) |
 | `audio` | Narration or a recording starts, pauses, ends, or the browser refuses to start it. | `state` (`playing`, `paused`, `ended`, `blocked`), `kind` (`tour` or `recording`), `tour`, `step` (from 1), `more` (true on `ended` when the tour goes on to the next stop by itself in a moment) |
 | `ask` | The reader pressed **Ask about this** (with `ask=1`). | `about` (`{ kind, key, title, block, repo, path, function, lines }` of the block, file or function), `link`, `tour` (`{ id, step }` or null) |
 | `error` | A message from the page could not be done. | `for` (the type that failed), `message` |
@@ -175,8 +176,10 @@ To the fraktul:
 
 | `type` | Fields | Does |
 |---|---|---|
-| `goto` | `key` or `link`, not both | `key` (from [fraktul.json](/docs/publishing#the-map-as-data) or `fraktul query`) brings that thing up, even a block that is only a box on another level. `link` does what setting the address to `#<link>` does. A tour on another level folds its card, as when the reader walks away. An open Notes or Tours list is closed first, so it does not cover what you asked for (a `link` with `notes=` opens Notes again). An unknown key answers `error`. |
+| `goto` | `key` or `link`, not both; with `key`, `focus` too | `key` (from [fraktul.json](/docs/publishing#the-map-as-data) or `fraktul query`) brings that thing up, even a block that is only a box on another level. `link` does what setting the address to `#<link>` does. A tour on another level folds its card, as when the reader walks away. An open Notes or Tours list is closed first, so it does not cover what you asked for (a `link` with `notes=` opens Notes again). An unknown key answers `error`. `focus` is a list of boxes on that level to mark, named as in a tour step's `focus`; the next `goto` takes the marks away. |
 | `tour` | `tour`, `step` (default 1), `play` (default false) | Starts that tour at that stop; `play: true` in Listen mode. An open Notes or Tours list is closed first. An unknown tour or stop answers `error`. |
+| `card` | `shown` | `false` takes the tour card off the map, for a page that shows the stop in a place of its own, from `tour.stop`. `true` puts it back. A recording keeps its card. |
+| `control` | `action`: `next`, `back`, `resume` or `branch` | What the tour card's buttons do. `next` on the last stop finishes the tour. `resume` returns to the stop after the reader walked away. `branch` takes `branch`, the number of the branch from 0. Without a tour it does nothing. |
 | `control` | `action`: `pause`, `play` or `end` | `pause` pauses the narration and holds back the move to the next stop. `play` goes on, and makes a move that a pause held back. `end` ends the tour or the recording. With nothing playing it does nothing. |
 
 The frame needs `allow="autoplay"` for `play: true` to start narration, and a browser may still refuse until the reader

@@ -1,7 +1,7 @@
 // node scripts/check-model.ts [--strict] [--json]
 // Fails (exit 1) when docs/arch/model.yaml points at a file, function, ADR, diagram box or tour step that does not
 // exist. Lists files and ADRs in the repo the model does not mention yet, coverage patterns that match no file, repos
-// with no file to read, and calls and services the traces show that the model does not draw; --strict fails on those
+// with no file to read, requirements no block or step names, blocks and steps that should name one, and calls and services the traces show that the model does not draw; --strict fails on those
 // too.
 
 import { checkModel, modelDepth } from "../src/lib/check.ts";
@@ -39,6 +39,17 @@ if (process.argv.includes("--json")) {
     console.log(`\nRepos with no file to read (their coverage covers nothing):`);
     for (const e of r.emptyRepos) console.log(`  repo ${e.repo}: ${e.reason}`);
   }
+  if (r.requirements) {
+    const q = r.requirements, on = q.total - q.unplaced.length - q.notOnMap.length;
+    console.log(`\n${q.total} requirement${q.total === 1 ? "" : "s"}: ${on} on the map, ${q.notOnMap.length} left off on purpose, ${q.unplaced.length} not on the map yet`);
+    for (const u of q.unplaced) console.log(`  requirement  ${u.id}${u.title ? ` ${u.title}` : ""}  (${u.repo === model.default_repo ? "" : `${u.repo}:`}${u.path}:${u.line})`);
+    const { blocks, steps } = q.unsourced;
+    if (blocks.length + steps.length) {
+      console.log(`\nNo requirement named, where needed_on asks for one (${blocks.length} block${blocks.length === 1 ? "" : "s"}, ${steps.length} tour step${steps.length === 1 ? "" : "s"}):`);
+      for (const b of blocks) console.log(`  block  ${b}: ${model.nodes[b].title}`);
+      for (const s of steps) { const step = model.tours.find((t) => t.id === s.tour)!.steps[s.step - 1]; console.log(`  step   ${s.tour} stop ${s.step} (${step.id}): ${step.title}`); }
+    }
+  }
   if (r.traces) {
     const t = r.traces, title = (id: string) => model.nodes[id]?.title ?? id;
     console.log(`\nAgainst the traces: ${t.undrawn.length} call${t.undrawn.length === 1 ? "" : "s"} not drawn, ${t.unmapped.length} service${t.unmapped.length === 1 ? "" : "s"} not in the fraktul`);
@@ -53,5 +64,7 @@ if (process.argv.includes("--json")) {
   } else console.log("\nAll references resolve.");
 }
 const drift = (r.traces?.undrawn.length ?? 0) + (r.traces?.unmapped.length ?? 0);
-const fail = r.errors.length > 0 || (strict && (r.unmentioned.files.length > 0 || r.unmentioned.adrs.length > 0 || r.emptyIncludes.length > 0 || r.emptyRepos.length > 0 || drift > 0));
+const q = r.requirements;
+const gaps = q ? q.unplaced.length + q.unsourced.blocks.length + q.unsourced.steps.length : 0;
+const fail = r.errors.length > 0 || (strict && (r.unmentioned.files.length > 0 || r.unmentioned.adrs.length > 0 || r.emptyIncludes.length > 0 || r.emptyRepos.length > 0 || drift > 0 || gaps > 0));
 process.exit(fail ? 1 : 0);

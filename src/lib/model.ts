@@ -7,6 +7,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { isMapping, listOf, mappingOf, tourShape } from "./parts.ts";
+import type { Screen } from "./journeys.ts";
+import type { RequirementsConf } from "./requirements.ts";
 import { originOf, parseRemote, type HostKind, type Remote } from "./remote.ts";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
@@ -56,6 +58,10 @@ export type ModelNode = {
   anchors?: Anchors;
   facts?: Record<string, string | number>;
   notes?: Note[];
+  /** Ids of the requirements this block comes from (src/lib/requirements.ts). */
+  requirements?: string | string[];
+  /** Why this block comes from no requirement, where the model asks for one. */
+  no_requirement?: string;
 };
 
 export type TourStep = {
@@ -67,12 +73,19 @@ export type TourStep = {
   text: string;
   next?: string;
   branches?: { label: string; to: string }[];
+  /** How the journey is over here ("Order placed"): the tour does not go on to the next step (src/lib/journeys.ts). */
+  ends?: string;
+  /** What the person sees here, word for word. */
+  screen?: string | Screen;
   /** Spoken narration (fraktul voice): says more than `text`; `[[box, other]]` moves the highlight as it speaks. */
   say?: string;
+  /** Like a block's. */
+  requirements?: string | string[];
+  no_requirement?: string;
 };
 
-/** `section` groups tours under a heading in the map's list of tours. */
-export type Tour = { id: string; title: string; summary: string; section?: string; steps: TourStep[]; voice?: Voice };
+/** `section` groups tours under a heading in the map's list of tours. `for` and `goal`: who goes through it, and why. */
+export type Tour = { id: string; title: string; summary: string; section?: string; for?: string; goal?: string; steps: TourStep[]; voice?: Voice };
 export type RepoConf = {
   path: string;
   /** Shorthand for `remote: https://github.com/<owner/repo>`. */
@@ -106,7 +119,9 @@ export type Model = {
   /** The summary `fraktul traces` wrote, relative to the model file. Default: traces.json beside the model, if any. */
   traces?: string;
   voice?: Voice;
-  /** Requirements the check enforces: drill-down depth per top-level block ("*" for the rest), tours. */
+  /** Where the project's requirements are written, and which blocks and tour steps must name one. */
+  requirements?: RequirementsConf;
+  /** Promises the check enforces: drill-down depth per top-level block ("*" for the rest), tours. */
   expect?: { depth?: Record<string, number>; tours?: number };
   /** Set by loadModel. */
   file: string;

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.0
+
+- **Requirements.** `requirements:` in the model names the files that hold a project's requirements (ids and titles in
+  Markdown, or a YAML or JSON list), and blocks and tour steps name the ones they come from. `fraktul check` fails on an
+  id that does not exist, lists requirements that nothing names and, where `needed_on` asks, blocks and steps that name
+  none; `--strict` fails on both. `not_on_map` and `no_requirement` leave one out with a reason. The map shows them on a
+  block's panel and a tour stop's card with a link to the source line, opens one to every place that names it, and finds
+  them in search, `fraktul query` and `fraktul show`.
+- **The hover preview shows what opens.** Boxes in the small drawing carry the same badge as on the map, so you see how
+  far down a block goes before you open it.
+- **Whole journeys.** A tour can say who it is `for` and their `goal`, a step can show the `screen` a person sees, word
+  for word, and `ends` says how the journey is over there, so a side path stops instead of running on into the next step.
+  Any tour with branches or endings has a **Whole journey** diagram: every step, side path and ending, each step a click
+  away. In a tour with `ends`, the check fails on a step nothing leads to and on one that can never end.
+- **fraktul for VS Code.** The map beside the code, tied together both ways: click a box and its code opens at the line, or
+  go from the line you are on to its place on the map. It is in `vscode/`, installed from a `.vsix` for now.
+- **A tour card that never covers the diagram.** In a frame of 540 px or lower, the card is a strip along the bottom with
+  Back and Next always on screen, and the diagram is fitted above it. Such a frame has no hover previews either, which
+  covered the boxes to go to next (it keeps them with `ask=1`).
+- **More for a page around the map.** `card` takes the tour card off the map, for a page that shows the stop itself from
+  `tour.stop`, and `control` does what the card's buttons do (`next`, `back`, `resume`, `branch`). `goto` takes a `focus`,
+  the boxes to mark on that level.
+- **`fraktul.json` version 2.** A map with requirements or journeys writes `version: 2`, with a `requirements` list, the
+  ids each block and step names, and a journey's `for`, `goal`, `screen` and `ends`. Every other map is still version 1.
+
 ## 0.1.0
 
 The first release on npm.

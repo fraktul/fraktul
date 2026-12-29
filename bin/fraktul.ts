@@ -9,7 +9,7 @@
 //   fraktul voice  [model] [--tour id] [--voice name] [--setup]   speak the tours' narration (local, Kokoro on MLX)
 //   fraktul import-recording <file.json> [model] a walkthrough saved from the fraktul's recorder → recordings/
 //   fraktul query  <words...> [--model path | --from dir] [--kind block,tour,...] [--limit 10] [--json]   find things on the map
-//   fraktul show   <target> [--model path | --from dir] [--json]   everything the map knows about a block, file, function, tour or note
+//   fraktul show   <target> [--model path | --from dir] [--json]   everything the map knows about a block, file, function, tour, note or requirement
 //   fraktul traces <file|folder|jaeger-url>... [--model path] [--lookback 1h] [--limit 200] [--mermaid]   → traces.json
 //   fraktul example shop [--force]               put the demo shop's map into a checkout of the OpenTelemetry Demo
 //   fraktul skill  [--dir path]                  install the fraktul agent skill, so an AI assistant can write the fraktul
@@ -169,8 +169,8 @@ switch (cmd) {
     // The map as data: read from a built map's fraktul.json (--from, which needs no repos), or worked out from the
     // model here, through the same function the build uses, so both give the same answers.
     const usage = cmd === "query"
-      ? "Usage: fraktul query <words...> [--model path | --from dir] [--kind block,file,function,note,tour,step] [--limit 10] [--json]"
-      : "Usage: fraktul show <target> [--model path | --from dir] [--json]   (a key from fraktul query, a block id, tour:<id>/<n>, note:<id>, path or path#function)";
+      ? "Usage: fraktul query <words...> [--model path | --from dir] [--kind block,file,function,note,tour,step,requirement] [--limit 10] [--json]"
+      : "Usage: fraktul show <target> [--model path | --from dir] [--json]   (a key from fraktul query, a block id, tour:<id>/<n>, note:<id>, a requirement id, path or path#function)";
     const fail = (msg: string) => { console.error(`${msg}\n${usage}`); process.exit(2); };
     if (!args.length) fail(`fraktul ${cmd}: say what to look for.`);
     if (flags.has("from") && flags.has("model")) fail(`fraktul ${cmd}: give --from or --model, not both.`);
@@ -180,7 +180,7 @@ switch (cmd) {
       const from = resolve(String(flags.get("from")));
       const file = existsSync(join(from, "fraktul.json")) ? join(from, "fraktul.json") : from;
       try { map = JSON.parse(readFileSync(file, "utf8")); } catch { fail(`fraktul ${cmd}: no fraktul.json at ${from}. Build the map first: fraktul build.`); }
-      if (map.format !== "fraktul-map" || map.version !== 1) fail(`fraktul ${cmd}: ${file} is not a fraktul map this fraktul can read.`);
+      if (map.format !== "fraktul-map" || ![1, 2].includes(map.version)) fail(`fraktul ${cmd}: ${file} is not a fraktul map this fraktul can read.`);
     } else {
       const { loadModel } = await import(`../src/lib/model${EXT}`);
       const { buildSite } = await import(`../src/lib/build${EXT}`);

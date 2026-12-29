@@ -80,6 +80,7 @@ tours:
 | `project_root` | no | Project root, relative to the model file. Default: the git checkout that holds the model. |
 | `default_repo` | no | Repo for anchors that name none. Default: the repo whose `path` is `"."`, else `main`. |
 | `adrs_dir` | no | Folder of decision records. See [Live facts](/docs/live-facts). |
+| `requirements` | no | Where the requirements are written, and which blocks and steps must name one. See [Requirements](/docs/requirements). |
 | `live_module` | no | A TypeScript file, relative to the model, that returns live facts. |
 | `traces` | no | The summary `fraktul traces` wrote, relative to the model. Default: `traces.json` beside the model, when there is one. See [Traces](/docs/traces). |
 | `voice` | no | Narration settings. See [Tours and narration](/docs/tours). |
@@ -212,6 +213,7 @@ nodes:
 | `anchors` | The code behind the block (below). |
 | `service` | The block's name in traces (OpenTelemetry's `service.name`), or a list of names. See [Traces](/docs/traces). |
 | `live` | Names of live fact blocks to show in the panel. See [Live facts](/docs/live-facts). |
+| `requirements` | Ids of the requirements the block comes from, or `no_requirement` with the reason it has none. See [Requirements](/docs/requirements). |
 | `notes` | What the code will not tell a reader: gotchas, decisions, open questions. See [Notes](#notes). |
 
 The id is also the box's id in every diagram, so it must be lowercase letters, digits and underscores, starting with

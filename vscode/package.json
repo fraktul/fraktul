@@ -1,0 +1,48 @@
+{
+  "name": "fraktul-vscode",
+  "displayName": "fraktul",
+  "description": "Your system's map beside its code: click a box to open the code, or find where the open file fits.",
+  "version": "0.2.0",
+  "publisher": "fraktul",
+  "private": true,
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/fraktul/fraktul.git", "directory": "vscode" },
+  "engines": { "vscode": "^1.95.0" },
+  "categories": ["Visualization", "Education"],
+  "icon": "media/icon.png",
+  "main": "./dist/extension.js",
+  "extensionKind": ["workspace"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false, "description": "fraktul runs git and Node on the project's files." } },
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "fraktul.open", "title": "Open the Map", "category": "fraktul", "icon": "$(type-hierarchy)" },
+      { "command": "fraktul.showHere", "title": "Show This on the Map", "category": "fraktul", "icon": "$(type-hierarchy)" },
+      { "command": "fraktul.chooseMap", "title": "Choose Another Map", "category": "fraktul" },
+      { "command": "fraktul.rebuild", "title": "Rebuild the Map", "category": "fraktul" }
+    ],
+    "menus": {
+      "editor/title": [{ "command": "fraktul.showHere", "group": "navigation", "when": "resourceScheme =~ /^(file|vscode-remote)$/" }],
+      "editor/context": [{ "command": "fraktul.showHere", "group": "navigation@9", "when": "resourceScheme =~ /^(file|vscode-remote)$/" }]
+    },
+    "configuration": {
+      "title": "fraktul",
+      "properties": {
+        "fraktul.openCode": { "type": "boolean", "default": true, "description": "Open the code when you click a box, or step through a tour, on the map." },
+        "fraktul.followEditor": { "type": "boolean", "default": false, "description": "Move the map along as you move between files. Off: use Show This on the Map." },
+        "fraktul.nodePath": { "type": "string", "default": "", "scope": "machine", "description": "Node to run fraktul with (24.21 or later). Empty: the one on your PATH." }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "tsc -p . && node --test test/*.test.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "~1.95.0",
+    "@vscode/vsce": "^4.1.0",
+    "typescript": "^5.9.0"
+  }
+}

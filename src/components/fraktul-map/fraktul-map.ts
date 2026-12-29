@@ -6,11 +6,12 @@ type Line = { t: string; tok: Tok[]; bare?: string; kind?: string };
 type Diagram = { header: string; direction: string; lines: Line[]; ids: string[]; expand: string[]; title: string; targets: Record<string, string>; generated?: boolean };
 type Anchor = { kind: string; key: string; label: string; missing?: boolean };
 type NoteInfo = { id: string; kind: string; text: string; anchors: Omit<Anchor, "kind">[] };
-type NodeInfo = { id: string; title: string; kind?: string; status?: string; summary?: string; detail?: string; live?: string[]; anchors: Anchor[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null; tours: { tour: string; step: number }[] };
+type NodeInfo = { id: string; title: string; kind?: string; status?: string; summary?: string; detail?: string; live?: string[]; anchors: Anchor[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null; tours: { tour: string; step: number }[]; requirements?: string[] };
+type Requirement = { id: string; key: string; title: string; repo: string; path: string; line: number; url: string | null; reason: string | null; blocks: string[]; steps: { tour: string; step: number }[] };
 type FileInfo = { key: string; repo: string; path: string; lang: string; lines: number; doc: string; functions: string[]; imports: string[]; importedBy: string[]; url: string | null; excerpt?: string; exists: boolean };
 type FnInfo = { key: string; file: string; name: string; line: number; end: number; doc: string; params: string; exported: boolean; code: string; calls: string[]; calledBy: string[]; url: string | null };
-type Step = { id: string; view: string; focus?: string[]; expand?: string[]; title: string; text: string; next?: string; branches?: { label: string; to: string }[] };
-type Tour = { id: string; title: string; summary: string; section?: string; steps: Step[] };
+type Step = { id: string; view: string; focus?: string[]; expand?: string[]; title: string; text: string; next?: string; branches?: { label: string; to: string }[]; ends?: string; screen?: string | { title?: string; text: string; choices?: string[] }; requirements?: string | string[] };
+type Tour = { id: string; title: string; summary: string; section?: string; for?: string; goal?: string; steps: Step[] };
 type Site = {
   meta: { built: string; commit: string | null; root: string; repos: Record<string, { title: string; github: string | null; present: boolean; remote: string | null; host: string | null; restricted: boolean }>; defaultRepo: string; title: string; brand: string; voice: any };
   nodes: Record<string, NodeInfo>;
@@ -20,6 +21,8 @@ type Site = {
   parts: Record<string, { key: string; file: string; title: string; note: string; functions: string[] }>;
   live: any;
   tours: Tour[];
+  /** Only for a model with requirements; `needed`: the blocks and stops that should name one and do not. */
+  requirements?: { list: Requirement[]; needed: { blocks: string[]; steps: { tour: string; step: number }[] } };
 };
 type View = { key: string; expanded: string[] };
 type Box = { rid: string; target: string | null; box: string; title: string; expandable: boolean; expanded: boolean; /** Its colour class was given by fraktul, not written in the diagram. */ autoTone?: boolean };
@@ -79,6 +82,10 @@ const hasAll = (text: string, words: string[]) => { const l = text.toLowerCase()
 const kindOf = (key: string) => key.split(":")[0];
 const nodeOf = (key: string) => (kindOf(key) === "node" ? SITE.nodes[key.slice(5)] : undefined);
 const adrOf = (key: string) => SITE.live.adrs.find((a: any) => `adr:${a.num}` === key);
+/** Keys of a whole-journey diagram (src/lib/journeys.ts): `journey:<tour>`, `stop:<step>`, `end:<tour>:<how it ends>`. */
+const journeyOf = (key: string) => (kindOf(key) === "journey" ? SITE.tours.find((t) => `journey:${t.id}` === key) : undefined);
+const stopOf = (key: string | null) => (key && kindOf(key) === "stop" ? findStep(key.slice(5)) : null);
+const reqOf = (key: string) => SITE.requirements?.list.find((r) => r.key === key);
 function titleOf(key: string): string {
   const k = kindOf(key);
   if (k === "node") return SITE.nodes[key.slice(5)]?.title ?? key;
@@ -86,13 +93,17 @@ function titleOf(key: string): string {
   if (k === "fn") return `${SITE.fns[key]?.name ?? key.split("#")[1]}()`;
   if (k === "part") return SITE.parts?.[key]?.title ?? key.split("#")[1];
   if (k === "adr") { const a = adrOf(key); return a ? `ADR ${a.num}` : key; }
+  if (k === "req") return key.slice(4);
+  if (k === "journey") return `Whole journey: ${journeyOf(key)?.title ?? key}`;
+  if (k === "stop") return stopOf(key)?.s.title ?? key;
+  if (k === "end") return key.split(":").slice(2).join(":");
   return key;
 }
 function statusOf(key: string): string | undefined {
   return nodeOf(key)?.status;
 }
 const hasDiagram = (key: string | null) => !!key && !!SITE.diagrams[key];
-const openable = (key: string | null) => !!key && (hasDiagram(key) || kindOf(key) === "adr" || !!SITE.files[key]);
+const openable = (key: string | null) => !!key && (hasDiagram(key) || kindOf(key) === "adr" || !!reqOf(key) || !!SITE.files[key] || !!stopOf(key));
 
 // ───────────── assemble Mermaid text: a diagram, with blocks expanded in place ─────────────
 // Diagram colours come from the design tokens (tokens.css), read when a diagram is drawn, so light and dark both follow.
@@ -313,6 +324,7 @@ function housed(path: string[], key: string): string[] {
 /** The way down to any level: through the model's diagrams, then through files and functions. */
 function stackTo(key: string): string[] {
   if (kindOf(key) === "node") return pathTo(key.slice(5));
+  if (kindOf(key) === "journey") return [`node:${SITE.meta.root}`, key];
   const start = `node:${SITE.meta.root}`;
   const prev = new Map<string, string | null>([[start, null]]);
   const q = [start];
@@ -340,7 +352,7 @@ function reveal(key: string): boolean {
     if (panel.hidden) setPanel(true);
     return reveal(`node:${block}`);
   }
-  const known = k === "node" ? !!SITE.nodes[key.slice(5)] : k === "adr" ? !!adrOf(key) : hasDiagram(key) || !!SITE.files[key];
+  const known = k === "node" ? !!SITE.nodes[key.slice(5)] : k === "adr" ? !!adrOf(key) : hasDiagram(key) || !!SITE.files[key] || !!reqOf(key);
   if (!known) return false;
   if (hasDiagram(key)) {
     stack = stackTo(key).map((x) => ({ key: x, expanded: [...(SITE.diagrams[x]?.expand ?? [])] }));
@@ -350,7 +362,7 @@ function reveal(key: string): boolean {
     return true;
   }
   if (panel.hidden) setPanel(true);
-  if (k === "adr" && stack.length) { select(key); return true; }
+  if ((k === "adr" || k === "req") && stack.length) { select(key); return true; }
   const level = shownOn(key) ?? `node:${SITE.meta.root}`;
   const box = Object.entries(SITE.diagrams[level].targets).find(([, t]) => t === key)?.[0];
   stack = stackTo(level).map((x) => ({ key: x, expanded: [...(SITE.diagrams[x]?.expand ?? [])] }));
@@ -534,8 +546,24 @@ function chromeMetal(svg: SVGSVGElement) {
   });
 }
 
-function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
+/** The mark at a box's corner that says it opens. `size` keeps it readable in a drawing that is shown smaller. */
+function openBadge(g: SVGGraphicsElement, b: Box, size = 1): SVGElement {
   const NS = "http://www.w3.org/2000/svg";
+  const bb = g.getBBox();
+  const badge = document.createElementNS(NS, "g");
+  badge.setAttribute("class", "drill-badge");
+  badge.setAttribute("data-testid", "fraktul-map-open-badge");
+  badge.setAttribute("transform", `translate(${bb.x + bb.width - 4},${bb.y + 4}) scale(${size})`);
+  const c = document.createElementNS(NS, "circle");
+  c.setAttribute("r", "9");
+  const p = document.createElementNS(NS, "path");
+  // Two stacked sheets: "there is a diagram inside".
+  p.setAttribute("d", b.expandable || hasDiagram(b.target) ? "M-4.5,-1.5h6v5h-6z M-2,-4h6v5" : "M-3.5,-4h5l2,2v6h-7z");
+  badge.append(c, p);
+  return badge;
+}
+
+function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
   chromeMetal(svg);
   svg.querySelectorAll("g.node").forEach((g) => {
     const rid = ridOf(g);
@@ -551,18 +579,7 @@ function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
     g.setAttribute("role", "button");
     if (openable(b.target) && b.target !== view().key) {
       g.classList.add("is-drill");
-      const bb = (g as SVGGraphicsElement).getBBox();
-      const badge = document.createElementNS(NS, "g");
-      badge.setAttribute("class", "drill-badge");
-      badge.setAttribute("data-testid", "fraktul-map-open-badge");
-      badge.setAttribute("transform", `translate(${bb.x + bb.width - 4},${bb.y + 4})`);
-      const c = document.createElementNS(NS, "circle");
-      c.setAttribute("r", "9");
-      const p = document.createElementNS(NS, "path");
-      // Two stacked sheets: "there is a diagram inside".
-      p.setAttribute("d", b.expandable || hasDiagram(b.target) ? "M-4.5,-1.5h6v5h-6z M-2,-4h6v5" : "M-3.5,-4h5l2,2v6h-7z");
-      badge.append(c, p);
-      g.append(badge);
+      g.append(openBadge(g as SVGGraphicsElement, b));
     }
     if (b.target && statusOf(b.target) === "planned") g.classList.add("is-planned");
   });
@@ -581,9 +598,12 @@ function applyZoom() {
   if (!peek.hidden) hidePeek();
   if (current.svg) current.svg.style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
 }
+/** The page around the map shows the tour itself (docs: Add to your site, `card`): then no card is drawn over the diagram. */
+let cardAway = false;
+const cardSeen = () => !tourCard.hidden && !(cardAway && !replay);
 /** The tour card where it covers the diagram (open, over the canvas, not dragged aside), relative to the canvas, or null. */
 function cardOver(r: DOMRect): { left: number; top: number; right: number; bottom: number } | null {
-  if (tourCard.hidden || tourCard.parentElement !== canvas || tourCard.classList.contains("is-min") || tourCard.classList.contains("is-moved")) return null;
+  if (!cardSeen() || tourCard.parentElement !== canvas || tourCard.classList.contains("is-min") || tourCard.classList.contains("is-moved")) return null;
   const c = tourCard.getBoundingClientRect();
   return { left: c.left - r.left, top: c.top - r.top, right: c.right - r.left, bottom: c.bottom - r.top };
 }
@@ -600,8 +620,8 @@ function fit() {
   // The legend sits along the bottom; on a narrow screen it is not shown.
   const legendH = (document.getElementById("legend") as HTMLElement).offsetParent ? 40 : 0;
   type Area = { x: number; y: number; w: number; h: number };
-  // A narrow area (beside the card in a small frame) keeps the narrow margin.
-  const padIn = (a: Area) => Math.min(pad, a.w < 600 ? 14 : pad);
+  // A narrow or low area (beside or above the card in a small frame) keeps the narrow margin.
+  const padIn = (a: Area) => Math.min(pad, a.w < 600 || a.h < 240 ? (EMBED ? 8 : 14) : pad);
   const fitArea = (a: Area) => {
     const p = padIn(a);
     const s = Math.max(0.15, Math.min(1.25, (a.w - p * 2) / w, (a.h - p * 2) / h));
@@ -620,7 +640,8 @@ function fit() {
       const areas: Area[] = [
         { x: card.right + gap, y: 0, w: r.width - card.right - gap, h: r.height - legendH },
         { x: 0, y: card.bottom + gap, w: r.width, h: r.height - card.bottom - gap - legendH },
-      ].filter((a) => a.w - padIn(a) * 2 >= 240 && a.h - padIn(a) * 2 >= 120);
+        { x: 0, y: 0, w: r.width, h: card.top - gap }, // the card is a strip along the bottom of a small embedded map
+      ].filter((a) => a.w - padIn(a) * 2 >= 240 && a.h - padIn(a) * 2 >= 50);
       const best = areas.map(fitArea).sort((a, b) => b.s - a.s)[0];
       if (best) zoom = best;
     }
@@ -702,6 +723,10 @@ board.addEventListener("click", (e) => {
 function clickBox(b: Box | null) {
   if (!b) { if (selected) { selected = null; drawPanel(); markSelected(); } return; }
   hidePeek();
+  // On a whole journey a step is a stop to stand on, and the person it is for is only a name.
+  const stop = stopOf(b.target);
+  if (stop) { startTour(stop.t.id, stop.s.id); return; }
+  if (!b.target && journeyOf(view().key)) return;
   if (b.target && hasDiagram(b.target) && b.target !== view().key) { openKey(b.target); return; }
   // Anything without a level of its own (a plain box, a file with no diagram, an ADR) is shown in the panel, and the
   // box stays marked and named in the address.
@@ -765,6 +790,8 @@ board.addEventListener("pointerover", (e) => {
   const pe = e as PointerEvent;
   // A preview on hover needs a mouse: on a touch screen the tap opens the block instead. A pressed button is a drag.
   if (pe.pointerType !== "mouse" || drag || pe.buttons) return;
+  // In a low frame the card would cover the very boxes to go to next. A host that is asked questions from it keeps it.
+  if (EMBED && lowFrame.matches && !ASK) return;
   const b = boxFromEvent(e);
   if (!b || !b.target || b.expanded) return;
   if (peekFor === b.rid) { keepPeek(); cancelPeekWait(); return; }
@@ -824,9 +851,20 @@ async function showPeek(b: Box, g: Element) {
       const s = drawing(svg);
       if (s) { mini.replaceChildren(s); chromeMetal(s); }
       if (s) { s.removeAttribute("width"); s.removeAttribute("height"); s.style.maxWidth = "100%"; s.style.maxHeight = "220px"; }
+      if (s) markOpenable(s, key);
       placePeek(g);
     } catch { mini.replaceChildren(el("span", "muted", "(preview failed)")); }
   }
+}
+/** The preview marks the boxes that open too, so the reader sees how far down it goes before opening it. */
+function markOpenable(svg: SVGSVGElement, key: string) {
+  const { boxes } = assemble(key, new Set(), { mini: true });
+  const shown = svg.getBoundingClientRect().width / (svg.viewBox.baseVal.width || 1);
+  svg.style.overflow = "visible"; // a badge stands a little outside its box, and a box can touch the edge
+  svg.querySelectorAll<SVGGraphicsElement>("g.node").forEach((g) => {
+    const b = boxes.get(ridOf(g) ?? "");
+    if (b && openable(b.target) && b.target !== key) g.append(openBadge(g, b, Math.min(2.5, Math.max(1, 0.75 / (shown || 1)))));
+  });
 }
 function placePeek(g: Element) {
   const r = g.getBoundingClientRect(), c = canvas.getBoundingClientRect();
@@ -871,7 +909,7 @@ function drawCrumbs() {
 function chip(key: string): HTMLElement {
   const st = statusOf(key);
   const k = kindOf(key);
-  const label = st ?? (k === "fn" ? "function" : k === "file" ? (SITE.files[key]?.lang === "other" ? "file" : "code") : k === "adr" ? "decision" : k === "part" ? "group" : "");
+  const label = st ?? (k === "fn" ? "function" : k === "file" ? (SITE.files[key]?.lang === "other" ? "file" : "code") : k === "adr" ? "decision" : k === "req" ? "requirement" : k === "part" ? "group" : k === "journey" ? "journey" : k === "stop" ? "tour stop" : k === "end" ? "an end" : "");
   return el("span", `chip chip-${st ?? k}`, label);
 }
 /** A map of several repos says which one a block, file or function is in. */
@@ -891,6 +929,9 @@ function summaryOf(key: string): string {
   if (k === "fn") return SITE.fns[key]?.doc ?? "";
   if (k === "part") { const p = SITE.parts?.[key]; return p ? `${p.functions.length} functions of ${titleOf(p.file)}. ${p.note}` : ""; }
   if (k === "adr") { const a = adrOf(key); return a ? `${a.title}. ${a.status}` : ""; }
+  if (k === "req") return reqOf(key)?.title ?? "";
+  if (k === "stop") return stopOf(key)?.s.text ?? "";
+  if (k === "journey") return journeyOf(key)?.summary ?? "";
   return "";
 }
 function link(label: string, key: string, cls = "a"): HTMLElement {
@@ -935,6 +976,9 @@ function drawPanel() {
   if (k === "fn") parts.push(...fnPanel(SITE.fns[key]));
   if (k === "part" && SITE.parts?.[key]) parts.push(...partPanel(SITE.parts[key]));
   if (k === "adr") parts.push(...adrPanel(adrOf(key)));
+  if (k === "req") parts.push(...reqPanel(key));
+  if (k === "journey") parts.push(...journeyPanel(journeyOf(key)!));
+  if (k === "end") parts.push(...endPanel(key));
   if (!isView) {
     const back = button(`Back to ${titleOf(view().key)}`, "btn", () => { selected = null; selectedRid = null; drawPanel(); markSelected(); });
     back.dataset.testid = "fraktul-map-panel-back";
@@ -987,6 +1031,8 @@ function nodePanel(n: NodeInfo, isView: boolean): HTMLElement[] {
   const level = ({ system: "System", district: "System", service: "Service", feature: "Feature" } as Record<string, string>)[n.kind ?? ""];
   if (level) out.push(el("p", "level", level));
   if (n.summary) out.push(el("p", "summary", n.summary));
+  if (n.requirements?.length) out.push(el("h3", null, "Requirements"), reqList(n.requirements));
+  else if (SITE.requirements?.needed.blocks.includes(n.id)) out.push(noReq("This block names no requirement yet."));
   if (n.notes.length) out.push(el("h3", null, "Notes"), noteList(n.notes));
   for (const l of n.live ?? []) { const b = liveBlock(l); if (b) out.push(b); }
   const groups: [string, string][] = [["functions", "Functions"], ["files", "Code"], ["data", "Data"], ["docs", "Docs"], ["adrs", "Decisions (ADRs)"]];
@@ -1023,6 +1069,65 @@ function nodePanel(n: NodeInfo, isView: boolean): HTMLElement[] {
     if (kids.length) out.push(el("h3", null, "Blocks in this diagram"), el("ul", "anchors", ...kids.map((t) => el("li", null, link(titleOf(t), t), " ", chip(t)))));
   }
   return out;
+}
+
+/** Requirements a block or a tour stop comes from: each opens its own panel, with every place that names it. */
+function reqList(ids: string[]): HTMLElement {
+  return testId(el("ul", "anchors reqs", ...ids.map((id) => {
+    const r = reqOf(`req:${id}`);
+    const li = el("li", r ? null : "missing", link(r?.title ? `${id}: ${r.title}` : id, `req:${id}`), r ? null : el("span", "muted", " (not found)"));
+    if (r?.url) { const a = ext("source ↗", r.url); a.title = `${r.path}, line ${r.line}`; a.setAttribute("aria-label", `Source of ${id}`); li.append(" ", testId(a, "requirement-source")); }
+    return li;
+  })), "requirements");
+}
+const noReq = (text: string) => testId(el("p", "req-gap", text), "requirement-gap");
+/** A stop's requirements for its card, or that it should name one and does not. */
+function stopReqs(t: Tour, s: Step): HTMLElement | null {
+  const ids = [...new Set([s.requirements ?? []].flat().map(String))];
+  if (ids.length) return el("div", "stop-reqs", el("span", "eyebrow", ids.length === 1 ? "Requirement" : "Requirements"), reqList(ids));
+  const at = t.steps.indexOf(s) + 1;
+  return SITE.requirements?.needed.steps.some((x) => x.tour === t.id && x.step === at) ? noReq("This stop names no requirement yet.") : null;
+}
+function reqPanel(key: string): HTMLElement[] {
+  const r = reqOf(key);
+  if (!r) return [el("h2", null, titleOf(key)), el("p", "muted", "This requirement is not in the project's files.")];
+  const out: HTMLElement[] = [el("h2", null, r.title ? `${r.id}: ${r.title}` : r.id), el("p", "muted mono", `${r.path}:${r.line}`)];
+  if (r.url) out.push(sourceLink(r.repo, r.url));
+  if (r.reason) out.push(el("h3", null, "Left off the map on purpose"), el("p", null, r.reason));
+  else if (!r.blocks.length && !r.steps.length) out.push(noReq("Not on the map yet: no block or tour stop names it."));
+  if (r.blocks.length) out.push(el("h3", null, "Blocks"), testId(el("ul", "anchors", ...r.blocks.map((id) => el("li", null, button(SITE.nodes[id].title, "a", () => reveal(`node:${id}`)), " ", chip(`node:${id}`)))), "requirement-blocks"));
+  if (r.steps.length) out.push(el("h3", null, "Tour stops"), testId(el("ul", "anchors", ...r.steps.flatMap((x) => {
+    const t = SITE.tours.find((y) => y.id === x.tour), s = t?.steps[x.step - 1];
+    return t && s ? [el("li", null, `${t.title}, `, button(`stop ${x.step}: ${s.title}`, "a", () => startTour(t.id, s.id)))] : [];
+  })), "requirement-stops"));
+  return out;
+}
+
+/** Who a journey is for and what they want, or null when the tour does not say. */
+const forWhom = (t: Tour) => (t.for || t.goal ? testId(el("p", "for-whom", t.for ? el("strong", null, t.for) : null, t.for && t.goal ? ": " : null, t.goal), "journey-for") : null);
+const stopLink = (t: Tour, s: Step) => button(`${t.steps.indexOf(s) + 1}. ${s.title}`, "a", () => startTour(t.id, s.id));
+/** The ends a tour names, each with the stops where it is over that way. */
+const endsOf = (t: Tour) => [...new Set(t.steps.flatMap((s) => s.ends ?? []))].map((name) => ({ name, stops: t.steps.filter((s) => s.ends === name) }));
+function journeyPanel(t: Tour): HTMLElement[] {
+  const ends = endsOf(t);
+  return [
+    el("h2", null, t.title), forWhom(t), el("p", "summary", t.summary),
+    el("div", "panel-actions", testId(button("Step through it →", "btn primary", () => startTour(t.id)), "journey-start")),
+    ends.length ? el("h3", null, ends.length === 1 ? "How it ends" : `The ${ends.length} ways it ends`) : null,
+    ends.length ? testId(el("ul", "anchors", ...ends.map((e) => el("li", null, el("strong", null, e.name), ": ", ...e.stops.flatMap((s, i) => (i ? [", ", stopLink(t, s)] : [stopLink(t, s)]))))), "journey-ends") : null,
+    el("p", "muted small", "Every step, with the ways on from it. Click a step to stand on it."),
+  ].filter((x): x is HTMLElement => !!x);
+}
+function endPanel(key: string): HTMLElement[] {
+  const [, id] = key.split(":"), t = SITE.tours.find((x) => x.id === id), name = titleOf(key);
+  const stops = t?.steps.filter((s) => s.ends === name) ?? [];
+  return [el("h2", null, name), el("p", null, "The journey is over here."), ...(t && stops.length ? [el("h3", null, "Reached from"), el("ul", "anchors", ...stops.map((s) => el("li", null, stopLink(t, s))))] : [])];
+}
+/** What the person sees at a stop, word for word, drawn as a plain screen. Its buttons are a picture: they do nothing. */
+function screenBox(s: Step): HTMLElement | null {
+  if (!s.screen) return null;
+  const x = typeof s.screen === "string" ? { text: s.screen } : s.screen;
+  return testId(el("figure", "screen", el("figcaption", null, x.title ?? "What they see"), el("p", null, x.text), x.choices?.length ? el("div", "screen-choices", ...x.choices.map((c) => el("span", null, c))) : null), "tour-screen");
 }
 
 function filePanel(f: FileInfo): HTMLElement[] {
@@ -1350,13 +1455,14 @@ function tourItem(t: Tour): HTMLElement {
   const furthest = Math.min(p?.step ?? 0, t.steps.length);
   const mark = p?.done ? "✓ Done" : furthest > 1 ? `${furthest} of ${t.steps.length}` : "";
   const li = testId(el("li", null,
-    el("h3", null, t.title), el("p", null, t.summary),
-    el("p", "muted small", `${t.steps.length} stops${t.steps.some((s) => s.branches?.length) ? ", with branches" : ""}${voiced(t) ? ` · narrated, about ${tourMinutes(t)} min` : ""}`),
+    el("h3", null, t.title), forWhom(t), el("p", null, t.summary),
+    el("p", "muted small", `${t.steps.length} stops${t.steps.some((s) => s.branches?.length) ? ", with branches" : ""}${endsOf(t).length > 1 ? ` · ${endsOf(t).length} ways it ends` : ""}${voiced(t) ? ` · narrated, about ${tourMinutes(t)} min` : ""}`),
     mark ? testId(el("p", `tour-progress${p?.done ? " is-done" : ""}`, mark), "tour-progress") : null,
     el("div", "tour-buttons",
       !p?.done && furthest > 1 ? testId(button("Continue", "btn", () => { toursDlg.close(); startTour(t.id, t.steps[furthest - 1].id); }, `Go on from stop ${furthest}`), "tour-continue") : null,
       voiced(t) ? testId(button("▶ Listen", "btn primary", () => { toursDlg.close(); startTour(t.id, undefined, true); }), "tour-listen") : null,
-      testId(button(voiced(t) ? "Read" : "Start →", voiced(t) ? "btn" : "btn primary", () => { toursDlg.close(); startTour(t.id); }), "tour-start"))), "tour-item");
+      testId(button(voiced(t) ? "Read" : "Start →", voiced(t) ? "btn" : "btn primary", () => { toursDlg.close(); startTour(t.id); }), "tour-start"),
+      hasDiagram(`journey:${t.id}`) ? testId(button("Whole journey", "btn", () => { toursDlg.close(); reveal(`journey:${t.id}`); }, "Every step and side path in one diagram"), "tour-whole") : null)), "tour-item");
   li.dataset.tour = t.id;
   return li;
 }
@@ -1368,7 +1474,7 @@ function startTour(id: string, stepId?: string, listen = false) {
   showStep();
 }
 function nextOf(): string | null {
-  if (!tour) return null;
+  if (!tour || tour.step.ends) return null;
   if (tour.step.next) return tour.step.next;
   const i = tour.t.steps.indexOf(tour.step);
   return tour.t.steps[i + 1]?.id ?? null;
@@ -1382,6 +1488,14 @@ function go(to: string) {
   else { const f = findStep(to)!; tour = { t: f.t, step: f.s, trail: tour.trail, listen } as any; }
   showStep();
 }
+function backInTour() {
+  const p = tour?.trail.pop();
+  if (!tour || !p) return;
+  const f = findStep(p)!;
+  tour = { t: f.t, step: f.s, trail: tour.trail, listen: (tour as any).listen } as any;
+  showStep();
+}
+function finishTour() { if (tour) { saveProgress(tour.t, tour.t.steps.indexOf(tour.step) + 1, true); endTour(); } }
 async function showStep() {
   if (!tour) return;
   cancelMove();
@@ -1402,17 +1516,21 @@ async function showStep() {
   const caption = testId(el("p", "caption"), "tour-caption");
   const end = testId(button("×", "btn icon", endTour, "End the tour"), "tour-end");
   end.setAttribute("aria-label", "End the tour");
-  const prevBtn = testId(button("← Back", "btn", () => { const p = tour!.trail.pop(); if (p) { const f = findStep(p)!; tour = { t: f.t, step: f.s, trail: tour!.trail, listen: (tour as any).listen } as any; showStep(); } }), "tour-prev");
+  const prevBtn = testId(button("← Back", "btn", backInTour), "tour-prev");
   prevBtn.disabled = !tour.trail.length;
   tourCard.replaceChildren(...[
     el("div", "tour-head", testId(el("span", "eyebrow", `${t.title} · ${n} of ${t.steps.length}`), "tour-step"), testId(button("Back to the tour", "btn small resume", () => (view().key === `node:${tour!.step.view}` ? toggleCardMin() : showStep())), "tour-resume"), testId(button("", "btn icon card-min", toggleCardMin, "Fold the tour card to its title bar (the voice keeps going)"), "tour-fold"), end),
+    n === 1 ? forWhom(t) : null,
     el("h3", null, s.title),
     el("p", null, s.text),
+    screenBox(s),
     listen ? player(nar!, caption) : nar ? el("div", "listen-row", testId(button("▶ Listen", "btn small primary", () => { (tour as any).listen = true; showStep(); }), "tour-card-listen"), el("span", "muted small", `${fmt(nar.duration)} narrated`)) : null,
     listen ? caption : null,
-    s.branches?.length ? el("div", "branches", el("span", "eyebrow", "Or branch"), ...s.branches.map((b) => testId(button(`${b.label} →`, "btn branch", () => go(b.to)), "tour-branch"))) : null,
+    stopReqs(t, s),
+    s.branches?.length ? el("div", "branches", el("span", "eyebrow", s.ends ? "Or go on" : "Or branch"), ...s.branches.map((b) => testId(button(`${b.label} →`, "btn branch", () => go(b.to)), "tour-branch"))) : null,
     dives.length ? el("div", "dives", el("span", "eyebrow", "Dive in"), ...dives.slice(0, 4).map((b) => testId(button(`${b.title} ↘`, "btn small", () => { audio.pause(); tourCard.classList.add("is-min"); openKey(b.target!); }), "tour-dive"))) : null,
-    el("div", "tour-nav", prevBtn, nx ? testId(button("Next →", "btn primary", () => go(nx)), "tour-next") : button("Finish", "btn primary", () => { saveProgress(t, n, true); endTour(); })),
+    s.ends ? testId(el("p", "tour-end", "Ends here: ", el("strong", null, s.ends)), "tour-ends") : null,
+    el("div", "tour-nav", prevBtn, hasDiagram(`journey:${t.id}`) ? testId(button("Whole journey", "btn small", () => { audio.pause(); reveal(`journey:${t.id}`); }, "Every step and side path in one diagram"), "tour-whole") : null, nx ? testId(button("Next →", "btn primary", () => go(nx)), "tour-next") : button("Finish", "btn primary", finishTour)),
   ].filter((x): x is HTMLElement => !!x));
   // The card now holds this stop's text: give the diagram the room the card leaves.
   sizeForCard();
@@ -1486,14 +1604,27 @@ function endTour() {
   // Pull the camera back to see the whole level again.
   if (in3d) F3D.flyTo([...current.boxes.keys()]);
 }
+/** The boxes the page around the map asked to have marked, and the level they are on (`goto` with `focus`). */
+let asked: { key: string; boxes: string[] } | null = null;
 function applyTourFocus() {
   const svg = current.svg;
   if (!svg) return;
+  svg.classList.remove("is-asked");
   if (replay) return;
   svg.classList.toggle("in-tour", !!tour && view().key === `node:${tour.step.view}`);
   svg.querySelectorAll(".is-focus").forEach((x) => x.classList.remove("is-focus"));
   if (in3d) { F3D.focus([]); F3D.stopOrbit(); flownTo = ""; }
-  if (!tour || view().key !== `node:${tour.step.view}`) { if (tour) tourCard.classList.add("is-min"); return; }
+  if (!tour || view().key !== `node:${tour.step.view}`) {
+    if (!tour) {
+      const boxes = asked && view().key === asked.key ? asked.boxes.filter((b) => current.els.has(b.replace("/", "__"))) : [];
+      if (boxes.length) { svg.classList.add("is-asked"); setFocus(boxes); }
+      return;
+    }
+    tourCard.classList.add("is-min");
+    // On the whole journey, the stop the reader came from is marked.
+    if (view().key === `journey:${tour.t.id}`) setFocus([`s${tour.t.steps.indexOf(tour.step) + 1}`]);
+    return;
+  }
   tourCard.classList.remove("is-min");
   setFocus(tour.step.focus ?? []);
 }
@@ -1713,6 +1844,9 @@ function find(qs: string): Hit[] {
   for (const x of Object.values(SITE.files)) { const sc = hasAll(x.path, words) ? f(x.path) : 0; if (sc) out.push({ key: x.key, label: x.path, sub: SITE.meta.repos[x.repo]?.title ?? x.repo, score: 3 * sc }); }
   for (const x of Object.values(SITE.fns)) { const sc = hasAll(`${x.name} ${spaced(x.name)}`, words) ? f(x.name) : 0; if (sc) out.push({ key: x.key, label: `${x.name}()`, sub: [manyRepos && repoTitle(SITE.files[x.file]?.repo ?? null), SITE.files[x.file]?.path].filter(Boolean).join(" · "), score: 3 * sc + (x.exported ? 0.3 : 0) }); }
   for (const a of SITE.live.adrs) { const sc = hasAll(`${a.title} ${a.num}`, words) ? Math.max(f(a.title), f(String(a.num)), 0.2) : 0; if (sc) out.push({ key: `adr:${a.num}`, label: `ADR ${a.num}: ${a.title}`, sub: "decision", score: 3 * sc }); }
+  // Ids mostly start alike (REQ-1, REQ-2, ...), so an id counts only for a query with a number in it: "req" or a word
+  // the ids share would otherwise fill the list.
+  for (const r of SITE.requirements?.list ?? []) { const sc = hasAll(`${r.id} ${r.title}`, words) ? Math.max(/\d/.test(q) ? f(r.id) : 0, f(r.title), 0.2) : 0; if (sc) out.push({ key: r.key, label: `${r.id} ${r.title}`.trim(), sub: ["requirement", !r.blocks.length && !r.steps.length && (r.reason ? "left off on purpose" : "not on the map yet")].filter(Boolean).join(" · "), score: 3 * sc }); }
   // Tours are a way in too: a match starts the tour.
   for (const t of SITE.tours) {
     if (!hasAll(`${t.title} ${t.summary}`, words)) continue;
@@ -1961,7 +2095,7 @@ function syncLegend() {
 function after3d() {
   syncLegend();
   if (want3d) { want3d = false; set3d(true); return; }
-  if (in3d && F3D.shown) { const sc = scene3d(); drawKey(sc.items); F3D.build(sc, { entry: entry3d }); entry3d = false; if (tour) applyTourFocus(); }
+  if (in3d && F3D.shown) { const sc = scene3d(); drawKey(sc.items); F3D.build(sc, { entry: entry3d }); entry3d = false; if (tour || asked) applyTourFocus(); }
 }
 async function set3d(on: boolean) {
   if (on === in3d) return;
@@ -2023,7 +2157,7 @@ panelBtn.addEventListener("click", () => setPanel(panel.hidden));
 setPanel(EMBED ? new URLSearchParams(location.search).get("panel") === "1" : pref("fraktul-panel", "1") === "1");
 
 // ───────────── tour card: drag it by its title bar, fold it to the bar ─────────────
-const narrowScreen = matchMedia("(max-width: 860px)");
+const narrowScreen = matchMedia("(max-width: 860px)"), lowFrame = matchMedia("(max-height: 540px)");
 /**
  * On a phone the tour card leaves the diagram and sits in the page right under it, so it never covers the map. A
  * narrow but short and wide page or frame (a map in a chat, 760 by 560) has no height to spare for that: the card
@@ -2042,14 +2176,17 @@ function homeCard() {
  * resize, not as the captions change, so the diagram stays put while the voice plays.
  */
 function sizeForCard() {
+  tourCard.classList.toggle("is-away", cardAway && !replay);
   // Set as the grid's rows on the element itself, over the stylesheet's default heights (explorer.css, narrow screens).
   const was = stageEl.style.gridTemplateRows;
-  if (!narrowScreen.matches || tourCard.hidden) stageEl.style.gridTemplateRows = "";
+  if (!narrowScreen.matches || !cardSeen()) stageEl.style.gridTemplateRows = "";
   else {
     const top = stageEl.getBoundingClientRect().top + scrollY;
     // Under: the card's margin above it and a little room below it. Over: a little room below the diagram.
-    const below = tourCard.parentElement === stageEl ? tourCard.offsetHeight + 20 : 8;
-    stageEl.style.gridTemplateRows = `${Math.max(200, Math.round(innerHeight - top - below))}px auto auto`;
+    // Low (a tab in an editor): the card is a strip along the bottom edge (explorer.css), and there is less to share.
+    const low = lowFrame.matches && EMBED, under = tourCard.parentElement === stageEl;
+    const below = low ? (under ? tourCard.offsetHeight : 0) : under ? tourCard.offsetHeight + 20 : 8;
+    stageEl.style.gridTemplateRows = `${Math.max(low ? 60 : 200, Math.round(innerHeight - top - below))}px auto auto`;
   }
   if (stageEl.style.gridTemplateRows !== was && !in3d) fit();
 }
@@ -2131,6 +2268,11 @@ function repoOf(key: string): string | null {
   const file = k === "fn" ? SITE.fns[key]?.file : k === "part" ? SITE.parts?.[key]?.file : key;
   return SITE.files[file ?? ""]?.repo ?? null;
 }
+/** What the card says and offers, for a host that shows it in a place of its own (`card`). */
+function stopNow() {
+  const s = tour!.step;
+  return { title: s.title, text: s.text, here: view().key === `node:${s.view}`, back: tour!.trail.length > 0, next: !!nextOf(), branches: (s.branches ?? []).map((b) => b.label), ends: s.ends ?? null, whole: hasDiagram(`journey:${tour!.t.id}`) };
+}
 /** What is on screen, as a host hears it. `link` is the address after "#". */
 function whereNow(link: string) {
   const v = view();
@@ -2141,7 +2283,7 @@ function whereNow(link: string) {
     selected: sel ? { key: sel, title: kindOf(sel) === "box" ? current.boxes.get(selectedRid ?? "")?.title ?? sel.slice(4) : titleOf(sel) } : null,
     trail: stack.map((x) => ({ key: x.key, title: titleOf(x.key) })),
     repo: repoOf(v.key),
-    tour: tour ? { id: tour.t.id, title: tour.t.title, step: tour.t.steps.indexOf(tour.step) + 1, steps: tour.t.steps.length, stepId: tour.step.id } : null,
+    tour: tour ? { id: tour.t.id, title: tour.t.title, step: tour.t.steps.indexOf(tour.step) + 1, steps: tour.t.steps.length, stepId: tour.step.id, stop: stopNow() } : null,
   };
 }
 function tellLocation(link: string) {
@@ -2186,9 +2328,10 @@ if (HOST) window.addEventListener("message", (e) => {
   // The host asked to see something: a Notes or Tours list the reader left open is modal and would cover it.
   if (m.type === "goto" || m.type === "tour") { if (toursDlg.open) toursDlg.close(); if (notesDlg.open && m.link === undefined) notesDlg.close(); }
   if (m.type === "goto") {
-    if (typeof m.link === "string" && m.key === undefined) location.hash = m.link;
+    if (typeof m.link === "string" && m.key === undefined) { asked = null; location.hash = m.link; }
     else if (typeof m.key !== "string" || m.link !== undefined) fail("goto takes one of key or link");
-    else if (!reveal(m.key)) fail(`nothing on the map is ${m.key}`);
+    else if (m.focus !== undefined && !(Array.isArray(m.focus) && m.focus.every((x: unknown) => typeof x === "string"))) fail("focus takes a list of boxes");
+    else { asked = m.focus?.length ? { key: m.key, boxes: m.focus } : null; if (!reveal(m.key)) fail(`nothing on the map is ${m.key}`); }
   } else if (m.type === "tour") {
     const t = SITE.tours.find((x) => x.id === m.tour), n = m.step ?? 1;
     if (!t) fail(`no tour ${m.tour}`);
@@ -2200,6 +2343,15 @@ if (HOST) window.addEventListener("message", (e) => {
     if (m.action === "pause") { if (autoTimer) { cancelMove(); moveOwed = true; tellAudio("paused"); } audio.pause(); }
     if (m.action === "play" && (moveOwed || (audio.paused && !audio.ended && audio.src && (replay || (tour as any)?.listen)))) playAudio();
     if (m.action === "end") { if (replay) stopReplay(); else if (tour) endTour(); }
+    // What the card's own buttons do.
+    if (m.action === "next" && tour) { const n = nextOf(); if (n) go(n); else finishTour(); }
+    if (m.action === "back" && tour) backInTour();
+    if (m.action === "resume" && tour) showStep();
+    if (m.action === "branch" && tour) { const b = tour.step.branches?.[m.branch]; if (b) go(b.to); else fail(`stop ${tour.step.id} has no branch ${m.branch}`); }
+  } else if (m.type === "card") {
+    // A recording's card stays: it has the player, and a host is told nothing of what is on it.
+    cardAway = m.shown === false;
+    homeCard(); if (!in3d) fit();
   }
 });
 

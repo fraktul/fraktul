@@ -72,6 +72,10 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 .board svg.in-tour g.node:not(.is-focus) { opacity: 0.38; }
 .board svg.in-tour g.node.is-focus { opacity: 1; }
 .board g.node.is-focus > :not(text, .drill-badge) { stroke: var(--hi) !important; stroke-width: 4px !important; }
+/* Marked for the page around the map. The accent, not a tour's color: nobody is on a tour. */
+.board svg.is-asked g.node:not(.is-focus, :hover) { opacity: 0.45; }
+.board svg.is-asked g.node.is-focus > :not(text, .drill-badge) { stroke: var(--accent) !important; }
+.board svg.is-asked g.node.is-focus { animation: none; filter: drop-shadow(0 0 5px var(--accent)); }
 .theme-btn { min-width: 36px; }
 /* The menu's controls are plain items of the bar until the screen is a phone's (see the phone rules below). */
 .bar-menu { display: contents; }
@@ -179,6 +183,12 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .md li { margin: 4px 0; }
 .md code { font: 12px var(--mono); background: var(--paper); padding: 0 3px; border-radius: 3px; }
 
+/* Requirements: on a block's panel and a tour stop's card */
+.reqs { font-size: 13.5px; line-height: 1.45; gap: 6px; }
+.reqs .ext { font-size: 12px; white-space: nowrap; }
+.stop-reqs { display: grid; gap: 6px; margin: 12px 0 8px; }
+.req-gap { margin: 10px 0; padding: 8px 12px; border: 1px dashed var(--safe); border-radius: 8px; color: var(--safe); font-size: 13.5px; }
+
 /* Notes: on a block's panel, and the Notes view */
 .block-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .note { padding: 10px 12px; border: 1px solid var(--line); border-left-width: 3px; border-radius: 8px; background: var(--paper); }
@@ -210,6 +220,7 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 
 /* Tour card */
 .tour-card { position: absolute; z-index: 15; left: 16px; top: 16px; width: min(400px, calc(100% - 32px)); box-sizing: border-box; padding: 16px 18px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.2); cursor: default; }
+.tour-card.is-away { display: none; }
 .tour-card.is-min { width: auto; max-width: 360px; }
 .tour-card.is-min > :not(.tour-head) { display: none; }
 .tour-card .resume { display: none; }
@@ -222,6 +233,15 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 .branches .eyebrow, .dives .eyebrow { width: 100%; }
 .btn.branch { border-color: var(--hi); }
 .tour-nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
+
+.for-whom { font-size: 13.5px; line-height: 1.45; }
+.tour-end { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+/* What a person sees at a stop: a small plain screen, its words as they are */
+.screen { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); overflow: hidden; }
+.screen figcaption { padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--paper-2); font: 600 12px/1.4 var(--body); color: var(--ink-2); }
+.screen p, .tour-card .screen p { margin: 0; padding: 10px 12px; font-size: 14px; line-height: 1.5; white-space: pre-line; }
+.screen-choices { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
+.screen-choices span { padding: 4px 10px; border: 1px solid var(--ink-2); border-radius: 6px; font-size: 12.5px; }
 
 /* Tours dialog */
 .tours { border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(760px, calc(100% - 32px)); background: var(--sheet); color: var(--ink); }
@@ -533,6 +553,18 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .tour-card .dives .btn { flex: none; }
   .tour-card .tour-nav { margin-top: 6px; }
   .tour-card .tour-nav .btn { padding-block: 5px; }
+}
+
+/* A small embedded map, such as a tab in an editor split in four: over the diagram the card would hide all of it. It is a strip along the bottom:
+   where the tour is, two lines of what the stop says, and the way on. The diagram is fitted above it. */
+@media (max-height: 540px) {
+  :root[data-embed] .tour-card:not(.is-min) { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; margin: 0; overflow: visible; padding: 6px 12px 8px; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+  :root[data-embed] .tour-card h3 { margin: 0 0 2px; font-size: 14px; }
+  :root[data-embed] .tour-card > p:not(.caption) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-height: none; margin-bottom: 4px; overflow: hidden; }
+  :root[data-embed] .tour-card > :is(.dives, .screen, .stop-reqs, .listen-row, .for-whom) { display: none; }
+  :root[data-embed] .tour-card > .branches { margin: 2px 0; }
+  :root[data-embed] .tour-card > .branches > .eyebrow { display: none; }
+  :root[data-embed] .tour-card .tour-nav { margin-top: 2px; }
 }
 
 /* Embedded (?embed): the host page sets the theme and style, so their controls are not shown. */

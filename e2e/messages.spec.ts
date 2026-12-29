@@ -12,7 +12,7 @@ const frame = (page: Page) => page.frameLocator('[data-testid="frame"]');
 const log = async (page: Page): Promise<Msg[]> => ((await page.getByTestId("log").textContent()) ?? "").split("\n").filter(Boolean).map((l) => JSON.parse(l));
 const ofType = async (page: Page, type: string) => (await log(page)).filter((m) => m.type === type);
 const lastLocation = async (page: Page) => (await ofType(page, "location")).at(-1);
-async function send(page: Page, type: "goto" | "tour" | "control", fields: object) {
+async function send(page: Page, type: "goto" | "tour" | "control" | "card", fields: object) {
   await page.getByTestId("fields").fill(JSON.stringify(fields));
   await page.getByTestId(`send-${type}`).click();
 }
@@ -85,6 +85,19 @@ test.describe("talking to an embedded map", () => {
     expect((await ofType(page, "error"))[1].for).toBe("tour");
   });
 
+  test("goto with focus marks those boxes on that level, and the next goto takes the marks away", async ({ page }) => {
+    await openHost(page);
+    const marked = frame(page).locator('[data-testid="fraktul-map-canvas"] svg.is-asked g.node.is-focus');
+    await send(page, "goto", { key: "node:fraktul", focus: ["model_file", "no-such-box"] });
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toContainText("Model file");
+    await send(page, "goto", { key: "node:check" });
+    await expect.poll(async () => (await lastLocation(page))?.view.key).toBe("node:check");
+    await expect(marked).toHaveCount(0);
+    await send(page, "goto", { key: "node:fraktul", focus: "model_file" });
+    await expect.poll(async () => (await ofType(page, "error")).at(-1)?.message).toBe("focus takes a list of boxes");
+  });
+
   test("goto and tour close a Notes or Tours list the reader left open, which would cover what the host asked for", async ({ page }) => {
     await openHost(page, "", "#check?notes=gotcha");
     await expect(frame(page).getByTestId("fraktul-map-notes-dialog")).toBeVisible();
@@ -110,7 +123,7 @@ test.describe("talking to an embedded map", () => {
     await openHost(page);
     await send(page, "tour", { tour: "how-it-works", step: 2, play: true });
     await expect.poll(() => ofType(page, "audio")).toEqual([{ fraktul: 1, type: "audio", state: "playing", kind: "tour", tour: "how-it-works", step: 2, more: false }]);
-    expect((await lastLocation(page)).tour).toEqual({ id: "how-it-works", title: "How fraktul works", step: 2, steps: 6, stepId: "how-it-works-2" });
+    expect((await lastLocation(page)).tour).toEqual({ id: "how-it-works", title: "How fraktul works", step: 2, steps: 6, stepId: "how-it-works-2", stop: expect.objectContaining({ here: true, back: false, next: true, ends: null }) });
 
     await send(page, "control", { action: "pause" });
     await expect.poll(async () => (await ofType(page, "audio")).map((m) => m.state)).toEqual(["playing", "paused"]);
@@ -247,5 +260,36 @@ test.describe("talking to an embedded map", () => {
     await frame(page).getByTestId("fraktul-map-peek").getByTestId("fraktul-map-ask").click();
     await expect.poll(async () => (await ofType(page, "ask")).length).toBe(3);
     expect((await ofType(page, "ask"))[2].about).toMatchObject({ kind: "block", key: "node:voice", title: "Voice tours", block: "voice" });
+  });
+
+  test("a host can show the tour in a place of its own: the card leaves the map, and its buttons are messages", async ({ page }) => {
+    await openHost(page);
+    await send(page, "tour", { tour: "how-it-works" });
+    const card = frame(page).getByTestId("fraktul-map-tour-card"), stop = async () => (await lastLocation(page))?.tour;
+    await expect(card).toBeVisible();
+    await expect.poll(async () => (await stop())?.stop).toMatchObject({ here: true, back: false, next: true });
+    expect((await stop()).stop.title).toBe(await card.locator("h3").textContent());
+    await send(page, "card", { shown: false });
+    await expect(card).toBeHidden();
+    await send(page, "control", { action: "next" });
+    await expect.poll(async () => (await stop())?.step).toBe(2);
+    await expect(card).toBeHidden();
+    expect((await stop()).stop.back).toBe(true);
+    // Walked away, and back again.
+    await send(page, "goto", { key: "node:check" });
+    await expect.poll(async () => (await stop())?.stop.here).toBe(false);
+    await send(page, "control", { action: "resume" });
+    await expect.poll(async () => (await stop())?.stop.here).toBe(true);
+    await send(page, "control", { action: "back" });
+    await expect.poll(async () => (await stop())?.step).toBe(1);
+    await send(page, "card", { shown: true });
+    await expect(card).toBeVisible();
+    await send(page, "tour", { tour: "how-it-works", step: 6 });
+    await expect.poll(async () => (await stop())?.stop.next).toBe(false);
+    await send(page, "control", { action: "next" });
+    await expect.poll(stop).toBe(null);
+    await send(page, "tour", { tour: "how-it-works" });
+    await send(page, "control", { action: "branch", branch: 99 });
+    await expect.poll(async () => (await ofType(page, "error")).at(-1)?.message).toContain("no branch 99");
   });
 });

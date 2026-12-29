@@ -87,10 +87,11 @@ title: Shop system map                # page title
 brand: Shop system map                # top-left name
 root: shop                            # the node the fraktul opens on
 default_repo: main                    # anchors without a repo prefix
+requirements: { files: [docs/requirements.md] }   # what the blocks and tour steps come from (optional, see below)
 adrs_dir: docs/adr                    # NNNN-title.md files with a "- Status:" line (optional)
 live_module: live.ts                  # facts read at build time (optional, see below)
 voice: { voice: bf_emma, speed: 1, say_as: { SKU: "S K U" } }
-expect: { tours: 3, depth: { checkout: 3, "*": 2 } }       # requirements the check enforces (optional)
+expect: { tours: 3, depth: { checkout: 3, "*": 2 } }       # promises the check enforces (optional)
 include: ["parts/*.yaml"]             # more files with nodes, tours, repos and coverage: one per repo or team (optional)
 
 repos:
@@ -111,6 +112,7 @@ nodes:
     status: built                     # built · prototype · planned · proposed · external
     summary: One paragraph in plain words.
     live: [orders]                    # live fact blocks to show
+    requirements: [REQ-1]             # the requirements it comes from; tour steps take them too
     anchors:
       files: [src/checkout/index.ts]
       functions: ["src/checkout/pay.ts#chargeCard"]
@@ -139,6 +141,23 @@ nodes:
 - Classes: `model`, `code`, `human`, `data`, `ext`. Planned blocks are drawn dashed.
 
 Only git-tracked files are read, so ignored, licensed or local data never enters the page.
+
+### Requirements
+
+`requirements:` points at the files that hold them: ids and titles in Markdown (one long file or a folder; `id` is the
+pattern of an id), or a YAML or JSON list of `{ id, title }`. Blocks and tour steps name the ids they come from.
+
+```yaml
+requirements:
+  files: [docs/requirements.md, "docs/specs/**/*.md"]
+  id: "REQ-\\d+"
+  needed_on: { tours: ["*"], kinds: [feature] }   # every stop of these tours and block of these kinds must name one
+  not_on_map: { REQ-12: A rule for how the team works. }
+```
+
+The check fails on an id that does not exist, and lists requirements nothing names and stops and blocks that name none
+(`--strict` fails on both). `no_requirement: <why>` on a stop or a block says it has none on purpose. On the map, a
+requirement opens every place that names it. [Requirements](https://fraktul.dev/docs/requirements).
 
 ### Source links
 
