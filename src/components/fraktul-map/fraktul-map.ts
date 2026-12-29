@@ -546,8 +546,24 @@ function chromeMetal(svg: SVGSVGElement) {
   });
 }
 
-function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
+/** The mark at a box's corner that says it opens. `size` keeps it readable in a drawing that is shown smaller. */
+function openBadge(g: SVGGraphicsElement, b: Box, size = 1): SVGElement {
   const NS = "http://www.w3.org/2000/svg";
+  const bb = g.getBBox();
+  const badge = document.createElementNS(NS, "g");
+  badge.setAttribute("class", "drill-badge");
+  badge.setAttribute("data-testid", "fraktul-map-open-badge");
+  badge.setAttribute("transform", `translate(${bb.x + bb.width - 4},${bb.y + 4}) scale(${size})`);
+  const c = document.createElementNS(NS, "circle");
+  c.setAttribute("r", "9");
+  const p = document.createElementNS(NS, "path");
+  // Two stacked sheets: "there is a diagram inside".
+  p.setAttribute("d", b.expandable || hasDiagram(b.target) ? "M-4.5,-1.5h6v5h-6z M-2,-4h6v5" : "M-3.5,-4h5l2,2v6h-7z");
+  badge.append(c, p);
+  return badge;
+}
+
+function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
   chromeMetal(svg);
   svg.querySelectorAll("g.node").forEach((g) => {
     const rid = ridOf(g);
@@ -563,18 +579,7 @@ function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
     g.setAttribute("role", "button");
     if (openable(b.target) && b.target !== view().key) {
       g.classList.add("is-drill");
-      const bb = (g as SVGGraphicsElement).getBBox();
-      const badge = document.createElementNS(NS, "g");
-      badge.setAttribute("class", "drill-badge");
-      badge.setAttribute("data-testid", "fraktul-map-open-badge");
-      badge.setAttribute("transform", `translate(${bb.x + bb.width - 4},${bb.y + 4})`);
-      const c = document.createElementNS(NS, "circle");
-      c.setAttribute("r", "9");
-      const p = document.createElementNS(NS, "path");
-      // Two stacked sheets: "there is a diagram inside".
-      p.setAttribute("d", b.expandable || hasDiagram(b.target) ? "M-4.5,-1.5h6v5h-6z M-2,-4h6v5" : "M-3.5,-4h5l2,2v6h-7z");
-      badge.append(c, p);
-      g.append(badge);
+      g.append(openBadge(g as SVGGraphicsElement, b));
     }
     if (b.target && statusOf(b.target) === "planned") g.classList.add("is-planned");
   });
@@ -840,9 +845,20 @@ async function showPeek(b: Box, g: Element) {
       const s = drawing(svg);
       if (s) { mini.replaceChildren(s); chromeMetal(s); }
       if (s) { s.removeAttribute("width"); s.removeAttribute("height"); s.style.maxWidth = "100%"; s.style.maxHeight = "220px"; }
+      if (s) markOpenable(s, key);
       placePeek(g);
     } catch { mini.replaceChildren(el("span", "muted", "(preview failed)")); }
   }
+}
+/** The preview marks the boxes that open too, so the reader sees how far down it goes before opening it. */
+function markOpenable(svg: SVGSVGElement, key: string) {
+  const { boxes } = assemble(key, new Set(), { mini: true });
+  const shown = svg.getBoundingClientRect().width / (svg.viewBox.baseVal.width || 1);
+  svg.style.overflow = "visible"; // a badge stands a little outside its box, and a box can touch the edge
+  svg.querySelectorAll<SVGGraphicsElement>("g.node").forEach((g) => {
+    const b = boxes.get(ridOf(g) ?? "");
+    if (b && openable(b.target) && b.target !== key) g.append(openBadge(g, b, Math.min(2.5, Math.max(1, 0.75 / (shown || 1)))));
+  });
 }
 function placePeek(g: Element) {
   const r = g.getBoundingClientRect(), c = canvas.getBoundingClientRect();

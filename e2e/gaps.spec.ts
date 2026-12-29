@@ -51,6 +51,19 @@ test.describe("peek: what the card offers", () => {
     expect(m.y + m.height).toBeLessThanOrEqual(p.y + p.height + 1);
   });
 
+  test("the small picture marks the boxes that open, the same ones as the level itself", async ({ page }) => {
+    await openMap(page);
+    await glideTo(page, box(page, "Model file"));
+    const badges = peek(page).locator(".peek-mini").getByTestId("fraktul-map-open-badge");
+    await expect.poll(() => badges.count()).toBeGreaterThan(0);
+    const marked = (within: Locator) => within.locator("g.node").filter({ has: page.getByTestId("fraktul-map-open-badge") }).evaluateAll((gs) => gs.map((g) => g.querySelector("text")!.textContent!));
+    const inPreview = await marked(peek(page));
+    expect(inPreview.length).toBeLessThan(await peek(page).locator("g.node").count());
+    await openMap(page, "model-file");
+    await expect(page.getByTestId("fraktul-map-board").locator("g.node").first()).toBeVisible();
+    expect(await marked(page.getByTestId("fraktul-map-board"))).toEqual(expect.arrayContaining(inPreview));
+  });
+
   test("a plain box, with nothing to open, shows no card", async ({ page }) => {
     await openMap(page);
     await glideTo(page, box(page, "You write model.yaml"));

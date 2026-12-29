@@ -8,6 +8,8 @@
   none; `--strict` fails on both. `not_on_map` and `no_requirement` leave one out with a reason. The map shows them on a
   block's panel and a tour stop's card with a link to the source line, opens one to every place that names it, and finds
   them in search, `fraktul query` and `fraktul show`.
+- **The hover preview shows what opens.** Boxes in the small drawing carry the same badge as on the map, so you see how
+  far down a block goes before you open it.
 - **Whole journeys.** A tour can say who it is `for` and their `goal`, a step can show the `screen` a person sees, word
   for word, and `ends` says how the journey is over there, so a side path stops instead of running on into the next step.
   Any tour with branches or endings has a **Whole journey** diagram: every step, side path and ending, each step a click
