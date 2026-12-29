@@ -118,7 +118,8 @@ mode, its narration playing (`#?tour=one-order&step=1&play=1`). If the browser w
 first, the stop's play button is there as usual. `?notes=gotcha` (or another kind, or `all`) opens the list of
 [notes](/docs/model#notes), and an address without `notes=` closes it.
 
-Inside the frame, search, tours, hover cards, 3D and keyboard keys all work once the reader clicks into it. The brand
+Inside the frame, search, tours, hover cards, 3D and keyboard keys all work once the reader clicks into it. A frame of 540 px
+or lower has no hover cards, which would cover the diagram, unless it has `ask=1`. The brand
 opens what is on screen as the full fraktul in a new tab. An embedded fraktul saves no preferences, so it never
 changes how the full page opens for the same reader. A height of 480 to 640 pixels suits most pages; the page around
 it stays where it is while the reader moves through levels.

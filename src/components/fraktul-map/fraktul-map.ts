@@ -790,6 +790,8 @@ board.addEventListener("pointerover", (e) => {
   const pe = e as PointerEvent;
   // A preview on hover needs a mouse: on a touch screen the tap opens the block instead. A pressed button is a drag.
   if (pe.pointerType !== "mouse" || drag || pe.buttons) return;
+  // In a low frame the card would cover the very boxes to go to next. A host that is asked questions from it keeps it.
+  if (EMBED && lowFrame.matches && !ASK) return;
   const b = boxFromEvent(e);
   if (!b || !b.target || b.expanded) return;
   if (peekFor === b.rid) { keepPeek(); cancelPeekWait(); return; }

@@ -67,6 +67,19 @@ test.describe("embedded in another page", () => {
     await expect(page.locator("html")).toHaveAttribute("data-style", "y2k");
   });
 
+  test("a low frame has no hover card, which would cover the boxes to go to next; a taller one has it", async ({ page }) => {
+    for (const [height, has] of [[420, false], [700, true]] as const) {
+      await page.setViewportSize({ width: 700, height });
+      await page.goto(`${MAP}?embed#fraktul`);
+      const node = page.locator('[data-testid="fraktul-map-canvas"] svg g.node.drill').first();
+      await expect(node).toBeVisible();
+      const b = (await node.boundingBox())!;
+      await page.mouse.move(b.x - 5, b.y - 5); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
+      if (has) await expect(page.getByTestId("fraktul-map-peek")).toBeVisible();
+      else { await page.waitForTimeout(1200); await expect(page.getByTestId("fraktul-map-peek")).toBeHidden(); }
+    }
+  });
+
   test("without ?embed nothing changes", async ({ page }) => {
     await page.goto(MAP);
     await expect(page.getByTestId("fraktul-map-theme")).toBeVisible();
