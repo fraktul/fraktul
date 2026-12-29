@@ -2,7 +2,7 @@
   "name": "fraktul-vscode",
   "displayName": "fraktul",
   "description": "Your system's map beside its code: click a box to open the code, or find where the open file fits.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "fraktul",
   "private": true,
   "license": "MIT",
