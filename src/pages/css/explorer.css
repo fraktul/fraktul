@@ -216,6 +216,7 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 
 /* Tour card */
 .tour-card { position: absolute; z-index: 15; left: 16px; top: 16px; width: min(400px, calc(100% - 32px)); box-sizing: border-box; padding: 16px 18px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.2); cursor: default; }
+.tour-card.is-away { display: none; }
 .tour-card.is-min { width: auto; max-width: 360px; }
 .tour-card.is-min > :not(.tour-head) { display: none; }
 .tour-card .resume { display: none; }
@@ -548,6 +549,18 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .tour-card .dives .btn { flex: none; }
   .tour-card .tour-nav { margin-top: 6px; }
   .tour-card .tour-nav .btn { padding-block: 5px; }
+}
+
+/* A small embedded map, such as a tab in an editor split in four: over the diagram the card would hide all of it. It is a strip along the bottom:
+   where the tour is, two lines of what the stop says, and the way on. The diagram is fitted above it. */
+@media (max-height: 540px) {
+  :root[data-embed] .tour-card:not(.is-min) { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; margin: 0; overflow: visible; padding: 6px 12px 8px; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+  :root[data-embed] .tour-card h3 { margin: 0 0 2px; font-size: 14px; }
+  :root[data-embed] .tour-card > p:not(.caption) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-height: none; margin-bottom: 4px; overflow: hidden; }
+  :root[data-embed] .tour-card > :is(.dives, .screen, .stop-reqs, .listen-row, .for-whom) { display: none; }
+  :root[data-embed] .tour-card > .branches { margin: 2px 0; }
+  :root[data-embed] .tour-card > .branches > .eyebrow { display: none; }
+  :root[data-embed] .tour-card .tour-nav { margin-top: 2px; }
 }
 
 /* Embedded (?embed): the host page sets the theme and style, so their controls are not shown. */

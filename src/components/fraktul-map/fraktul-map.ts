@@ -598,9 +598,12 @@ function applyZoom() {
   if (!peek.hidden) hidePeek();
   if (current.svg) current.svg.style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
 }
+/** The page around the map shows the tour itself (docs: Add to your site, `card`): then no card is drawn over the diagram. */
+let cardAway = false;
+const cardSeen = () => !tourCard.hidden && !(cardAway && !replay);
 /** The tour card where it covers the diagram (open, over the canvas, not dragged aside), relative to the canvas, or null. */
 function cardOver(r: DOMRect): { left: number; top: number; right: number; bottom: number } | null {
-  if (tourCard.hidden || tourCard.parentElement !== canvas || tourCard.classList.contains("is-min") || tourCard.classList.contains("is-moved")) return null;
+  if (!cardSeen() || tourCard.parentElement !== canvas || tourCard.classList.contains("is-min") || tourCard.classList.contains("is-moved")) return null;
   const c = tourCard.getBoundingClientRect();
   return { left: c.left - r.left, top: c.top - r.top, right: c.right - r.left, bottom: c.bottom - r.top };
 }
@@ -617,8 +620,8 @@ function fit() {
   // The legend sits along the bottom; on a narrow screen it is not shown.
   const legendH = (document.getElementById("legend") as HTMLElement).offsetParent ? 40 : 0;
   type Area = { x: number; y: number; w: number; h: number };
-  // A narrow area (beside the card in a small frame) keeps the narrow margin.
-  const padIn = (a: Area) => Math.min(pad, a.w < 600 ? 14 : pad);
+  // A narrow or low area (beside or above the card in a small frame) keeps the narrow margin.
+  const padIn = (a: Area) => Math.min(pad, a.w < 600 || a.h < 240 ? (EMBED ? 8 : 14) : pad);
   const fitArea = (a: Area) => {
     const p = padIn(a);
     const s = Math.max(0.15, Math.min(1.25, (a.w - p * 2) / w, (a.h - p * 2) / h));
@@ -637,7 +640,8 @@ function fit() {
       const areas: Area[] = [
         { x: card.right + gap, y: 0, w: r.width - card.right - gap, h: r.height - legendH },
         { x: 0, y: card.bottom + gap, w: r.width, h: r.height - card.bottom - gap - legendH },
-      ].filter((a) => a.w - padIn(a) * 2 >= 240 && a.h - padIn(a) * 2 >= 120);
+        { x: 0, y: 0, w: r.width, h: card.top - gap }, // the card is a strip along the bottom of a small embedded map
+      ].filter((a) => a.w - padIn(a) * 2 >= 240 && a.h - padIn(a) * 2 >= 50);
       const best = areas.map(fitArea).sort((a, b) => b.s - a.s)[0];
       if (best) zoom = best;
     }
@@ -1482,6 +1486,14 @@ function go(to: string) {
   else { const f = findStep(to)!; tour = { t: f.t, step: f.s, trail: tour.trail, listen } as any; }
   showStep();
 }
+function backInTour() {
+  const p = tour?.trail.pop();
+  if (!tour || !p) return;
+  const f = findStep(p)!;
+  tour = { t: f.t, step: f.s, trail: tour.trail, listen: (tour as any).listen } as any;
+  showStep();
+}
+function finishTour() { if (tour) { saveProgress(tour.t, tour.t.steps.indexOf(tour.step) + 1, true); endTour(); } }
 async function showStep() {
   if (!tour) return;
   cancelMove();
@@ -1502,7 +1514,7 @@ async function showStep() {
   const caption = testId(el("p", "caption"), "tour-caption");
   const end = testId(button("×", "btn icon", endTour, "End the tour"), "tour-end");
   end.setAttribute("aria-label", "End the tour");
-  const prevBtn = testId(button("← Back", "btn", () => { const p = tour!.trail.pop(); if (p) { const f = findStep(p)!; tour = { t: f.t, step: f.s, trail: tour!.trail, listen: (tour as any).listen } as any; showStep(); } }), "tour-prev");
+  const prevBtn = testId(button("← Back", "btn", backInTour), "tour-prev");
   prevBtn.disabled = !tour.trail.length;
   tourCard.replaceChildren(...[
     el("div", "tour-head", testId(el("span", "eyebrow", `${t.title} · ${n} of ${t.steps.length}`), "tour-step"), testId(button("Back to the tour", "btn small resume", () => (view().key === `node:${tour!.step.view}` ? toggleCardMin() : showStep())), "tour-resume"), testId(button("", "btn icon card-min", toggleCardMin, "Fold the tour card to its title bar (the voice keeps going)"), "tour-fold"), end),
@@ -1516,7 +1528,7 @@ async function showStep() {
     s.branches?.length ? el("div", "branches", el("span", "eyebrow", s.ends ? "Or go on" : "Or branch"), ...s.branches.map((b) => testId(button(`${b.label} →`, "btn branch", () => go(b.to)), "tour-branch"))) : null,
     dives.length ? el("div", "dives", el("span", "eyebrow", "Dive in"), ...dives.slice(0, 4).map((b) => testId(button(`${b.title} ↘`, "btn small", () => { audio.pause(); tourCard.classList.add("is-min"); openKey(b.target!); }), "tour-dive"))) : null,
     s.ends ? testId(el("p", "tour-end", "Ends here: ", el("strong", null, s.ends)), "tour-ends") : null,
-    el("div", "tour-nav", prevBtn, hasDiagram(`journey:${t.id}`) ? testId(button("Whole journey", "btn small", () => { audio.pause(); reveal(`journey:${t.id}`); }, "Every step and side path in one diagram"), "tour-whole") : null, nx ? testId(button("Next →", "btn primary", () => go(nx)), "tour-next") : button("Finish", "btn primary", () => { saveProgress(t, n, true); endTour(); })),
+    el("div", "tour-nav", prevBtn, hasDiagram(`journey:${t.id}`) ? testId(button("Whole journey", "btn small", () => { audio.pause(); reveal(`journey:${t.id}`); }, "Every step and side path in one diagram"), "tour-whole") : null, nx ? testId(button("Next →", "btn primary", () => go(nx)), "tour-next") : button("Finish", "btn primary", finishTour)),
   ].filter((x): x is HTMLElement => !!x));
   // The card now holds this stop's text: give the diagram the room the card leaves.
   sizeForCard();
@@ -2136,7 +2148,7 @@ panelBtn.addEventListener("click", () => setPanel(panel.hidden));
 setPanel(EMBED ? new URLSearchParams(location.search).get("panel") === "1" : pref("fraktul-panel", "1") === "1");
 
 // ───────────── tour card: drag it by its title bar, fold it to the bar ─────────────
-const narrowScreen = matchMedia("(max-width: 860px)");
+const narrowScreen = matchMedia("(max-width: 860px)"), lowFrame = matchMedia("(max-height: 540px)");
 /**
  * On a phone the tour card leaves the diagram and sits in the page right under it, so it never covers the map. A
  * narrow but short and wide page or frame (a map in a chat, 760 by 560) has no height to spare for that: the card
@@ -2155,14 +2167,17 @@ function homeCard() {
  * resize, not as the captions change, so the diagram stays put while the voice plays.
  */
 function sizeForCard() {
+  tourCard.classList.toggle("is-away", cardAway && !replay);
   // Set as the grid's rows on the element itself, over the stylesheet's default heights (explorer.css, narrow screens).
   const was = stageEl.style.gridTemplateRows;
-  if (!narrowScreen.matches || tourCard.hidden) stageEl.style.gridTemplateRows = "";
+  if (!narrowScreen.matches || !cardSeen()) stageEl.style.gridTemplateRows = "";
   else {
     const top = stageEl.getBoundingClientRect().top + scrollY;
     // Under: the card's margin above it and a little room below it. Over: a little room below the diagram.
-    const below = tourCard.parentElement === stageEl ? tourCard.offsetHeight + 20 : 8;
-    stageEl.style.gridTemplateRows = `${Math.max(200, Math.round(innerHeight - top - below))}px auto auto`;
+    // Low (a tab in an editor): the card is a strip along the bottom edge (explorer.css), and there is less to share.
+    const low = lowFrame.matches && EMBED, under = tourCard.parentElement === stageEl;
+    const below = low ? (under ? tourCard.offsetHeight : 0) : under ? tourCard.offsetHeight + 20 : 8;
+    stageEl.style.gridTemplateRows = `${Math.max(low ? 60 : 200, Math.round(innerHeight - top - below))}px auto auto`;
   }
   if (stageEl.style.gridTemplateRows !== was && !in3d) fit();
 }
@@ -2244,6 +2259,11 @@ function repoOf(key: string): string | null {
   const file = k === "fn" ? SITE.fns[key]?.file : k === "part" ? SITE.parts?.[key]?.file : key;
   return SITE.files[file ?? ""]?.repo ?? null;
 }
+/** What the card says and offers, for a host that shows it in a place of its own (`card`). */
+function stopNow() {
+  const s = tour!.step;
+  return { title: s.title, text: s.text, here: view().key === `node:${s.view}`, back: tour!.trail.length > 0, next: !!nextOf(), branches: (s.branches ?? []).map((b) => b.label), ends: s.ends ?? null, whole: hasDiagram(`journey:${tour!.t.id}`) };
+}
 /** What is on screen, as a host hears it. `link` is the address after "#". */
 function whereNow(link: string) {
   const v = view();
@@ -2254,7 +2274,7 @@ function whereNow(link: string) {
     selected: sel ? { key: sel, title: kindOf(sel) === "box" ? current.boxes.get(selectedRid ?? "")?.title ?? sel.slice(4) : titleOf(sel) } : null,
     trail: stack.map((x) => ({ key: x.key, title: titleOf(x.key) })),
     repo: repoOf(v.key),
-    tour: tour ? { id: tour.t.id, title: tour.t.title, step: tour.t.steps.indexOf(tour.step) + 1, steps: tour.t.steps.length, stepId: tour.step.id } : null,
+    tour: tour ? { id: tour.t.id, title: tour.t.title, step: tour.t.steps.indexOf(tour.step) + 1, steps: tour.t.steps.length, stepId: tour.step.id, stop: stopNow() } : null,
   };
 }
 function tellLocation(link: string) {
@@ -2313,6 +2333,15 @@ if (HOST) window.addEventListener("message", (e) => {
     if (m.action === "pause") { if (autoTimer) { cancelMove(); moveOwed = true; tellAudio("paused"); } audio.pause(); }
     if (m.action === "play" && (moveOwed || (audio.paused && !audio.ended && audio.src && (replay || (tour as any)?.listen)))) playAudio();
     if (m.action === "end") { if (replay) stopReplay(); else if (tour) endTour(); }
+    // What the card's own buttons do.
+    if (m.action === "next" && tour) { const n = nextOf(); if (n) go(n); else finishTour(); }
+    if (m.action === "back" && tour) backInTour();
+    if (m.action === "resume" && tour) showStep();
+    if (m.action === "branch" && tour) { const b = tour.step.branches?.[m.branch]; if (b) go(b.to); else fail(`stop ${tour.step.id} has no branch ${m.branch}`); }
+  } else if (m.type === "card") {
+    // A recording's card stays: it has the player, and a host is told nothing of what is on it.
+    cardAway = m.shown === false;
+    homeCard(); if (!in3d) fit();
   }
 });
 

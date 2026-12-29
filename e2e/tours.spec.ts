@@ -438,6 +438,19 @@ test.describe("reading a tour", () => {
     }
   });
 
+  // A tab in an editor can be any size. Lower than a chat's frame the card is a strip along the bottom, and the diagram is above it.
+  for (const [width, height] of [[360, 420], [500, 340], [500, 500], [720, 340], [720, 420], [1200, 420]]) test(`embedded at ${width} by ${height}, no box is under the tour card and its last button is on screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(stubMedia);
+    await page.goto(`${MAP}?embed#fraktul?tour=how-it-works&step=1`);
+    for (const step of [1, 2, 3, 4, 5, 6]) {
+      await page.evaluate((s) => { location.hash = `fraktul?tour=how-it-works&step=${s}`; }, step);
+      await counter(page, `${step} of 6`);
+      await expect.poll(async () => { const c = (await card(page).boundingBox())!; return (await boxesIn(page)).filter((b) => overlap(b, c) > 0).length; }, { message: `stop ${step}: no box under the card` }).toBe(0);
+      await expect(card(page).getByRole("button", { name: step < 6 ? /Next/ : "Finish" })).toBeInViewport({ ratio: 1 });
+    }
+  });
+
   test("in a short, narrow frame the card sits under a diagram that leaves it room on screen", async ({ page }) => {
     await page.setViewportSize({ width: 560, height: 560 });
     await page.addInitScript(stubMedia);
