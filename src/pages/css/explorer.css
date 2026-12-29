@@ -72,6 +72,10 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 .board svg.in-tour g.node:not(.is-focus) { opacity: 0.38; }
 .board svg.in-tour g.node.is-focus { opacity: 1; }
 .board g.node.is-focus > :not(text, .drill-badge) { stroke: var(--hi) !important; stroke-width: 4px !important; }
+/* Marked for the page around the map. The accent, not a tour's color: nobody is on a tour. */
+.board svg.is-asked g.node:not(.is-focus, :hover) { opacity: 0.45; }
+.board svg.is-asked g.node.is-focus > :not(text, .drill-badge) { stroke: var(--accent) !important; }
+.board svg.is-asked g.node.is-focus { animation: none; filter: drop-shadow(0 0 5px var(--accent)); }
 .theme-btn { min-width: 36px; }
 /* The menu's controls are plain items of the bar until the screen is a phone's (see the phone rules below). */
 .bar-menu { display: contents; }

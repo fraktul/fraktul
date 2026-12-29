@@ -85,6 +85,19 @@ test.describe("talking to an embedded map", () => {
     expect((await ofType(page, "error"))[1].for).toBe("tour");
   });
 
+  test("goto with focus marks those boxes on that level, and the next goto takes the marks away", async ({ page }) => {
+    await openHost(page);
+    const marked = frame(page).locator('[data-testid="fraktul-map-canvas"] svg.is-asked g.node.is-focus');
+    await send(page, "goto", { key: "node:fraktul", focus: ["model_file", "no-such-box"] });
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toContainText("Model file");
+    await send(page, "goto", { key: "node:check" });
+    await expect.poll(async () => (await lastLocation(page))?.view.key).toBe("node:check");
+    await expect(marked).toHaveCount(0);
+    await send(page, "goto", { key: "node:fraktul", focus: "model_file" });
+    await expect.poll(async () => (await ofType(page, "error")).at(-1)?.message).toBe("focus takes a list of boxes");
+  });
+
   test("goto and tour close a Notes or Tours list the reader left open, which would cover what the host asked for", async ({ page }) => {
     await openHost(page, "", "#check?notes=gotcha");
     await expect(frame(page).getByTestId("fraktul-map-notes-dialog")).toBeVisible();

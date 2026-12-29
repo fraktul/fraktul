@@ -1604,15 +1604,22 @@ function endTour() {
   // Pull the camera back to see the whole level again.
   if (in3d) F3D.flyTo([...current.boxes.keys()]);
 }
+/** The boxes the page around the map asked to have marked, and the level they are on (`goto` with `focus`). */
+let asked: { key: string; boxes: string[] } | null = null;
 function applyTourFocus() {
   const svg = current.svg;
   if (!svg) return;
+  svg.classList.remove("is-asked");
   if (replay) return;
   svg.classList.toggle("in-tour", !!tour && view().key === `node:${tour.step.view}`);
   svg.querySelectorAll(".is-focus").forEach((x) => x.classList.remove("is-focus"));
   if (in3d) { F3D.focus([]); F3D.stopOrbit(); flownTo = ""; }
   if (!tour || view().key !== `node:${tour.step.view}`) {
-    if (!tour) return;
+    if (!tour) {
+      const boxes = asked && view().key === asked.key ? asked.boxes.filter((b) => current.els.has(b.replace("/", "__"))) : [];
+      if (boxes.length) { svg.classList.add("is-asked"); setFocus(boxes); }
+      return;
+    }
     tourCard.classList.add("is-min");
     // On the whole journey, the stop the reader came from is marked.
     if (view().key === `journey:${tour.t.id}`) setFocus([`s${tour.t.steps.indexOf(tour.step) + 1}`]);
@@ -2088,7 +2095,7 @@ function syncLegend() {
 function after3d() {
   syncLegend();
   if (want3d) { want3d = false; set3d(true); return; }
-  if (in3d && F3D.shown) { const sc = scene3d(); drawKey(sc.items); F3D.build(sc, { entry: entry3d }); entry3d = false; if (tour) applyTourFocus(); }
+  if (in3d && F3D.shown) { const sc = scene3d(); drawKey(sc.items); F3D.build(sc, { entry: entry3d }); entry3d = false; if (tour || asked) applyTourFocus(); }
 }
 async function set3d(on: boolean) {
   if (on === in3d) return;
@@ -2321,9 +2328,10 @@ if (HOST) window.addEventListener("message", (e) => {
   // The host asked to see something: a Notes or Tours list the reader left open is modal and would cover it.
   if (m.type === "goto" || m.type === "tour") { if (toursDlg.open) toursDlg.close(); if (notesDlg.open && m.link === undefined) notesDlg.close(); }
   if (m.type === "goto") {
-    if (typeof m.link === "string" && m.key === undefined) location.hash = m.link;
+    if (typeof m.link === "string" && m.key === undefined) { asked = null; location.hash = m.link; }
     else if (typeof m.key !== "string" || m.link !== undefined) fail("goto takes one of key or link");
-    else if (!reveal(m.key)) fail(`nothing on the map is ${m.key}`);
+    else if (m.focus !== undefined && !(Array.isArray(m.focus) && m.focus.every((x: unknown) => typeof x === "string"))) fail("focus takes a list of boxes");
+    else { asked = m.focus?.length ? { key: m.key, boxes: m.focus } : null; if (!reveal(m.key)) fail(`nothing on the map is ${m.key}`); }
   } else if (m.type === "tour") {
     const t = SITE.tours.find((x) => x.id === m.tour), n = m.step ?? 1;
     if (!t) fail(`no tour ${m.tour}`);
