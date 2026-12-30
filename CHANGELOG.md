@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A long title in a narrow map** is cut at its end with dots. It used to lose its first letters.
+
 ## 0.2.0
 
 - **Requirements.** `requirements:` in the model names the files that hold a project's requirements (ids and titles in

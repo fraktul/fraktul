@@ -365,3 +365,17 @@ test.describe("3D view: the pointer and the keys", () => {
     await expect(page.getByTestId("fraktul-map-bird")).toHaveAttribute("aria-pressed", "false");
   });
 });
+
+test.describe("a title too long for a narrow map", () => {
+  test.use({ viewport: { width: 360, height: 700 } });
+  test("is cut at its end, never at its front", async ({ page }) => {
+    await openMap(page);
+    await page.getByTestId("fraktul-map-crumb").last().locator("span").evaluate((s) => { s.textContent = "A title that is much too long for a narrow map to show whole"; });
+    const cut = await page.getByTestId("fraktul-map-crumbs").evaluate((ol) => {
+      const s = ol.querySelector("li:last-child span")!;
+      ol.scrollLeft = ol.scrollWidth; // what drawing the trail does
+      return { front: s.getBoundingClientRect().left - ol.getBoundingClientRect().left, dots: getComputedStyle(s).textOverflow, cut: s.scrollWidth > s.clientWidth };
+    });
+    expect(cut).toEqual({ front: 0, dots: "ellipsis", cut: true });
+  });
+});
