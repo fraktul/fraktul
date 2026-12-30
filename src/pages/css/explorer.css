@@ -136,7 +136,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 .panel > .ask { margin-top: 10px; }
 .btn.ask { border-color: var(--accent); color: var(--accent); }
 .eyebrow { font: 600 11px/1 var(--body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); }
-.panel h2 { font: 600 20px/1.25 var(--display); letter-spacing: -0.005em; margin: 10px 0 6px; text-wrap: balance; overflow-wrap: anywhere; }
+.panel h2 { font: 600 20px/1.25 var(--display); letter-spacing: -0.005em; margin: 10px 0 12px; text-wrap: balance; overflow-wrap: anywhere; }
 .panel h2.mono { font: 500 16px/1.35 var(--mono); }
 .panel h3 { font: 600 12px/1 var(--body); text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-2); margin: 20px 0 8px; }
 .panel .summary { font-size: 14.5px; line-height: 1.55; margin: 6px 0; }
@@ -293,6 +293,9 @@ pre.code:not(.numbered) { padding: 10px 12px; }
   .crumbs ol { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; white-space: nowrap; }
   .crumbs ol::-webkit-scrollbar { display: none; }
   .crumbs li { flex: none; }
+  /* Where you are is cut at its end, with dots, never at its front. */
+  .crumbs li.here { max-width: 100%; }
+  .crumbs li.here span { overflow: hidden; text-overflow: ellipsis; }
   .crumbs .mode-3d { flex: none; }
 }
 
