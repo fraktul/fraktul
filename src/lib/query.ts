@@ -196,7 +196,7 @@ function wordWeights(matching: number[], total: number): number[] {
   return raw.map((w) => (total < 2 || top <= 0 ? 1 : w / top));
 }
 
-/** "Coding database (rs-rl-code-data)" is named "coding database": a title's last part in brackets only says where. */
+/** "Coding database (shop-code-data)" is named "coding database": a title's last part in brackets only says where. */
 const withoutBrackets = (t: string) => t.replace(/\s*\([^()]*\)\s*$/, "").trim();
 
 function scoreOf(hits: WordHit[], weights: number[], whole: string, runs: string[], phrases: string[], fields: Field[]): number {
