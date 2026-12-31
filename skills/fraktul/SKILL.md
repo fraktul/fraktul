@@ -52,10 +52,11 @@ A fraktul has as many levels as the system needs. Name each block's level with `
 | Feature | `feature` | Something the product does: "checkout", "search", "password reset". Often crosses services. | The steps of the feature, in order, as a flow |
 | Code | (none) | Files and functions | Nothing to draw: fraktul generates these levels from `anchors` |
 
-Other kinds say what a box stands for: `component`, `module`, `data`, `person`, `repo`, `doc`, `step`.
+Other kinds say what a box stands for: `component`, `module`, `data`, `person`, `repo`, `doc`, `step`,
+`manual`, `decision`, `start`, `end`, `input`, `output`.
 
 Always set `kind`. It decides how a block is drawn: a service is a hexagon (a server rack in 3D), a feature a rounded
-box (a puzzle piece), `data` a cylinder, a `person` a pill, each in its colour. Write a block's box by its id alone or
+box (a puzzle piece), `data` the stored data shape (`bow-rect`), a `person` a figure, each in its colour. Write a block's box by its id alone or
 as a plain `id["Title"]` box and let the kind draw it; write a Mermaid shape or a `:::class` only to say something the
 kind does not.
 
@@ -64,13 +65,23 @@ Rules that make a fraktul readable:
 - **Five to nine boxes per diagram.** More than that, group some into a block and give it its own diagram.
 - **One sentence a non-engineer understands** in every `summary`. Say what the part is for, not how it is built.
   "Takes the customer's card and asks the bank for the money", not "Wraps the Stripe SDK".
-- **A box whose id is another node is a door.** Reuse the node id as the Mermaid box id; do not label it (the
-  node's title is used).
+- **Draw only the steps inside this block.** Give each block one parent. The shortest path from the root wins,
+  in diagram order. Label the parent arrows to name inputs and outputs. Add `inputs` or `outputs` (one name or a
+  list) for missing names. Named flows get start and end shapes. See https://fraktul.dev/docs/diagrams.
 - **Draw the flow, not the folder tree.** Arrows mean "calls", "sends", "reads from". Label an arrow when the
   label says something ("order placed", "over gRPC").
 - **Stop the hand-written levels where the code can take over.** A block with `anchors.files` and no `diagram`
   gets generated file and function levels. Do not draw functions by hand.
 - A small monolith needs two levels (system, then features). A platform of services needs three or four.
+
+## Sequences
+
+Use `sequence: |` for who calls whom, repeated calls and replies. Use `diagram: |` for steps, decisions
+and alternate endings. A block can carry both. A trace summary loses order, so never infer a sequence from it.
+Start with `sequenceDiagram`. Declare each local `participant id as Label` or mark an outside role with
+`%% @edge id`. Without a flow the local participants define the children. Write `a->>b: Request` and
+`b-->>a: Result`. Put `%% @inside block` just above a request to open the receiver or one of its steps.
+Keep the caller at the two ends of an inner sequence. Run the check. See https://fraktul.dev/docs/diagrams#sequences.
 
 ## The model file
 
@@ -92,10 +103,10 @@ nodes:
     summary: Customers browse products, pay, and get their order delivered.
     diagram: |
       flowchart LR
-        customer(["A customer"]):::human --> web
+        customer["A customer"]:::human --> web
         web --> checkout --> payments
         checkout --> orders_db[("Orders")]:::data
-        payments --> bank(["The bank"]):::ext
+        payments --> bank["The bank"]:::ext
   checkout:
     title: Checkout
     kind: service
@@ -115,7 +126,11 @@ nodes:
 
 Diagram conventions (plain Mermaid otherwise):
 
-- Box id = node id: the box opens that node.
+- Use a child block's id to open it. Elsewhere the same id marks a handoff. Remove it and label the arrow above,
+  or use `id:::handoff` to keep an exact connection. Readers can leave via the panel.
+- Use `kind: step` for a step (double sides if it opens), `manual` for work by hand, `decision` for a diamond,
+  `doc` for a document, `data` for a store or queue, `start` and `end` for terminators and `input` and `output` for
+  slanted boxes. The legend names the shapes and lets readers hide planned dashes in both views.
 - `%% @link <box> <path>` or `<path>#<function>` or `adr:0007`: a plain box opens that code or decision.
 - `%% @expand <box>`: draw that block's own diagram inside this one.
 - `block/inner` in an arrow: point at a box inside another block.
@@ -258,7 +273,7 @@ built map's `fraktul.json` without the repos.
 | Command | Does |
 |---|---|
 | `fraktul init [model]` | A starter model from the project's folders |
-| `fraktul check [model] [--strict] [--json]` | Every reference must exist; `--strict` also fails on unmapped files, calls and services, and on requirement gaps |
+| `fraktul check [model] [--strict] [--json]` | Every reference must exist; `--strict` also fails on misplaced blocks, unmapped files, calls and services, and on requirement gaps |
 | `fraktul dev [model] [--port 8080]` | The live fraktul, rebuilt when anything in the model's folder changes |
 | `fraktul build [model] [--out dir]` | A static folder for any host. `FRAKTUL_PUBLIC=1` leaves the source out |
 | `fraktul query <words> [--kind block,note,...]` | Find blocks, files, functions, notes, requirements and tours on the map |
@@ -267,7 +282,7 @@ built map's `fraktul.json` without the repos.
 | `fraktul voice [model]` | Speak the tours' narration (Apple silicon) |
 | `fraktul skill` | Install or update this skill in a project |
 
-`fraktul check --json` prints `errors`, `unmentioned`, `requirements`, `traces`, `skipped`, `unreachable` and `stats` for you to
+`fraktul check --json` prints `misplaced` (strict), `missingIO` (advice), `errors`, `unmentioned`, `requirements`, `traces`, `skipped`, `unreachable` and `stats` for you to
 read instead of the text report.
 
 ## When you are done

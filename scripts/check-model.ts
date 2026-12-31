@@ -6,7 +6,7 @@
 
 import { checkModel, modelDepth } from "../src/lib/check.ts";
 import { loadModel, MODEL_PATH } from "../src/lib/model.ts";
-import { parseFlowchart } from "../src/lib/mermaid.ts";
+import { levels } from "../src/lib/mermaid.ts";
 
 const strict = process.argv.includes("--strict");
 const model = loadModel();
@@ -17,10 +17,13 @@ if (process.argv.includes("--json")) {
 } else {
   console.log(`Model: ${MODEL_PATH}`);
   console.log(`${r.stats.nodes} nodes, ${r.stats.diagrams} diagrams, ${r.stats.tours} tours (${r.stats.steps} steps), ${r.stats.adrs} ADRs${model.adrs_dir ? ` in ${model.adrs_dir}` : ""}${r.stats.notes ? `, ${r.stats.notes} note${r.stats.notes === 1 ? "" : "s"}` : ""}${r.stats.included ? `, ${r.stats.included} included file${r.stats.included === 1 ? "" : "s"}` : ""}`);
-  const root = model.nodes[model.root].diagram ? parseFlowchart(model.nodes[model.root].diagram!).ids.filter((b) => model.nodes[b]) : [];
-  if (root.length) console.log(`Drill-down depth from the top (model levels; code levels come on top): ${root.map((d) => `${d} ${modelDepth(model, d)}`).join(", ")}`);
+  const layout = levels(model);
+  const root = layout.charts.get(model.root)?.ids.filter((b) => layout.parent.get(b) === model.root) ?? [];
+  for (const warning of r.misplaced) console.log("Warning: " + warning);
+  if (r.missingIO.length) console.log("Unnamed inputs or outputs: " + r.missingIO.join(", "));
+  if (root.length) console.log(`Drill-down depth from the top (model levels; code levels come on top): ${root.map((d) => `${d} ${modelDepth(model, d, layout)}`).join(", ")}`);
   if (r.skipped.length) console.log(`Not checked (repo not on this machine): ${r.skipped.join(", ")}`);
-  if (r.unreachable.length) console.log(`\nNodes no diagram shows (reachable only from tours or panels): ${r.unreachable.join(", ")}`);
+  if (r.unreachable.length) console.log(`\nNodes with no path from the root through child blocks: ${r.unreachable.join(", ")}`);
   if (r.unmentioned.files.length || r.unmentioned.adrs.length) {
     console.log(`\nIn the repo but not in the model yet (${r.unmentioned.files.length} files, ${r.unmentioned.adrs.length} ADRs):`);
     for (const f of r.unmentioned.files) console.log(`  file  ${f}`);
@@ -66,5 +69,5 @@ if (process.argv.includes("--json")) {
 const drift = (r.traces?.undrawn.length ?? 0) + (r.traces?.unmapped.length ?? 0);
 const q = r.requirements;
 const gaps = q ? q.unplaced.length + q.unsourced.blocks.length + q.unsourced.steps.length : 0;
-const fail = r.errors.length > 0 || (strict && (r.unmentioned.files.length > 0 || r.unmentioned.adrs.length > 0 || r.emptyIncludes.length > 0 || r.emptyRepos.length > 0 || drift > 0 || gaps > 0));
+const fail = r.errors.length > 0 || (strict && (r.misplaced.length > 0 || r.unmentioned.files.length > 0 || r.unmentioned.adrs.length > 0 || r.emptyIncludes.length > 0 || r.emptyRepos.length > 0 || drift > 0 || gaps > 0));
 process.exit(fail ? 1 : 0);

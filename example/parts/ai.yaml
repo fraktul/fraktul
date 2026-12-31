@@ -14,11 +14,11 @@ nodes:
         json[("fraktul.json beside the page")]:::data
         query["fraktul query: find things"]:::code
         show["fraktul show: one thing in full"]:::code
-        assistant(["An assistant, or a person in a terminal"]):::ext
+        assistant["An assistant, or a person in a terminal"]:::ext
         json --> query --> assistant
         json --> show --> assistant
         skill --> assistant
-        host(["A page that embeds the map"]):::ext
+        host["A page that embeds the map"]:::ext
         messages["Window messages: where the reader is; goto, tour, control"]:::code
         assistant -.-> host -- "host=<its origin>" --> messages
         %% @link messages src/components/fraktul-map/fraktul-map.ts#whereNow

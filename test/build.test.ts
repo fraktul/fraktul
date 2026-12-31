@@ -39,3 +39,11 @@ test("build: a file name cannot carry a Mermaid directive or comment into a diag
   assert.ok(drawn.includes("#37;#37;{init_"), "its name is drawn, with the percent signs as entities");
   assert.ok(!drawn.includes("%%"), "no diagram text holds %%");
 });
+
+test("a named handoff into code does not turn imports and calls into a workflow", async () => {
+  const model = loadModel(tinyShop("code_flow"));
+  model.nodes.shop.diagram = "flowchart LR\nweb -->|Order| api";
+  const code = (await buildSite(model)).diagrams["node:api"];
+  assert.ok(code.generated);
+  assert.deepEqual(code.ids, Object.keys(code.targets));
+});

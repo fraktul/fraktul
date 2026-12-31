@@ -123,7 +123,7 @@ test("check: mistakes in requirements: are named", () => {
     "requirements: not_on_map REQ-77 is not in docs/reqs.md, docs/gone.md, nope:a.md (renamed or removed?)",
     "requirements: not_on_map REQ-2: node refunds names it, so it is on the map",
     'requirements: needed_on "steps" is not one of tours, kinds',
-    'requirements: needed_on kind "widget" is not one of system, district, service, feature, component, module, data, person, repo, doc, step',
+    'requirements: needed_on kind "widget" is not one of system, district, service, feature, component, module, data, person, repo, doc, step, start, end, input, output, decision, manual',
     'requirements: needed_on tours "ghost" matches no tour',
   ]);
   assert.deepEqual(errors("req_e4", "requirements: { files: [a.md, b.yaml, c.yaml] }", { "a.md": "# REQ-1 One\n", "b.yaml": "- { id: REQ-1, title: Again }\n- { id: REQ 2, title: Space }\n", "c.yaml": "REQ-3: Three\n" }), [

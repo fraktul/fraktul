@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+- **Sequences.** Write a Mermaid `sequenceDiagram` in `sequence` alone or beside a flow. Open local participants
+  and linked requests. The check verifies each boundary and reply. Shared links keep the view.
+- **Readable flows.** The flat map folds long chains into rows. In 3D they stay straight.
+- **Inside a step.** Each block opens in one place. Elsewhere it marks where work comes from or goes next.
+  Select it to leave for its own level. Old links and tour cues still work.
+- **Inputs and outputs.** Label the arrows above a block or give it `inputs` and `outputs`. Its diagram shows the
+  names between Start and End. The legend names the shapes and lets you hide planned dashes in 2D and 3D.
+- **The check** warns when a diagram repeats another level's step. Remove it or mark the handoff with
+  `:::handoff`. `--strict` fails on the warning. Missing input and output names are suggestions.
+
 ## 0.2.0
 
 - **Requirements.** `requirements:` in the model names the files that hold a project's requirements (ids and titles in

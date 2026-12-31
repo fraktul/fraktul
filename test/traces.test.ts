@@ -53,3 +53,13 @@ test("traces: arrows are read from a diagram, and the model is compared with wha
   assert.deepEqual(r.unseen, [{ from: "checkout", to: "mail" }], "drawn, never seen");
   assert.deepEqual(r.unknown, [{ node: "mail", service: "mailer" }]);
 });
+
+test("a sequence request counts as a drawn call and its reply does not count as a second call", () => {
+  const model: any = { root: "shop", nodes: {
+    shop: { sequence: "sequenceDiagram\nparticipant checkout\nparticipant payment\ncheckout->>payment: Charge\npayment-->>checkout: Paid" },
+    checkout: { service: "checkout" }, payment: { service: "payment" },
+  } };
+  const r = compareTraces(model, summarize(spansOf(OTLP), "x"));
+  assert.deepEqual(r.undrawn, []);
+  assert.deepEqual(r.unseen, []);
+});

@@ -390,7 +390,7 @@ test.describe("style", () => {
     expect(await page.evaluate(() => localStorage.getItem("fraktul-style"))).toBe("y2k");
     // y2k gives district and plain boxes a brushed-metal fill when the diagram is redrawn.
     await expect.poll(() => metalShapes(page)).toBeGreaterThan(0);
-    await expect(box(page, "A box named like a block is a door")).toBeVisible();
+    await expect(box(page, "A child block opens here")).toBeVisible();
 
     await reloadMap(page);
     await expect(html).toHaveAttribute("data-style", "y2k");
@@ -480,7 +480,7 @@ test.describe("legend", () => {
       await expect(box(page, title)).not.toHaveClass(/\b(human|model|data)\b/);
       await expect(box(page, title).locator("rect").first()).toBeAttached();
     }
-    // Data is a cylinder (a path).
+    // Stored data has curved sides (a path).
     await expect(box(page, "Check").locator("path").first()).toBeAttached();
     // An outside service is an outside box, not a hexagon, and the legend does not promise a service.
     await expect(box(page, "The map page")).toHaveClass(/\bext\b/);
@@ -858,14 +858,14 @@ test.describe("legend", () => {
     expect(String(sizes[1][2])).toMatch(/^\d+ functions$/);
   });
 
-  test("each kind has its shape: a service a hexagon, a step double-sided, a queue slanted, a system a heavy box", async ({ page }) => {
+  test("each kind has its shape: a service a hexagon, a nested step double-sided, a queue horizontal, a system a heavy box", async ({ page }) => {
     await openWith(page, (S) => {
       S.nodes.check.kind = "service";
       S.nodes.build.kind = "step";
       Object.assign(S.nodes.voice, { kind: "data", title: "Job queue" });
       S.nodes.publish.kind = "system";
     });
-    // What Mermaid draws each with: a hexagon is a polygon of 6 corners, a slanted box one of 4, and a box with
+    // What Mermaid draws each with: a hexagon is a polygon of 6 corners, a horizontal cylinder has two paths, and a box with
     // double sides a rectangle with a path for the two inner sides.
     const corners = (title: string) => box(page, title).locator("polygon").first().evaluate((p) => (p as SVGPolygonElement).points.length);
     const drawnWith = (title: string) => box(page, title).evaluate((g) => [...g.children].filter((c) => c.tagName !== "text" && !c.classList.contains("drill-badge")).map((c) => c.tagName).join(" "));
@@ -875,7 +875,7 @@ test.describe("legend", () => {
     await expect(box(page, "Build the map")).toHaveClass(/\bfn\b/);
     expect(await drawnWith("Build the map")).toBe("rect path");
     await expect(box(page, "Voice tours")).toHaveClass(/\bdata\b/);
-    expect(await corners("Voice tours")).toBe(4);
+    expect(await drawnWith("Voice tours")).toBe("path path");
     // A system keeps its own heavy box and takes no kind colour.
     await expect(box(page, "Publish")).toHaveClass(/\bdistrict\b/);
     await expect(box(page, "Publish")).not.toHaveClass(/\b(code|is-feature)\b/);

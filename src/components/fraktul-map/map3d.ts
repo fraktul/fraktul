@@ -6,7 +6,7 @@
 // identity comes from a hash of the box's id (crown, setbacks, window pattern), so a block keeps its silhouette when
 // its code changes.
 
-type Family = "puzzle" | "database" | "server" | "screen" | "terminal" | "gear" | "neural" | "document" | "person" | "cloud" | "diamond" | "package" | "folder" | "disk" | "queue" | "tablet" | "terrain" | "plain";
+type Family = "puzzle" | "database" | "server" | "screen" | "terminal" | "gear" | "neural" | "document" | "person" | "cloud" | "diamond" | "package" | "folder" | "disk" | "queue" | "tablet" | "terrain" | "plain" | "terminator" | "io" | "manual" | "subprocess";
 type Item3D = {
   rid: string; title: string; sub: string; family: Family; status?: string; tone: string;
   x: number; y: number; w: number; h: number; size: number | null; hash: number; drill: boolean;
@@ -280,6 +280,25 @@ let T: any = null;
         const puffs: [number, number, number, number][] = [[0, 0, 0, 1.2], [-1.1, -0.25, 0, 0.85], [1.1, -0.25, 0, 0.9], [0.5, 0.35, 0.2, 0.8], [-0.5, 0.25, -0.2, 0.75]];
         for (const [x, py, z, k] of puffs) add(new T.IcosahedronGeometry(r * k, 1), x * r, y + py * r, z * r);
         top = y + r * 1.5;
+        break;
+      }
+      case "manual": case "io": case "terminator": case "subprocess": {
+        const w = fw / 2, h = fw / 2, r = h / 2;
+        const shape = new T.Shape();
+        if (it.family === "terminator") {
+          shape.absarc(w - r, r, r, -Math.PI / 2, Math.PI / 2, false);
+          shape.absarc(r - w, r, r, Math.PI / 2, 1.5 * Math.PI, false);
+        } else {
+          const inset = it.family === "subprocess" ? 0 : w * 0.4;
+          shape.moveTo(-w + (it.family === "manual" ? inset : 0), 0);
+          shape.lineTo(w - inset, 0);
+          shape.lineTo(w, h);
+          shape.lineTo(-w + (it.family === "io" ? inset : 0), h);
+        }
+        shape.closePath();
+        add(new T.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false }), 0, 0, -0.1);
+        if (it.family === "subprocess") for (const x of [-w * 0.75, w * 0.75]) add(new T.BoxGeometry(0.02, h, 0.22), x, h / 2, 0);
+        top = h;
         break;
       }
       case "diamond": {

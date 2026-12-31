@@ -1,7 +1,11 @@
 # The 3D view: a memory palace for a system
 
 Status: phase 1 is built (`src/components/fraktul-map/map3d.ts`); the rest is design. Written from a design
-conversation on Nov 25–26, 2026. How to use the view: `content/docs/09-3d-view.md`.
+conversation on Nov 25–26, 2026. How to use the view: `content/docs/13-3d-view.md`.
+
+Flow diagrams use the same level boundaries in both views. Inputs and outputs are slanted,
+terminators are pills, manual steps are trapezoids and a nested step has double sides.
+A handoff opens a choice to leave. The legend can switch planned outlines from dashed to solid.
 
 ## Why
 
@@ -135,7 +139,7 @@ Diving works like Katamari Damacy in reverse: no cuts and no loading screens bet
   own local coordinates. This avoids the jitter that floating-point maths causes after a few 10× zooms.
 - **Draw three levels at a time**: the level you are in, the parent around you, and simple shapes for the children you
   could dive into. Big systems then cost the same as small ones.
-- **Layout comes from Mermaid**: read box positions from the rendered SVG so 3D matches 2D exactly.
+- **Layout comes from Mermaid**: read positions from the unfolded SVG. Only the flat view folds long chains into rows.
 
 ## The reveal
 
@@ -147,7 +151,7 @@ block, files rise in import order. Tour steps bring in only the boxes they menti
 
 - A **3D toggle** on the same map, same URL and same selection. Switching back keeps your place.
 - The entry animation: the flat diagram tilts away like a table, boxes extrude into their shapes, arrows lift into
-  light streams, and the camera swoops down to street level. Because the layout matches, nothing jumps.
+  light streams, and the camera swoops down to street level. Folded chains straighten out.
 
 ## Fit with the rest of fraktul
 

@@ -1,6 +1,6 @@
 {
   "name": "fraktul",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "An explorable map of a software system: one model file, diagrams you dive into down to the source, guided and voiced tours.",

@@ -74,7 +74,7 @@ nodes:
     # Plain Mermaid. Give a box its own entry under nodes: (same id) and it becomes a door you can click into.
     diagram: |
       flowchart LR
-        user(["Someone"]) --> app["The app"] --> data[("Its data")]
+        user["Someone"]:::human --> app["The app"] --> data[("Its data")]
 `;
   }
   const nodes = blocks.map((b) => `  ${b.id}:
@@ -97,8 +97,8 @@ nodes:
     title: ${q(title)}
     kind: system
     summary: "TODO: what this system is for, and who uses it."
-    # Plain Mermaid. A box whose id is another block opens that block. fraktul cannot guess how the blocks connect:
-    # add the arrows, for example \`${blocks[0].id} --> ${blocks[1]?.id ?? "somewhere"}\`.
+    # Plain Mermaid. Draw each child here once. Label the arrows to name its inputs and outputs.
+    # For example \`${blocks[0].id} --> ${blocks[1]?.id ?? "somewhere"}\`.
     diagram: |
       flowchart LR
 ${blocks.map((b) => `        ${b.id}`).join("\n")}

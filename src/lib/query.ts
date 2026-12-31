@@ -244,7 +244,7 @@ function candidates(map: MapJson): Candidate[] {
   const add = (type: HitType, hit: Omit<Hit, "type" | "score">, fields: Field[], bonus = BONUS[type], noteKind?: MapNote["kind"]) =>
     out.push({ type, hit: { ...hit, summary: cut(hit.summary, 300) }, fields: fields.filter((f) => f.text).map((f) => ({ ...f, text: f.text.toLowerCase() })), bonus, noteKind });
   for (const b of map.blocks) add("block", { key: b.key, title: b.title, summary: b.summary, block: b.id, repo: b.repo, path: null, line: null, link: b.link, where: trailText(map, b) },
-    [{ text: b.title, weight: 5, name: true }, { text: b.id, weight: 5, name: true }, { text: b.summary, weight: 2 }, { text: (b.requirements ?? []).join(" "), weight: 1 }, { text: above(b.id, false), weight: 1, place: true }]);
+    [{ text: b.title, weight: 5, name: true }, { text: b.id, weight: 5, name: true }, { text: b.summary, weight: 2 }, { text: b.sequence ?? "", weight: 1 }, { text: (b.requirements ?? []).join(" "), weight: 1 }, { text: above(b.id, false), weight: 1, place: true }]);
   for (const t of map.tours) {
     add("tour", { key: `tour:${t.id}`, title: t.title, summary: t.summary, block: null, repo: null, path: null, line: null, link: t.link, where: t.section ?? "Tours" },
       [{ text: t.title, weight: 5, name: true }, { text: t.id, weight: 5, name: true }, { text: t.summary, weight: 2 }, { text: t.section ?? "", weight: 1, place: true }]);
@@ -429,6 +429,7 @@ export function formatShow(r: ShowResult | ShowMiss): string {
     list("Functions", r.functions.map((f) => `${f.name}() ${f.path}:${f.line}-${f.end}${f.doc ? `. ${cut(f.doc, 100)}` : ""}`));
     if (b.data.length || b.docs.length) list("Data and docs", [...b.data, ...b.docs]);
     list("On tours", r.tours.map((t) => `${t.title}, stop ${t.step}: ${t.stepTitle}  (fraktul show tour:${t.tour}/${t.step})`));
+    if (b.sequence) out.push("", "Sequence:", ...b.sequence.split("\n").map((l) => `  ${l}`));
     if (b.diagram) out.push("", "Diagram:", ...b.diagram.split("\n").map((l) => `  ${l}`));
     if (b.missing.length) list("Not found on the build machine", b.missing);
   } else if (r.type === "file") {

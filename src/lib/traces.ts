@@ -10,7 +10,7 @@
 //   - Jaeger's query API JSON ({ data: [{ spans, processes }] }), from a saved file or straight from a Jaeger URL.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { parseFlowchart, type Parsed } from "./mermaid.ts";
+import { arrows, levels, type Parsed } from "./mermaid.ts";
 import type { Model } from "./model.ts";
 
 export type Span = { trace: string; id: string; parent: string | null; service: string; name: string; kind: "server" | "client" | "producer" | "consumer" | "internal"; start: number; ms: number; error: boolean; attrs: Record<string, string> };
@@ -184,22 +184,7 @@ export function loadObserved(m: Model): Observed | null {
 
 /** Every arrow a flowchart draws, as [from, to] box ids (`a --> b & c --> d` is three arrows; `~~~` draws none). */
 export function arrowsOf(p: Parsed): [string, string][] {
-  const out: [string, string][] = [];
-  for (const line of p.lines) {
-    if (line.kind || line.tok.length < 2 || /^subgraph\b/.test(line.t)) continue;
-    const parts = line.t.split(/\u0001(\d+)\u0002/);
-    // parts: text, index, text, index, … Group the boxes joined by "&"; an arrow between two groups joins each pair.
-    let group: string[] = [], prev: string[] = [];
-    for (let i = 1; i < parts.length; i += 2) {
-      const between = parts[i - 1];
-      if (i > 1 && /[-=.]{2}|-->/.test(between)) { prev = group; group = []; }
-      else if (i > 1 && /~~~/.test(between)) { prev = []; group = []; }
-      const id = line.tok[Number(parts[i])].id;
-      group.push(id);
-      for (const a of prev) out.push([a, id]);
-    }
-  }
-  return out;
+  return arrows(p).map(({ from, to }) => [from, to]);
 }
 
 export type TraceReport = {
@@ -221,10 +206,14 @@ export function serviceNodes(m: Model): Map<string, string> {
 }
 
 /** Compares what the model draws with what the traces saw. */
-export function compareTraces(m: Model, o: Observed): TraceReport {
+export function compareTraces(m: Model, o: Observed, layout = levels(m)): TraceReport {
   const nodeOf = serviceNodes(m);
   const drawn = new Set<string>();
-  for (const n of Object.values(m.nodes)) if (n.diagram) for (const [a, b] of arrowsOf(parseFlowchart(n.diagram))) drawn.add(`${a}>${b}`);
+  for (const edges of layout.edges.values()) for (const { from, to } of edges) drawn.add(`${from}>${to}`);
+  for (const seq of layout.sequences.values()) {
+    if (seq.errors.length) continue;
+    for (const m of seq.messages) if (!m.reply) drawn.add(`${m.from}>${m.to}`);
+  }
   const seen = new Set<string>();
   const undrawn: TraceReport["undrawn"] = [];
   for (const e of o.edges) {

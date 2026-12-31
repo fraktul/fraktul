@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fraktul · trace sequence</title>
+<style>
+:root { color-scheme: light; --paper:#ffffff; --ink:#111215; --line:#5b5e66; --link:#1d4fd8; --box:#f0f9ff }
+@media (prefers-color-scheme:dark) {
+  :root { color-scheme: dark; --paper:#17171a; --ink:#ededef; --line:#a0a1a8; --link:#60a5fa; --box:#13233f }
+}
+body { background:var(--paper); color:var(--ink); font:16px/1.5 system-ui,sans-serif; margin:20px auto; max-width:576px; padding:0 12px }
+header { display:flex; align-items:center; justify-content:space-between; gap:8px }
+h1 { font-size:clamp(19px,5vw,26px); letter-spacing:-.03em; margin:0 }
+button { border:0; font:inherit; font-size:14px; background:none; color:var(--link); min-height:44px; min-width:44px; white-space:nowrap }
+section { overflow:auto; margin-top:12px }
+svg { display:block; margin:auto; --mermaid-actorBkg:var(--box); --mermaid-actorBorder:var(--line);
+  --mermaid-actorTextColor:var(--ink); --mermaid-actorLineColor:var(--line);
+  --mermaid-signalTextColor:var(--ink); --mermaid-signalColor:var(--ink) }
+button, [role=button] { cursor:pointer }
+button, [role=button] text { text-decoration:underline; text-underline-offset:3px; fill:var(--link) }
+:focus-visible { outline:2px solid var(--link); outline-offset:2px }
+h1:focus { outline:none }
+footer { font-size:14px; color:var(--line); margin-top:12px }
+</style>
+<main>
+<header><h1 tabindex="-1">Shop checkout</h1><button type="button">Cheeseburger</button></header>
+<section aria-live="polite">Loading the diagram…</section>
+<footer>Boxes are participants. Read down each vertical line. Solid arrows show calls. Dashed arrows mark span ends in milliseconds, without a reply value.</footer>
+</main>
+<script type="application/json">{"data":{"shop":{"title":"Shop checkout","source":"sequenceDiagram\nparticipant Cart\nparticipant Checkout\nparticipant Bank\nCart-\u003e\u003eCheckout: Send cart\nCheckout-\u003e\u003eBank: Check card\nBank--\u003e\u003eCheckout: End 6 ms\nCheckout-\u003e\u003eBank: Charge\nBank--\u003e\u003eCheckout: End 6 ms\nCheckout--\u003e\u003eCart: End 36 ms"},"burger":{"title":"Cheeseburger","source":"sequenceDiagram\nparticipant Grill\nparticipant Cook\nparticipant Board\nCook-\u003e\u003eGrill: Turn grill on\nGrill--\u003e\u003eCook: End 10 ms\nCook-\u003e\u003eGrill: Add patty\nGrill--\u003e\u003eCook: End 5 ms\nCook-\u003e\u003eGrill: Lift patty\nGrill--\u003e\u003eCook: End 5 ms\nCook-\u003e\u003eBoard: Assemble\nBoard--\u003e\u003eCook: End 8 ms\nCook-\u003e\u003eGrill: Turn grill off\nGrill--\u003e\u003eCook: End 4 ms"}},"compact":{"startOnLoad":false,"securityLevel":"strict","theme":"base","sequence":{"width":68,"actorMargin":17,"diagramMarginX":5,"height":52,"mirrorActors":false,"useMaxWidth":false}},"wide":{"startOnLoad":false,"securityLevel":"strict","theme":"base","sequence":{"width":144,"actorMargin":62,"diagramMarginX":10,"height":52,"mirrorActors":false,"useMaxWidth":false}}}</script>
+<script src="../../../example-dist/vendor/mermaid.min.js"></script>
+
+<script>
+const {data, compact, wide} = JSON.parse(document.querySelector('script[type="application/json"]').textContent)
+const narrow = matchMedia('(max-width:599px)')
+const title = document.querySelector('h1'), board = document.querySelector('section')
+const button = document.querySelector('button'), key = document.querySelector('footer')
+let root = data.shop, current = root, revision = 0
+button.onclick = () => {
+  if (current === root) root = root === data.shop ? data.burger : data.shop
+  show(root)
+}
+async function show(level, focus = true) {
+  const id = ++revision
+  current = level
+  title.textContent = level.title
+  if (focus) title.focus()
+  button.textContent = level !== root ? 'Up' : root === data.shop ? data.burger.title : data.shop.title
+  key.hidden = !level.source
+  if (key.lastElementChild) key.lastElementChild.hidden = !level.inside
+  board.textContent = level.source ? 'Loading the diagram…' : level.summary
+  if (!level.source) return
+  try {
+    mermaid.initialize(narrow.matches ? compact : wide)
+    const {svg} = await mermaid.render('level' + id, level.source)
+    if (id !== revision) return
+    board.innerHTML = svg
+    if (level.inside) wire(level)
+  } catch (error) {
+    if (id === revision) board.textContent = 'Cannot draw this sequence. ' + error.message
+  }
+}
+narrow.onchange = () => show(current,false)
+if (typeof mermaid !== 'undefined') show(root,false)
+else {
+  const local = document.createElement('script')
+  local.src = '../../../node_modules/mermaid/dist/mermaid.min.js'
+  local.onload = () => show(current,false)
+  local.onerror = () => { board.textContent = 'Mermaid is missing. Open this file beside a built example map.' }
+  document.head.append(local)
+}
+</script>
+</html>

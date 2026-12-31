@@ -20,8 +20,9 @@ nodes:
 ```
 
 `kind` says which level a block is (`system`, `service`, `feature`: see [Levels](/docs/levels)) or what sort of thing
-it stands for (`component`, `module`, `data`, `person`, `repo`, `doc`, `step`). `status` says how real it is (`built`, `prototype`, `planned`, `proposed`, `external`). Planned blocks are
-drawn dashed, and both fields shape the block in the [3D view](/docs/3d-view).
+it stands for (see [Shapes and colours](/docs/diagrams#shapes-and-colours)). `status` says how real it is
+(`built`, `prototype`, `planned`, `proposed`, `external`). The legend lets you hide planned dashes
+in both the flat and [3D view](/docs/3d-view).
 
 ## Levels
 
@@ -30,14 +31,14 @@ The fraktul is a stack of levels. You go down by clicking a box and up with Esc.
 | Level | Comes from | Written by |
 |---|---|---|
 | The system | the `root` block's diagram | you |
-| Blocks inside blocks | each block's `diagram` | you |
+| Blocks inside blocks | each block's `diagram` or `sequence` | you |
 | Code of a block | the block's file and function anchors | generated |
 | A file | its functions and the calls between them | generated |
 | A function | its callers, its callees and its source | generated |
 
 [Levels](/docs/levels) describes the usual ladder: system, service, feature, file, function. You draw as many levels
 as you want to document; they explain intent, which code can't. Linking a block to code is optional, and where you do,
-the file and function levels are read from the code on every build, so they are never out of date. A box in a diagram becomes a door to the next level when its id is another block's id.
+the file and function levels are read from the code on every build, so they are never out of date. A block opens inside its parent. On other levels it marks [where work comes from or goes next](/docs/diagrams#where-a-step-belongs).
 
 ## Anchors
 

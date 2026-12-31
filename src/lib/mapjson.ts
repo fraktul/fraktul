@@ -87,12 +87,13 @@ export type MapBlock = {
   source: string;
   /** Block ids from the root down to this one, both included. [id] alone when no diagram shows it. */
   trail: string[];
-  /** Blocks whose diagram shows it. */
+  /** The parent block, if any. Handoffs do not count. */
   parents: string[];
-  /** Blocks its own diagram shows. */
+  /** Children in its flow or, without a flow, its local participants. */
   children: string[];
   /** Its Mermaid text with ids as written, or null when it has no diagram. */
   diagram: string | null;
+  sequence?: string;
   /** Keys: files, functions, data and docs it anchors (and files or functions its diagram @links). */
   files: string[];
   functions: string[];
@@ -238,7 +239,7 @@ export function mapJson(site: Site, model: Model): MapJson {
   const add = (m: Map<string, string[]>, key: string, id: string) => { const l = m.get(key) ?? []; if (!l.includes(id)) m.set(key, [...l, id]); };
   const blocks: MapBlock[] = order.map((id) => {
     const n = site.nodes[id];
-    const own = model.nodes[id].diagram ? diagrams[`node:${id}`] : undefined;
+    const own = model.nodes[id].diagram || model.nodes[id].sequence ? diagrams[`node:${id}`] : undefined;
     const linked = Object.values(own?.targets ?? {});
     const keysOf = (kind: string) => n.anchors.filter((a) => a.kind === kind).map((a) => a.key);
     const code = [...new Set([...keysOf("files"), ...keysOf("functions"), ...linked.filter((k) => k.startsWith("file:") || k.startsWith("fn:"))])];
@@ -250,6 +251,7 @@ export function mapJson(site: Site, model: Model): MapJson {
       source: model.sources.nodes[id], trail: trail[id] ?? [id], parents: n.usedIn,
       children: [...new Set(linked.filter((k) => k.startsWith("node:") && k !== `node:${id}`).map((k) => k.slice(5)))],
       diagram: model.nodes[id].diagram?.trim() ?? null,
+      ...(own?.sequence ? { sequence: model.nodes[id].sequence!.trim() } : {}),
       files, functions, data: keysOf("data"), docs: keysOf("docs"), adrs: [...new Set([...keysOf("adrs"), ...linked.filter((k) => k.startsWith("adr:"))])].map((k) => k.slice(4)),
       missing: n.anchors.filter((a) => a.missing).map((a) => a.key), notes: n.notes.map((x) => x.id),
       tours: n.tours, ...(site.requirements ? { requirements: n.requirements ?? [] } : {}), link: blockLink(id),

@@ -15,6 +15,11 @@ export async function openMap(page: Page, hash = ""): Promise<void> {
 
 /** Opens the built map with its data changed by `edit` before the page's scripts read it. */
 export async function openWith(page: Page, edit: (site: any) => void, hash = "") {
+  await editMap(page, edit);
+  await openMap(page, hash);
+}
+
+export async function editMap(page: Page, edit: (site: any) => void) {
   await page.route((u) => u.pathname === MAP, async (route) => {
     const res = await route.fetch();
     const body = (await res.text()).replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/, (_m, open, json, close) => {
@@ -24,7 +29,6 @@ export async function openWith(page: Page, edit: (site: any) => void, hash = "")
     });
     await route.fulfill({ response: res, body });
   });
-  await openMap(page, hash);
 }
 
 /** A diagram box on the current level, by its label. */

@@ -108,7 +108,7 @@ coverage:                             # files the check expects the model to men
 nodes:
   checkout:                           # the id is also the Mermaid box id: lowercase, digits, _
     title: Checkout
-    kind: service                     # system · service · feature · component · module · data · person · repo · doc · step
+    kind: service                     # system · service · feature · component · module · data · person · repo · doc · step · manual · decision · start · end · input · output
     status: built                     # built · prototype · planned · proposed · external
     summary: One paragraph in plain words.
     live: [orders]                    # live fact blocks to show
@@ -129,8 +129,10 @@ nodes:
 
 ### How diagrams chain
 
-- **A box whose id is another node's id is that block**: it gets a badge, a hover peek, and opens on click. Its label
-  can be left out; it shows the block's title.
+- A block opens inside its parent. Elsewhere, mark the handoff with `:::handoff`. The check warns about an
+  unmarked repeat and `--strict` fails on it.
+- Label the arrows above a flow or add `inputs` and `outputs` to name what comes in and goes out.
+- Use `sequence` for requests and replies, alone or alongside a flow. See the [example](example/cheeseburger.yaml).
 - **`block/inner`** in an edge points at a box inside another block: the inner box when that block is drawn expanded,
   the block itself otherwise.
 - **`%% @link box anchor`** makes a plain box open a file, a function (`path#name`) or an ADR (`adr:0012`).
@@ -192,10 +194,10 @@ is and takes `goto`, `tour` and `control` messages from it ([Add to your site](h
 ### The 3D view
 
 **3D** (or the <kbd>3</kbd> key) shows the level on screen as a place you can walk through: the same boxes and arrows,
-standing where Mermaid drew them. You start on the ground with every block in view; **Bird's eye** (<kbd>B</kbd>)
+with folded chains straightened out. You start on the ground with every block in view; **Bird's eye** (<kbd>B</kbd>)
 starts from above instead. Drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move,
 <kbd>Q</kbd>/<kbd>E</kbd> down and up, click a block to go inside, <kbd>Esc</kbd> to come back out. Shape follows what
-a block is (towers, data disks, people, clouds), height follows lines of code, planned blocks are holograms, and each
+a block is (towers, data disks, people, clouds), height follows lines of code, the legend lets you turn planned dashes off, and each
 block's details come from a hash of its id, so it keeps its silhouette when the code changes. three.js ships with
 fraktul and loads the first time 3D is switched on. The design is in `docs/3d-view.md`.
 
