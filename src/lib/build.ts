@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { callsOf, langOf, readCode, type CodeFile } from "./code.ts";
 import { readLive, type Live } from "./live.ts";
-import { labelText, levels, parseFlowchart, parseStatement, SMALL, type Parsed } from "./mermaid.ts";
+import { arrows, names, labelText, levels, parseFlowchart, parseStatement, SMALL, type Parsed } from "./mermaid.ts";
 import { isDrawn, journeyDiagram } from "./journeys.ts";
 import { placesOf, readRequirements, requirementsOf, unsourced, type Places, type Requirement } from "./requirements.ts";
 import { checkoutTop, folderInCheckout, sourceUrl, type Remote } from "./remote.ts";
@@ -194,7 +194,7 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
     } : undefined;
     const d: Diagram = { ...p, ...(sequence ? { sequence } : {}), title: model.nodes[id].title, targets, exits, expand: p.expand.filter((b) => !exits[b]) };
     const io = layout.ports.get(id)!;
-    if (d.lines.length && (io.inputs.size || io.outputs.size)) addFlow(d, io, model, incoming, outgoing);
+    if (d.lines.length && (io.inputs.size || io.outputs.size)) addFlow(d, id, io, model, incoming, outgoing);
     diagrams[`node:${id}`] = d;
   }
   for (const [id, n] of Object.entries(model.nodes)) {
@@ -498,7 +498,7 @@ export function anchorFileExists(model: Model, r: Ref): boolean {
 }
 
 /** Attach the named ends to sources and sinks. A closed loop has neither, so leave its connections alone. */
-function addFlow(d: Diagram, io: { inputs: Set<string>; outputs: Set<string> }, model: Model, incoming: Set<string>, outgoing: Set<string>) {
+function addFlow(d: Diagram, node: string, io: { inputs: Set<string>; outputs: Set<string> }, model: Model, incoming: Set<string>, outgoing: Set<string>) {
   const groups = new Set(d.lines.filter((l) => l.t.startsWith("subgraph ")).flatMap((l) => l.tok.map((t) => t.id)));
   const ids = d.ids.filter((id) => !groups.has(id));
   const flow: Record<string, string> = d.flow = Object.create(null);
@@ -516,26 +516,33 @@ function addFlow(d: Diagram, io: { inputs: Set<string>; outputs: Set<string> }, 
   const connect = (a: string, b: string) => d.lines.push(parseStatement(`${a} --> ${b}`));
   const terminals = new Set(d.lines.flatMap(l => l.tok).filter(t =>
     t.shape.startsWith("([") || /^@\{.*\bshape:\s*["']?(stadium|terminal)\b/.test(t.shape)).map(t => t.id));
+  // Where the author drew the input or output, it stands. Names from arrows are added only where nothing is drawn.
+  const sameName = (s: string) => s.replace(/<br\s*\/?>/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  const boxes = d.lines.flatMap(l => l.tok).filter(t => t.shape.startsWith("[/") && t.shape.endsWith("/]"));
+  const drawn = new Set(boxes.map(t => sameName(t.shape.slice(2, -2).replace(/^"(.*)"$/s, "$1")))), boxIds = new Set(boxes.map(t => t.id));
+  const drawnBeside = (first: boolean) => arrows(d).some(a => first ? terminals.has(a.from) && !incoming.has(a.from) && boxIds.has(a.to) : terminals.has(a.to) && !outgoing.has(a.to) && boxIds.has(a.from));
   for (const first of [true, false]) {
     const link = (a: string, b: string) => first ? connect(a, b) : connect(b, a);
     const name = first ? "Start" : "End";
     const ends = ids.filter((id) => !(first ? incoming : outgoing).has(id));
-    const names = first ? io.inputs : io.outputs;
-    if (!names.size && !ends.length) continue;
+    const side = first ? "inputs" : "outputs";
+    const wanted = drawnBeside(first) ? names(model.nodes[node][side]) : [...io[side]];
+    const missing = new Set(wanted.filter(n => !drawn.has(sameName(labelText(n)))));
+    if (!missing.size && !ends.length) continue;
     // A lone pill cannot be both ends. A handoff always stays inside the ends.
     const existing = new Set(ends.filter(id => !d.exits?.[id] && (
       (terminals.has(id) && (first ? outgoing : incoming).has(id)) ||
       (d.targets[id]?.startsWith("node:") && model.nodes[id]?.kind === name.toLowerCase()))));
     // A single handoff already is the data box. Name what crosses it on that same box.
-    if (ends.length === 1 && d.exits?.[ends[0]] && names.size && (first ? outgoing : incoming).has(ends[0])) {
+    if (ends.length === 1 && d.exits?.[ends[0]] && missing.size && (first ? outgoing : incoming).has(ends[0])) {
       const edge = d.lines.flatMap((l) => l.tok).find((t) => t.id === ends[0] && t.shape.startsWith('[/"'));
       if (edge) {
-        edge.shape = edge.shape.replace('[/"', () => `[/"${labelText([...names].join(", "))}<br/>${SMALL}`);
+        edge.shape = edge.shape.replace('[/"', () => `[/"${labelText([...missing].join(", "))}<br/>${SMALL}`);
         link(add(name.toLowerCase(), name), ends[0]);
         continue;
       }
     }
-    const data = names.size ? add(first ? "input" : "output", [...names].join(", "), true) : null;
+    const data = missing.size ? add(first ? "input" : "output", [...missing].join(", "), true) : null;
     if (!existing.size) {
       const terminal = add(name.toLowerCase(), name);
       if (data) link(terminal, data);

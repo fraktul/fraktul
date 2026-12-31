@@ -196,3 +196,13 @@ test("an extra long arrow does not name an input or output", () => {
     assert.deepEqual(arrows(parseFlowchart(`flowchart LR\na ${edge} b`)), [{ from: "a", to: "b", label: "" }]);
   }
 });
+
+test("an input the author draws by hand is not added again", async () => {
+  const drawn = burger.replace(/wheel/, 'start(["Start"]) --> cold[/"cold  grill"/] --> wheel');
+  assert.notEqual(drawn, burger);
+  const light = (await buildSite(example(drawn))).diagrams["node:light"];
+  assert.equal(plain(light).match(/cold\s+grill/gi)?.length, 1);
+  assert.match(plain(light), /\[\/"Hot grill"\/\]/, "the output is still added");
+  const own = drawn.replace("cold  grill", "Grill at rest").replace(/^    inputs: Cold grill\n/m, "");
+  assert.doesNotMatch(plain((await buildSite(example(own))).diagrams["node:light"]), /Cold grill/, "the author's words stand");
+});

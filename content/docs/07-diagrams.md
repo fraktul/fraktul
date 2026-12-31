@@ -66,6 +66,7 @@ nodes:
 On both levels fraktul draws **Start**, the input, the steps, the output and **End**.
 An arrow label supplies the output of the block it leaves and the input of the one it reaches.
 Use `inputs` and `outputs` on the block for names the arrows leave out. Each takes a name or a list.
+If you draw the input or output yourself, beside the start or the end, yours stands.
 Repeated names appear once. Without names, fraktul adds nothing. These ends apply to flows you draw.
 Generated code diagrams keep just their files, functions and connections.
 
