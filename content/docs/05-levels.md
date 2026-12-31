@@ -48,8 +48,7 @@ nodes:
 The fraktul shows the level above each block's summary and draws each level its own way: in a diagram a service is
 a hexagon and a feature a rounded box, and in the [3D view](/docs/3d-view) a system is a campus, a service a server
 rack and a feature a puzzle piece.
-The other kinds (`component`, `module`, `data`, `person`, `repo`, `doc`, `step`) say what a box stands for rather
-than how high up it is.
+The [other kinds](/docs/diagrams#shapes-and-colours) say what a box stands for, such as a decision or a document.
 
 ## How many levels you need
 
@@ -59,8 +58,7 @@ As many as the system has. The ladder is a guide, not a rule:
 - **A platform of services** needs three: the system, each service, the features inside each.
 - **A company with several products** adds one on top: a root block whose diagram shows the systems.
 
-A feature often crosses services. Draw it once, as its own block, with a diagram of the steps in order; each step can
-be a door into the service that performs it.
+A feature often crosses services. Draw it once, as its own block, with a diagram of the steps in order; label the arrows between services above it. Keep only its own steps inside.
 
 ## Explaining a system to someone who doesn't write code
 

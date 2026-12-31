@@ -4,10 +4,12 @@ summary: Fly through the level on screen as a place: the same boxes and arrows, 
 section: Guides
 ---
 **3D** in the fraktul's toolbar, or the **3** key, turns the diagram on screen into a place you can fly through. It shows
-the same boxes and arrows at the positions Mermaid drew them, so 2D and 3D always match. Press **3** again to go back.
+the same boxes and arrows. A chain folded into rows in 2D runs straight in 3D. Press **3** again to go back.
 
 The flat, 2D view is the default. 3D is on when you switch it on, or when a link says so: the address gains `?view=3d`, so
 a link you copy while in 3D opens in 3D for whoever follows it.
+
+3D shows the flow. A level with only a sequence offers **View sequence in 2D**.
 
 ## Where you start
 
@@ -56,7 +58,7 @@ Nothing in 3D is decoration that could mislead. Meaning comes from the model and
 | Service | A server rack with status lights | `kind: service`; in other boxes "api", "service", "server", "worker" |
 | Feature | A puzzle piece | `kind: feature` |
 | File, doc, report | A page with a folded corner | a file level, "file", "doc", "pdf", "report", `kind: doc` |
-| Function, algorithm, rule | A turning gear | a function level, "algorithm", "parse", "rank", "rules", `[[ ]]` boxes, `kind: step` |
+| Function, algorithm, rule | A turning gear | a function level, "algorithm", "parse", "rank", "rules", a single `kind: step` |
 | Database, table, store, cache | Stacked disks | "db", "database", "store", "cache"…, a `[( )]` box, `kind: data`, `:::data` |
 | Disk, bucket, storage | A drive with a spinning platter | "disk", "storage", "bucket", "volume"… |
 | Queue, stream, events | A pipe with messages moving through it | "queue", "stream", "topic", "events", "webhook"… |
@@ -65,13 +67,17 @@ Nothing in 3D is decoration that could mislead. Meaning comes from the model and
 | Model, LLM, agent | A small neural network, turning | "model", "llm", "ai", "agent", "embedding", `:::model` |
 | Repo | A folder | "repo", "git", `kind: repo` |
 | Person, team | A figure | "user", "customer", "team", `:::human`, `kind: person` |
-| Decision | A diamond | a `{ }` box |
+| Decision | A diamond | a `{ }` box or `kind: decision` |
+| Start or end | A pill | A terminator |
+| Input or output | A slanted box | Named inputs, outputs and handoffs |
+| Manual step | A trapezoid | `kind: manual` |
+| Step with its own level | A double-sided box | `kind: step` with a diagram or code |
 | Outside service | A cloud | `status: external`, `:::ext` |
 | Decision record | A stone tablet | an ADR |
 | Component, module | A parcel | `kind: component` or `module`, anything else with a diagram |
 
 - **Size follows lines of code**, where a block is anchored to code: taller, or for a feature, bigger.
-- **Solidity follows `status`.** Planned and proposed blocks are holograms.
+- **Solidity follows `status`.** Planned blocks have dashed outlines. Turn off **Show what is planned** in the legend to make them solid in both views.
 - **Arrows are streams of light** moving in the direction of flow.
 - **Tour steps light their boxes** with a beam, and the camera flies to them and circles them slowly while the voice
   talks. Each narration cue moves the camera on. Ending the tour pulls back to the whole level.

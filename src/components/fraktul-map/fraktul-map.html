@@ -35,6 +35,7 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
   <nav class="crumbs" aria-label="Where you are" data-testid="fraktul-map-nav">
     <button class="btn up" id="back" type="button" title="Up one level (U, Backspace or Esc)" data-testid="fraktul-map-back">↑ Up</button>
     <ol id="crumbs" data-testid="fraktul-map-crumbs"></ol>
+    <button class="btn diagram-mode" id="diagram-mode" type="button" hidden aria-label="Flow or Sequence" aria-pressed="false" data-testid="fraktul-map-diagram-mode"><span>Flow</span><span>Sequence</span></button>
     <button class="btn mode-3d" id="view-3d" type="button" aria-pressed="false" title="Fly through this level in 3D (3)" data-testid="fraktul-map-3d">3D</button>
     <div class="view-tools">
       <button class="btn icon" id="zoom-out" type="button" title="Zoom out (-)" data-testid="fraktul-map-zoom-out">−</button>
@@ -47,6 +48,10 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
   <main class="stage" id="main" data-testid="fraktul-map-main">
     <section class="canvas" id="canvas" aria-label="Diagram" tabindex="0" data-testid="fraktul-map-canvas">
       <div class="board" id="board" data-testid="fraktul-map-board"><p class="loading">Drawing the fraktul…</p></div>
+      <div class="sequence-only" id="sequence-only" hidden data-testid="fraktul-map-sequence-only">
+        <p>This level has only a sequence.</p>
+        <button type="button" class="btn primary" id="flat-sequence">View sequence in 2D</button>
+      </div>
       <div class="space" id="space" hidden data-testid="fraktul-map-space">
         <div class="space-tools">
         <button class="btn small bird-btn" id="bird-btn" type="button" aria-pressed="false" title="See the level from above instead of from the ground (B)" data-testid="fraktul-map-bird">Bird's eye</button>
@@ -57,18 +62,18 @@ Styles live in src/pages/css/explorer.css (global), because most of what they st
         <p class="space-hint touch-hint" data-testid="fraktul-map-space-touch-hint">Drag to look · pinch to move · tap a block to fly in</p>
         <p class="space-hint" id="space-hint" data-testid="fraktul-map-space-hint"><kbd>L</kbd> lock the mouse · Drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move · <kbd>Q</kbd><kbd>E</kbd> down, up · <kbd>Shift</kbd> or <kbd>Z</kbd> slow · <kbd>B</kbd> bird's eye · click to open · <kbd>U</kbd> up a level · <kbd>0</kbd> replay</p>
       </div>
+      <button id="key-toggle" class="btn small key-toggle" type="button" aria-expanded="false" data-testid="fraktul-map-key-toggle">Legend</button>
       <div class="legend" id="legend" aria-label="Legend" data-testid="fraktul-map-legend">
         <span data-on="is-service"><svg class="sw-shape" viewBox="0 0 18 12" aria-hidden="true"><path d="M4.5 1h9l3.5 5-3.5 5h-9L1 6z" /></svg>a service</span>
         <span data-on="is-feature"><svg class="sw-shape" viewBox="0 0 18 12" aria-hidden="true"><rect x="1" y="1" width="16" height="10" rx="4" /></svg>a feature</span>
         <span data-on="model"><i class="sw sw-model"></i>a model does it</span>
         <span data-on="code"><i class="sw sw-code"></i>code</span>
         <span data-on="human"><i class="sw sw-human"></i>a person</span>
-        <span data-on="data"><i class="sw sw-data"></i>data</span>
         <span data-on="file"><i class="sw sw-file"></i>a file</span>
         <span data-on="part"><i class="sw sw-file"></i>a group of functions</span>
         <span data-on="fn fnx"><i class="sw sw-fn"></i>a function</span>
         <span data-on="ext"><i class="sw sw-ext"></i>outside</span>
-        <span data-on="planned"><i class="sw sw-planned"></i>planned</span>
+        <label class="planned-setting" hidden><input type="checkbox" id="show-planned" checked data-testid="fraktul-map-show-planned" /><i class="sw sw-planned"></i>Show what is planned</label>
         <span data-on="drill"><i class="sw sw-drill"></i>click to open · hover to peek</span>
       </div>
       <aside class="tour-card" id="tour-card" hidden data-testid="fraktul-map-tour-card"></aside>

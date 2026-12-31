@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { callsOf, langOf, readCode, type CodeFile } from "./code.ts";
 import { readLive, type Live } from "./live.ts";
-import { labelText, parseFlowchart, SMALL, type Parsed } from "./mermaid.ts";
+import { arrows, names, labelText, levels, parseFlowchart, parseStatement, SMALL, type Parsed } from "./mermaid.ts";
 import { isDrawn, journeyDiagram } from "./journeys.ts";
 import { placesOf, readRequirements, requirementsOf, unsourced, type Places, type Requirement } from "./requirements.ts";
 import { checkoutTop, folderInCheckout, sourceUrl, type Remote } from "./remote.ts";
@@ -16,7 +16,9 @@ import { narration, type StepAudio } from "./voice.ts";
 
 /** A repo as the page sees it: `remote` is its web home (null when unknown), `host` labels links ("GitHub"). */
 export type SiteRepo = { title: string; github: string | null; present: boolean; remote: string | null; host: string | null; restricted: boolean };
-export type Diagram = Parsed & { title: string; targets: Record<string, string>; generated?: boolean };
+export type Diagram = Parsed & {
+  sequence?: { source: string; actors: string[]; links: { index: number; target: string; label: string }[] };
+  exits?: Record<string, string>; flow?: Record<string, string>; title: string; targets: Record<string, string>; generated?: boolean };
 export type FileInfo = { key: string; repo: string; path: string; lang: string; lines: number; doc: string; functions: string[]; imports: string[]; importedBy: string[]; url: string | null; excerpt?: string; exists: boolean };
 export type FnInfo = { key: string; file: string; name: string; line: number; end: number; doc: string; params: string; exported: boolean; code: string; calls: string[]; calledBy: string[]; url: string | null };
 /** Text never holds a NUL byte in its first few kilobytes; pictures, PDFs, archives and Office files do. */
@@ -29,7 +31,7 @@ export type NoteInfo = { id: string; kind: NoteKind; text: string; anchors: Anch
  * `repo`: the repo a block is in (buildSite says how it is worked out), or null. `tours`: the stops that show it, with
  * `step` from 1.
  */
-export type NodeInfo = Omit<ModelNode, "diagram" | "anchors" | "notes" | "requirements"> & { requirements?: string[]; id: string; anchors: (AnchorInfo & { kind: string })[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null; tours: { tour: string; step: number }[] };
+export type NodeInfo = Omit<ModelNode, "diagram" | "sequence" | "anchors" | "notes" | "requirements"> & { requirements?: string[]; id: string; anchors: (AnchorInfo & { kind: string })[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null; tours: { tour: string; step: number }[] };
 /** A requirement and every place on the map that names it. `reason`: why it is left off the map on purpose. */
 export type RequirementInfo = Requirement & Places & { key: string; url: string | null; reason: string | null };
 export type Site = {
@@ -88,10 +90,11 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
   // 1. Files: every file an anchor names, then the code files they import (same repo), a few levels deep.
   const files: Record<string, FileInfo> = {};
   const code = new Map<string, { cf: CodeFile; text: string; ref: Ref }>();
+  const layout = levels(model);
   const queue: Ref[] = [];
   for (const [id, n] of Object.entries(model.nodes)) {
     for (const a of anchorsOf(n, D)) if (typeof a.ref !== "string") queue.push({ repo: a.ref.repo, path: a.ref.path });
-    if (n.diagram) for (const v of Object.values(parseFlowchart(n.diagram).links)) if (!v.startsWith("adr:")) { const r = parseRef(v, D); queue.push({ repo: r.repo, path: r.path }); }
+    if (n.diagram) for (const v of Object.values(layout.charts.get(id)!.links)) if (!v.startsWith("adr:")) { const r = parseRef(v, D); queue.push({ repo: r.repo, path: r.path }); }
     for (const note of notesOf(id, n)) for (const a of note.anchors) if (!a.startsWith("adr:")) { const r = parseRef(a, n.anchors?.repo ?? D); queue.push({ repo: r.repo, path: r.path }); }
   }
   const depth = new Map<string, number>();
@@ -150,19 +153,52 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
 
   // 3. Diagrams: the model's own, then generated ones for nodes that only name code, files and functions.
   const diagrams: Record<string, Diagram> = {};
-  const usedIn: Record<string, string[]> = {};
-  for (const [id, n] of Object.entries(model.nodes)) {
-    if (!n.diagram) continue;
-    const p = parseFlowchart(n.diagram);
-    const targets: Record<string, string> = {};
+  for (const [id, p] of layout.charts) {
+    const targets: Record<string, string> = Object.create(null);
+    const exits: Record<string, string> = Object.create(null);
+    const edges = layout.edges.get(id)!;
+    const incoming = new Set(edges.map((e) => e.to)), outgoing = new Set(edges.map((e) => e.from));
+    const boxes = Map.groupBy(p.lines.filter((l) => !l.kind && !l.t.startsWith("subgraph ")).flatMap((l) => l.tok), (t) => t.id);
     for (const b of p.ids) {
-      if (p.links[b]) targets[b] = targetOf(p.links[b], D);
-      else if (model.nodes[b] && b !== id) { targets[b] = `node:${b}`; (usedIn[b] ??= []).push(id); }
+      if (Object.hasOwn(p.links, b)) targets[b] = targetOf(p.links[b], D);
+      else if (layout.outside(id, b)) {
+        exits[b] = `node:${b}`;
+        const from = outgoing.has(b), to = incoming.has(b);
+        const direction = from && to ? "From and to" : from ? "From" : to ? "To" : "Outside";
+        const label = labelText(direction + " " + model.nodes[b].title);
+        // Keep the old id for focus, narration and links. A handoff has no drill target.
+        const tokens = boxes.get(b) ?? [];
+        const custom = tokens.find((t) => t.shape && !/^\[(?![[(/\\])/.test(t.shape));
+        if (custom) {
+          // Keep the author's shape. The label still has to say that this step is elsewhere.
+          if (custom.shape.startsWith("@{")) {
+            custom.shape = /\blabel:/.test(custom.shape)
+              ? custom.shape.replace(/(\blabel:\s*["']?)/, (prefix) => prefix + direction + " ")
+              : custom.shape.slice(0, -1) + `, label: "${label}" }`;
+          } else custom.shape = custom.shape.replace(/^([[({>\\/]+"?)/, (prefix) => prefix + direction + " ");
+        } else if (tokens.length) {
+          const box = tokens.find(t => t.shape)?.shape.slice(1, -1).replace(/^"(.*)"$/, "$1");
+          for (const t of tokens) t.shape = "";
+          tokens[0].shape = `[/"${box ? direction + " " + box : label}"/]`;
+          delete tokens[0].inner;
+        }
+      } else if (Object.hasOwn(model.nodes, b) && b !== id) {
+        targets[b] = `node:${b}`;
+      }
     }
-    diagrams[`node:${id}`] = { ...p, title: n.title, targets };
+    const seq = layout.sequences.get(id);
+    const sequence = seq && !seq.errors.length ? {
+      source: seq.source,
+      actors: seq.actors.filter(a => !a.edge).map(a => a.id),
+      links: seq.messages.flatMap((m, index) => m.inside ? [{ index, target: m.inside, label: m.label }] : []),
+    } : undefined;
+    const d: Diagram = { ...p, ...(sequence ? { sequence } : {}), title: model.nodes[id].title, targets, exits, expand: p.expand.filter((b) => !exits[b]) };
+    const io = layout.ports.get(id)!;
+    if (d.lines.length && (io.inputs.size || io.outputs.size)) addFlow(d, id, io, model, incoming, outgoing);
+    diagrams[`node:${id}`] = d;
   }
   for (const [id, n] of Object.entries(model.nodes)) {
-    if (n.diagram) continue;
+    if (n.diagram || n.sequence) continue;
     const keys = anchorsOf(n, D).filter((a) => a.kind === "files" || a.kind === "functions").map((a) => (typeof a.ref === "string" ? "" : a.ref.fn ? fnKey(a.ref) : fileKey(a.ref))).filter((k) => k && (files[k]?.exists || fns[k]));
     if (keys.length) diagrams[`node:${id}`] = genAnchors(n.title, keys, files, fns);
   }
@@ -188,10 +224,11 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
   };
   const nodes: Record<string, NodeInfo> = {};
   for (const [id, n] of Object.entries(model.nodes)) {
-    const { diagram: _d, anchors: _a, notes: _n, ...rest } = n;
+    const { diagram: _d, sequence: _s, anchors: _a, notes: _n, ...rest } = n;
     const anchors = anchorsOf(n, D).map((a) => ({ kind: a.kind, ...describe(a.ref) }));
     const notes = notesOf(id, n).map((x) => ({ id: x.id, kind: x.kind, text: x.text, anchors: x.anchors.map((a) => describe(a.startsWith("adr:") ? a.slice(4).padStart(4, "0") : parseRef(a, n.anchors?.repo ?? D))) }));
-    nodes[id] = { id, ...rest, ...(rest.requirements === undefined ? {} : { requirements: requirementsOf(n) }), anchors, notes, usedIn: usedIn[id] ?? [], repo: null, tours: [] };
+    const parent = layout.parent.get(id);
+    nodes[id] = { id, ...rest, ...(rest.requirements === undefined ? {} : { requirements: requirementsOf(n) }), anchors, notes, usedIn: parent ? [parent] : [], repo: null, tours: [] };
   }
   // The repo a block is in: the one all its code shares, else the one it names, else that of the nearest block above
   // it. A map of many repos shows it, so a reader always knows which checkout they are in.
@@ -250,7 +287,7 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
       };
       nodes[id].live = [...(nodes[id].live ?? []), `traces:${id}`];
     }
-    const cmp = compareTraces(model, observed);
+    const cmp = compareTraces(model, observed, layout);
     live.blocks.traces = {
       title: `${Object.values(observed.services).filter((s) => !s.external).length} services seen in traces`,
       rows: [["Traces", observed.traces.toLocaleString("en")], ["Spans", observed.spans.toLocaleString("en")], ["Calls between services", String(observed.edges.length)], ["Drawn on the map", `${observed.edges.length ? Math.round((100 * (observed.edges.filter((e) => nodeOf.has(e.from) && nodeOf.has(e.to)).length - cmp.undrawn.length)) / observed.edges.length) : 100}%`]],
@@ -297,10 +334,11 @@ export async function buildSite(model: Model = loadModel()): Promise<Site> {
  * shows is not in it.
  */
 export function trails(root: string, diagrams: Record<string, Diagram>): Record<string, string[]> {
-  const out: Record<string, string[]> = { [root]: [root] };
+  const out: Record<string, string[]> = Object.create(null);
+  out[root] = [root];
   const queue = [root];
-  while (queue.length) {
-    const id = queue.shift()!;
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i];
     for (const t of Object.values(diagrams[`node:${id}`]?.targets ?? {})) {
       const child = t.startsWith("node:") ? t.slice(5) : null;
       if (!child || out[child]) continue;
@@ -457,4 +495,67 @@ function genFn(f: FnInfo, fns: Record<string, FnInfo>): Diagram {
 export function anchorFileExists(model: Model, r: Ref): boolean {
   const root = repoRoot(model, r.repo);
   return !!root && filesOf(model, r.repo).includes(r.path) && existsSync(join(root, r.path));
+}
+
+/** Attach the named ends to sources and sinks. A closed loop has neither, so leave its connections alone. */
+function addFlow(d: Diagram, node: string, io: { inputs: Set<string>; outputs: Set<string> }, model: Model, incoming: Set<string>, outgoing: Set<string>) {
+  const groups = new Set(d.lines.filter((l) => l.t.startsWith("subgraph ")).flatMap((l) => l.tok.map((t) => t.id)));
+  const ids = d.ids.filter((id) => !groups.has(id));
+  const flow: Record<string, string> = d.flow = Object.create(null);
+  const used = new Set(d.ids);
+  const add = (name: string, title: string, data = false) => {
+    let id = "fraktul_" + name;
+    while (used.has(id)) id += "_";
+    used.add(id);
+    d.ids.push(id);
+    flow[id] = title;
+    const text = labelText(title);
+    d.lines.push(parseStatement(data ? `${id}[/"${text}"/]:::data` : `${id}(["${text}"])`));
+    return id;
+  };
+  const connect = (a: string, b: string) => d.lines.push(parseStatement(`${a} --> ${b}`));
+  const terminals = new Set(d.lines.flatMap(l => l.tok).filter(t =>
+    t.shape.startsWith("([") || /^@\{.*\bshape:\s*["']?(stadium|terminal)\b/.test(t.shape)).map(t => t.id));
+  // Where the author drew the input or output, it stands. Names from arrows are added only where nothing is drawn.
+  const sameName = (s: string) => s.replace(/<br\s*\/?>/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  const boxes = d.lines.flatMap(l => l.tok).filter(t => t.shape.startsWith("[/") && t.shape.endsWith("/]"));
+  const drawn = new Set(boxes.map(t => sameName(t.shape.slice(2, -2).replace(/^"(.*)"$/s, "$1")))), boxIds = new Set(boxes.map(t => t.id));
+  const drawnBeside = (first: boolean) => arrows(d).some(a => first ? terminals.has(a.from) && !incoming.has(a.from) && boxIds.has(a.to) : terminals.has(a.to) && !outgoing.has(a.to) && boxIds.has(a.from));
+  for (const first of [true, false]) {
+    const link = (a: string, b: string) => first ? connect(a, b) : connect(b, a);
+    const name = first ? "Start" : "End";
+    const ends = ids.filter((id) => !(first ? incoming : outgoing).has(id));
+    const side = first ? "inputs" : "outputs";
+    const wanted = drawnBeside(first) ? names(model.nodes[node][side]) : [...io[side]];
+    const missing = new Set(wanted.filter(n => !drawn.has(sameName(labelText(n)))));
+    if (!missing.size && !ends.length) continue;
+    // A lone pill cannot be both ends. A handoff always stays inside the ends.
+    const existing = new Set(ends.filter(id => !d.exits?.[id] && (
+      (terminals.has(id) && (first ? outgoing : incoming).has(id)) ||
+      (d.targets[id]?.startsWith("node:") && model.nodes[id]?.kind === name.toLowerCase()))));
+    // A single handoff already is the data box. Name what crosses it on that same box.
+    if (ends.length === 1 && d.exits?.[ends[0]] && missing.size && (first ? outgoing : incoming).has(ends[0])) {
+      const edge = d.lines.flatMap((l) => l.tok).find((t) => t.id === ends[0] && t.shape.startsWith('[/"'));
+      if (edge) {
+        edge.shape = edge.shape.replace('[/"', () => `[/"${labelText([...missing].join(", "))}<br/>${SMALL}`);
+        link(add(name.toLowerCase(), name), ends[0]);
+        continue;
+      }
+    }
+    const data = missing.size ? add(first ? "input" : "output", [...missing].join(", "), true) : null;
+    if (!existing.size) {
+      const terminal = add(name.toLowerCase(), name);
+      if (data) link(terminal, data);
+      for (const id of ends) link(data ?? terminal, id);
+    } else if (data) {
+      // Lift inline declarations out of the arrow before inserting the data beside the terminator.
+      for (const l of d.lines) if (!l.kind && l.tok.length > 1) for (const t of l.tok) {
+        if (!existing.has(t.id)) continue;
+        if (t.shape || t.cls) d.lines.push(parseStatement(t.id + t.shape + t.cls));
+        Object.assign(t, { id: data, shape: "", cls: "" });
+      }
+      for (const id of existing) link(id, data);
+      for (const id of ends) if (!existing.has(id)) link(data, id);
+    }
+  }
 }

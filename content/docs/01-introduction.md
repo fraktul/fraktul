@@ -34,7 +34,7 @@ fraktul keeps both in one place and ties them together:
 |---|---|
 | Every level | Systems, services, features, files and functions in one fraktul, from the big picture to the code. |
 | Written by AI | An agent skill teaches your coding assistant to write and update the model. |
-| Diagrams you dive into | A box that is another block opens its diagram. Keep clicking: blocks, files, functions, source. |
+| Diagrams you dive into | A child block opens its diagram. Other blocks mark handoffs. Keep clicking: blocks, files, functions, source. |
 | Hover peeks | Hover a box to see its summary and a small copy of what's inside. |
 | The check | `fraktul check` fails on a missing file, function, decision record, diagram box or tour step. |
 | Tours | Step-by-step paths through the fraktul, with branches, written in the model. |

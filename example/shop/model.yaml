@@ -26,7 +26,7 @@ nodes:
       and a tracking number. Behind the page are about twenty small services, each doing one job.
     diagram: |
       flowchart LR
-        shopper(["A shopper"]):::human --> storefront
+        shopper["A shopper"]:::human --> storefront
         storefront -- "what is for sale" --> browsing
         storefront -- "add, view" --> basket
         storefront -- "place the order" --> checkout
@@ -46,7 +46,7 @@ nodes:
       asks the other services for products, the cart and the checkout.
     diagram: |
       flowchart LR
-        browser(["The shopper's browser"]):::human --> proxy["Proxy (Envoy)"]:::code --> pages["Pages"]:::code
+        browser["The shopper's browser"]:::human --> proxy["Proxy (Envoy)"]:::code --> pages["Pages"]:::code
         pages --> api["API routes"]:::code
         api --> products_api["Products"]:::code
         api --> cart_api["Cart"]:::code
@@ -80,12 +80,12 @@ nodes:
     summary: Showing a shopper what is for sale, with pictures, suggestions for what else to buy, and adverts.
     diagram: |
       flowchart LR
-        storefront -- "list and look up products" --> product_catalog
+        storefront:::handoff -- "list and look up products" --> product_catalog
         storefront -- "what else might they like" --> recommendation
         recommendation -- "which products exist" --> product_catalog
         storefront -- "adverts for this page" --> ad
         storefront -- "product photos" --> image_provider
-        checkout -- "prices at order time" --> product_catalog
+        checkout:::handoff -- "prices at order time" --> product_catalog
 
   product_catalog:
     title: Product catalog
@@ -127,8 +127,8 @@ nodes:
     summary: Remembering what a shopper has picked, until they pay for it or give up.
     diagram: |
       flowchart LR
-        storefront -- "add, view, empty" --> cart
-        checkout -- "read it, then empty it" --> cart
+        storefront:::handoff -- "add, view, empty" --> cart
+        checkout:::handoff -- "read it, then empty it" --> cart
         cart -- "one entry per shopper" --> cart_store
   cart:
     title: Cart
@@ -153,16 +153,30 @@ nodes:
     summary: >-
       Turns a cart into an order. It is the conductor: it reads the cart, prices it, charges the card, books the
       shipping, sends the confirmation and announces the order to the rest of the shop.
+    sequence: |
+      sequenceDiagram
+        %% @edge cart
+        %% @edge checkout
+        %% @edge payment
+        participant cart as Cart
+        participant checkout as Checkout
+        participant payment as Payment
+        checkout->>cart: Read
+        cart-->>checkout: Items
+        checkout->>payment: Charge
+        payment-->>checkout: Paid
+        checkout->>cart: Empty
+        cart-->>checkout: Done
     diagram: |
       flowchart LR
         checkout["Checkout: place an order"]:::code
-        checkout -- "1. read the cart, 6. empty it" --> cart
-        checkout -- "2. look up each price" --> product_catalog
-        checkout -- "3. convert to the shopper's currency" --> currency
-        checkout -- "4. charge the card" --> payment
-        checkout -- "5. quote and book shipping" --> shipping
-        checkout -- "7. confirm by email" --> email
-        checkout -- "8. announce the order" --> order_events
+        checkout -- "1. read the cart, 6. empty it" --> cart:::handoff
+        checkout -- "2. look up each price" --> product_catalog:::handoff
+        checkout -- "3. convert to the shopper's currency" --> currency:::handoff
+        checkout -- "4. charge the card" --> payment:::handoff
+        checkout -- "5. quote and book shipping" --> shipping:::handoff
+        checkout -- "7. confirm by email" --> email:::handoff
+        checkout -- "8. announce the order" --> order_events:::handoff
         %% @link checkout src/checkout/main.go
     anchors:
       files: [src/checkout/main.go, src/checkout/kafka/producer.go, src/checkout/money/money.go]
@@ -174,10 +188,10 @@ nodes:
     summary: Working out what the order costs in the shopper's currency, and taking the money.
     diagram: |
       flowchart LR
-        storefront -- "show prices in my currency" --> currency
-        checkout -- "convert each price" --> currency
+        storefront:::handoff -- "show prices in my currency" --> currency
+        checkout:::handoff -- "convert each price" --> currency
         checkout -- "charge the card" --> payment
-        payment --> bank(["The card network"]):::ext
+        payment --> bank["The card network"]:::ext
   payment:
     title: Payment
     kind: service
@@ -202,11 +216,11 @@ nodes:
     summary: Telling the shopper what shipping costs, booking it, and confirming the order by email.
     diagram: |
       flowchart LR
-        storefront -- "what will shipping cost" --> shipping
-        checkout -- "quote, then ship" --> shipping
+        storefront:::handoff -- "what will shipping cost" --> shipping
+        checkout:::handoff -- "quote, then ship" --> shipping
         shipping -- "price for this many items" --> quote
         checkout -- "order confirmation" --> email
-        email --> inbox(["The shopper's inbox"]):::human
+        email --> inbox["The shopper's inbox"]:::human
   shipping:
     title: Shipping
     kind: service
@@ -241,7 +255,7 @@ nodes:
       checked for fraud. Checkout announces the order on a queue; whoever cares listens.
     diagram: |
       flowchart LR
-        checkout -- "order placed" --> order_events
+        checkout:::handoff -- "order placed" --> order_events
         order_events --> accounting --> ledger_db
         order_events --> fraud_detection
   order_events:
@@ -282,11 +296,11 @@ nodes:
       pretend shoppers that keep the demo busy.
     diagram: |
       flowchart LR
-        load_generator -- "browses and buys, all day" --> storefront
+        load_generator -- "browses and buys, all day" --> storefront:::handoff
         load_generator --> flags
-        cart -- "should I misbehave?" --> flags
-        payment --> flags
-        fraud_detection --> flags
+        cart:::handoff -- "should I misbehave?" --> flags
+        payment:::handoff --> flags
+        fraud_detection:::handoff --> flags
   flags:
     title: Feature flags
     kind: service

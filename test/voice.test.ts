@@ -140,7 +140,7 @@ test("voice: acronyms are spelled for Kokoro, with A as eh and a plural as 's; w
     ["A diagnosis. A CPT code. A T-shirt, A B-tree.", "A diagnosis. A C P T code. A T-shirt, A B-tree."],
     ["ZEN, BRIEF and TOML", "ZEN, BRIEF and TOML"],
     ["do NOT run it, NO data, ALL of them", "do NOT run it, NO data, ALL of them"],
-    ["GA4, SHA1, NEED_INPUT, ReveLution, iOS, CAPTCHA", "GA4, SHA1, NEED_INPUT, ReveLution, iOS, CAPTCHA"],
+    ["GA4, SHA1, NEED_INPUT, ShopWorks, iOS, CAPTCHA", "GA4, SHA1, NEED_INPUT, ShopWorks, iOS, CAPTCHA"],
   ];
   for (const [said, heard] of cases) assert.equal(spellAcronyms(said), heard, said);
   // say_as comes first and what it writes is kept: "A PDF" with PDF as "P D F" is the article and three letters.

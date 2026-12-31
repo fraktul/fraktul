@@ -206,9 +206,11 @@ nodes:
 | Field | What it does |
 |---|---|
 | `title` | Required. Shown on the box when the box has no label, and in the panel. |
-| `kind` | The level: `system`, `service` or `feature` (see [Levels](/docs/levels)). Or what the box stands for: `component`, `module`, `data`, `person`, `repo`, `doc`, `step`. `district` is an older word for `system`. The check rejects anything else. |
-| `status` | `built`, `prototype`, `planned`, `proposed` or `external`. Planned blocks are drawn dashed. |
+| `kind` | The level: `system`, `service` or `feature` (see [Levels](/docs/levels)). Or what the box stands for: `component`, `module`, `data`, `person`, `repo`, `doc`, `step`, `start`, `end`, `input`, `output`, `decision`, `manual`. `district` is an older word for `system`. The check rejects anything else. |
+| `status` | `built`, `prototype`, `planned`, `proposed` or `external`. Planned blocks have dashed outlines by default. |
+| `inputs`, `outputs` | A name or list of names to add to those on the arrows above. See [Making a cheeseburger](/docs/diagrams#making-a-cheeseburger). |
 | `summary` | One paragraph, shown in the panel and the hover peek. |
+| `sequence` | A Mermaid `sequenceDiagram`, alone or alongside a flow. See [Sequences](/docs/diagrams#sequences). |
 | `diagram` | A Mermaid flowchart. See [Diagrams that chain](/docs/diagrams). |
 | `anchors` | The code behind the block (below). |
 | `service` | The block's name in traces (OpenTelemetry's `service.name`), or a list of names. See [Traces](/docs/traces). |

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 const fraktul = (...a: string[]) => spawnSync(process.execPath, ["bin/fraktul.ts", ...a], { encoding: "utf8" });
 
@@ -66,4 +66,17 @@ test("cli: show prints one thing, exits 1 with suggestions on a miss, and 2 on w
     assert.equal(r.status, 2, a.join(" "));
     assert.match(r.stderr, /Usage: fraktul query/);
   }
+});
+
+test("the package ships the documented example and agrees with the changelog, map and lockfile", () => {
+  const version = readFileSync("CHANGELOG.md", "utf8").match(/^## (\S+)/m)![1];
+  const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
+  const map = JSON.parse(readFileSync(join(dist, "fraktul.json"), "utf8"));
+  const pkg = join(dist, "package");
+  const run = spawnSync(process.execPath, ["scripts/build-package.ts", relative(process.cwd(), pkg)], { encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+  const published = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
+  for (const v of [map.fraktul, lock.version, lock.packages[""].version, published.version]) assert.equal(v, version);
+  const example = "example/cheeseburger.yaml";
+  assert.equal(readFileSync(join(pkg, example), "utf8"), readFileSync(example, "utf8"));
 });

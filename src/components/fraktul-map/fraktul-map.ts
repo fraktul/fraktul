@@ -3,7 +3,9 @@
 
 type Tok = { id: string; inner?: string; shape: string; cls: string };
 type Line = { t: string; tok: Tok[]; bare?: string; kind?: string };
-type Diagram = { header: string; direction: string; lines: Line[]; ids: string[]; expand: string[]; title: string; targets: Record<string, string>; generated?: boolean };
+type Diagram = {
+  sequence?: { source: string; actors: string[]; links: { index: number; target: string; label: string }[] };
+  exits?: Record<string, string>; flow?: Record<string, string>; header: string; direction: string; lines: Line[]; ids: string[]; expand: string[]; title: string; targets: Record<string, string>; generated?: boolean };
 type Anchor = { kind: string; key: string; label: string; missing?: boolean };
 type NoteInfo = { id: string; kind: string; text: string; anchors: Omit<Anchor, "kind">[] };
 type NodeInfo = { id: string; title: string; kind?: string; status?: string; summary?: string; detail?: string; live?: string[]; anchors: Anchor[]; notes: NoteInfo[]; usedIn: string[]; repo: string | null; tours: { tour: string; step: number }[]; requirements?: string[] };
@@ -25,7 +27,7 @@ type Site = {
   requirements?: { list: Requirement[]; needed: { blocks: string[]; steps: { tour: string; step: number }[] } };
 };
 type View = { key: string; expanded: string[] };
-type Box = { rid: string; target: string | null; box: string; title: string; expandable: boolean; expanded: boolean; /** Its colour class was given by fraktul, not written in the diagram. */ autoTone?: boolean };
+type Box = { exit?: string; flow?: string; shape?: string; rid: string; target: string | null; box: string; title: string; expandable: boolean; expanded: boolean; /** Its colour class was given by fraktul, not written in the diagram. */ autoTone?: boolean };
 
 declare const mermaid: any;
 /** A touch screen without a mouse: no hover, no keyboard shortcuts, no mouse lock, no recording. */
@@ -130,9 +132,9 @@ const PLAIN_BOX = /^\[(?![[(/\\])([\s\S]*)\]$/;
 function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } = {}): Assembled {
   const d = SITE.diagrams[key];
   const boxes = new Map<string, Box>();
-  const drill: string[] = [], planned: string[] = [], districts: string[] = [];
+  const drill: string[] = [], planned: string[] = [], districts = new Set<string>();
   const levels: Record<string, string[]> = { service: [], feature: [] };
-  const out: string[] = [];
+  const out: string[] = [], extra: string[] = [];
 
   function emit(diag: Diagram, prefix: string, chain: string[], indent: string) {
     const declared = new Set<string>();
@@ -143,7 +145,7 @@ function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } =
     // Boxes the diagram gave a Mermaid shape of its own: those keep it, and are not marked as a level they do not look like.
     const ownShape = new Set(diag.lines.flatMap((l) => l.tok.filter((t) => t.shape && !t.inner && !PLAIN_BOX.test(t.shape)).map((t) => t.id)));
     const rid = (id: string) => `${prefix}${id}`;
-    const isExp = (id: string) => !opts.mini && expanded.has(rid(id)) && hasDiagram(diag.targets[id]) && !chain.includes(diag.targets[id]);
+    const isExp = (id: string) => !opts.mini && expanded.has(rid(id)) && SITE.diagrams[diag.targets[id]]?.lines.length && !chain.includes(diag.targets[id]);
     const block = (id: string) => {
       const target = diag.targets[id];
       const child = SITE.diagrams[target];
@@ -169,28 +171,41 @@ function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } =
         const t = line.tok[Number(i)];
         if (t.inner && isExp(t.id)) return `${rid(t.id)}__${t.inner}`;
         if (isExp(t.id)) return rid(t.id);
-        const target = diag.targets[t.id] ?? null;
+        const target = Object.hasOwn(diag.targets, t.id) ? diag.targets[t.id] : null;
+        const exit = diag.exits && Object.hasOwn(diag.exits, t.id) ? diag.exits[t.id] : undefined;
+        const flow = diag.flow && Object.hasOwn(diag.flow, t.id) ? diag.flow[t.id] : undefined;
         // A block written only by id (or as block/inner) gets its title as label the first time it appears.
         let shape = t.inner ? "" : t.shape;
         if (!shape && !labeled.has(t.id) && !shapedIds.has(t.id) && target) shape = `["${labelText(titleOf(target))}"]`;
         if (shape) labeled.add(t.id);
         // A block drawn as a plain box takes the shape and colour of what it is (drawnAs): a service is a hexagon,
-        // data a cylinder. A shape or a class the diagram wrote itself is kept.
+        // data a store. A shape or a class the diagram wrote itself is kept.
         let cls = t.inner ? "" : t.cls;
         const as = target && !group ? drawnAs(target, t.id) : null;
         const autoTone = !!as?.tone && !classed.has(t.id);
         if (as) {
           const plain = shape.match(PLAIN_BOX);
-          if (plain && as.wrap) shape = as.wrap[0] + plain[1] + as.wrap[1];
+          if (plain && !ownShape.has(t.id)) {
+            if (as.wrap) shape = as.wrap[0] + plain[1] + as.wrap[1];
+            if (as.named) extra.push(`  ${rid(t.id)}@{ shape: ${as.named} }`);
+          }
           if (autoTone && shape) cls = `:::${as.tone}`;
           if (as.level && !ownShape.has(t.id) && !boxes.has(rid(t.id))) levels[as.level].push(rid(t.id));
         }
+        if (shape.startsWith("@{") && cls) {
+          extra.push(`  class ${rid(t.id)} ${cls.slice(3)}`);
+          cls = "";
+        }
         if (!boxes.has(rid(t.id))) {
-          boxes.set(rid(t.id), { rid: rid(t.id), target, box: t.id, title: target ? titleOf(target) : t.id, expandable: hasDiagram(target) && !chain.includes(target!) && !!target && kindOf(target) === "node", expanded: false, autoTone });
+          boxes.set(rid(t.id), { rid: rid(t.id), target, exit, flow, box: t.id, title: target ? titleOf(target) : t.id, expandable: hasDiagram(target) && !chain.includes(target!) && !!target && kindOf(target) === "node", expanded: false, autoTone });
           if (openable(target) && target !== key) drill.push(rid(t.id));
           const st = target ? statusOf(target) : undefined;
           if (st === "planned") planned.push(rid(t.id));
-          if (target && ["district", "system"].includes(nodeOf(target)?.kind ?? "") && !t.cls) districts.push(rid(t.id));
+          if (target && ["district", "system"].includes(nodeOf(target)?.kind ?? "") && !t.cls) districts.add(rid(t.id));
+        }
+        if (shape && !group) {
+          const name = shapeName(shape, ownShape.has(t.id) ? undefined : as?.named);
+          boxes.get(rid(t.id))!.shape = name === "step" && districts.has(rid(t.id)) ? "system" : name;
         }
         return `${rid(t.id)}${shape}${cls}`;
       });
@@ -202,13 +217,13 @@ function assemble(key: string, expanded: Set<string>, opts: { mini?: boolean } =
   const th = theme();
   const defs = Object.entries(th).filter(([k]) => k !== "base").map(([k, v]) => `  classDef ${k} ${v}`);
   const tail: string[] = [];
-  if (districts.length) tail.push(`  class ${districts.join(",")} district`);
+  if (districts.size) tail.push(`  class ${[...districts].join(",")} district`);
   if (drill.length) tail.push(`  class ${drill.join(",")} drill`);
   if (planned.length) tail.push(`  class ${planned.join(",")} planned`);
   // No colours of their own: the names mark the boxes, so the legend can tell which levels are on screen.
   for (const [level, ids] of Object.entries(levels)) if (ids.length) tail.push(`  class ${ids.join(",")} is-${level}`);
   const header = d.header.replace(/^graph\b/, "flowchart");
-  return { text: [header, ...defs, ...out, ...tail].join("\n"), boxes };
+  return { text: [header, ...defs, ...out, ...extra, ...tail].join("\n"), boxes };
 }
 
 // ───────────── Mermaid ─────────────
@@ -218,7 +233,10 @@ function initMermaid() {
   const th = theme();
   // `secure` lists what a directive inside diagram text may not change: Mermaid's own list, plus what colours and
   // lays out the drawing. Labels are escaped so no directive gets in (labelText), and this holds if one ever does.
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "theme", "themeVariables", "darkMode", "fontFamily", "altFontFamily", "fontSize", "flowchart", "layout", "curve", "lineHops", "wrap", "groupTitlePosition", "markdownAlwaysOn", "markdownAutoWrap"], theme: "base", themeVariables: th.base, flowchart: { curve: "basis", useMaxWidth: false, padding: 10, nodeSpacing: 36, rankSpacing: 46, wrappingWidth: 200 } });
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "theme", "themeVariables", "darkMode", "fontFamily", "altFontFamily", "fontSize", "flowchart", "layout", "curve", "lineHops", "wrap", "groupTitlePosition", "markdownAlwaysOn", "markdownAutoWrap"], theme: "base", themeVariables: th.base,
+    sequence: { ...(canvas.clientWidth < 600 ? { width: 68, actorMargin: 17, diagramMarginX: 5 } : { width: 144, actorMargin: 62, diagramMarginX: 10 }),
+      height: 52, mirrorActors: false, useMaxWidth: false },
+    flowchart: { curve: "basis", useMaxWidth: false, padding: 10, nodeSpacing: 36, rankSpacing: 46, wrappingWidth: 200 } });
   mermaidReady = true;
 }
 async function render(text: string): Promise<string> {
@@ -267,7 +285,10 @@ function openKey(key: string, o: { replace?: boolean; expanded?: string[]; push?
   // A level already on the way down: go back up to it instead of stacking it a second time.
   else if (at >= 0) stack = stack.slice(0, at + 1);
   // Code: the breadcrumbs say where the thing lives, not every call that was followed to reach it.
-  else if (isCode(key)) stack = housed(stack.map((x) => x.key), key).map((k) => stack.find((x) => x.key === k) ?? (k === key ? v : { key: k, expanded: [] }));
+  else if (isCode(key) || nodeOf(key)) {
+    const path = isCode(key) ? housed(stack.map((x) => x.key), key) : pathTo(key.slice(5));
+    stack = path.map((k) => stack.find((x) => x.key === k) ?? (k === key ? v : { key: k, expanded: [] }));
+  }
   else stack.push(v);
   selected = null;
   syncHash();
@@ -288,12 +309,26 @@ function back() {
 // <view> is a block's id (with - for _) or, for a file or function level, its key; <box> is the selected box;
 // tour and step put the reader on that stop of a tour.
 const viewSlug = (k: string) => (kindOf(k) === "node" ? k.slice(5).replace(/_/g, "-") : encodeURIComponent(k));
+const mode = document.getElementById("diagram-mode") as HTMLButtonElement;
+const only = document.getElementById("sequence-only")!;
+const modeKey = `fraktul-diagram:${location.pathname}:${SITE.meta.root}`;
+let preferSequence = !EMBED && pref(modeKey, "flow") === "sequence";
+let sequenceShown = false;
+const bothViews = (d: Diagram) => !!d?.sequence && !!d.lines.length;
+mode.addEventListener("click", () => {
+  preferSequence = !sequenceShown;
+  savePref(modeKey, preferSequence ? "sequence" : "flow");
+  selected = null;
+  draw();
+});
+document.getElementById("flat-sequence")!.addEventListener("click", () => set3d(false));
 function syncHash() {
   if (!stack.length) return;
   let want = viewSlug(view().key);
   if (selectedRid && current.boxes.has(selectedRid)) want += `/${encodeURIComponent(selectedRid)}`;
   const q: string[] = [];
   if (tour) q.push(`tour=${encodeURIComponent(tour.t.id)}`, `step=${tour.t.steps.indexOf(tour.step) + 1}`);
+  if (bothViews(SITE.diagrams[view().key])) q.push("diagram=" + ((in3d ? preferSequence : sequenceShown) ? "sequence" : "flow"));
   if (in3d) q.push("view=3d");
   if (in3d && F3D.bird) q.push("cam=bird");
   if (notesDlg.open) q.push(`notes=${noteFilter}`);
@@ -388,7 +423,8 @@ function shownOn(key: string): string | null {
 
 // ───────────── drawing ─────────────
 let zoom = { s: 1, x: 0, y: 0 };
-const orient = new Map<string, boolean>(); // view key → drawn with the other direction
+let variants: SVGSVGElement[] = [];
+let revision = 0;
 function flip(text: string): string {
   const [head, ...rest] = text.split("\n");
   const swap: Record<string, string> = { LR: "TB", RL: "BT", TB: "LR", TD: "LR", BT: "RL" };
@@ -414,39 +450,110 @@ async function draw(keepZoom = false) {
   // The card is about a box of the level being replaced.
   hidePeek();
   const v = view();
-  if (!keepZoom) selectedRid = null;
-  const { text, boxes } = assemble(v.key, new Set(v.expanded));
+  if (!keepZoom) {
+    selectedRid = null;
+    canvas.classList.remove("key-open");
+    keyToggle.setAttribute("aria-expanded", "false");
+  }
+  const d = SITE.diagrams[v.key];
+  const stop = tour && v.key === "node:" + tour.step.view ? tour : null;
+  const focus = stop ? stop.step.focus : asked?.key === v.key ? asked.boxes : [];
+  const cues = stop && narrationOf(stop.t, stop.step)?.cues;
+  const rid = linkRid ?? selectedRid;
+  const canFocus = (!rid || d.sequence?.actors.includes(rid)) && !stop?.step.expand?.length &&
+    [...(focus ?? []), ...(cues ?? []).flatMap(c => c.focus)].every(id => d.sequence?.actors.includes(id));
+  const seq = !d.lines.length || (!in3d && !want3d && preferSequence && canFocus) ? d.sequence : undefined;
+  const { text, boxes } = seq ? { text: seq.source, boxes: new Map<string, Box>() } : assemble(v.key, new Set(v.expanded));
+  if (seq) {
+    mermaidReady = false;
+    compactSequence = canvas.clientWidth < 600;
+  }
   drawCrumbs();
-  let svgText: string;
+  const request = ++revision;
   try {
-    svgText = await render(orient.get(v.key) ? flip(text) : text);
-    // A diagram much wider than the canvas (long left-to-right chains) reads better top-down, and the other way round.
-    const m = svgText.match(/viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ([\d.]+)"/);
-    const r = canvas.getBoundingClientRect();
-    if (m && !orient.has(v.key)) {
-      const ratio = Number(m[1]) / Number(m[2]), room = r.width / Math.max(1, r.height);
-      orient.set(v.key, ratio > room * 2.2 || ratio < room / 3.2);
-      if (orient.get(v.key)) svgText = await render(flip(text));
-    }
+    const first = drawing(await render(text));
+    const alternative = seq ? text : flip(text);
+    const other = alternative !== text ? drawing(await render(alternative)) : null;
+    if (request !== revision) return;
+    variants = [first, other].filter((s): s is SVGSVGElement => !!s);
   } catch (err) {
+    if (request !== revision) return;
+    variants = [];
+    current = { boxes: new Map(), svg: null, els: new Map() };
     board.replaceChildren(el("div", "error", el("strong", null, "This diagram has a Mermaid error. "), String((err as Error).message ?? err), el("pre", null, text)));
     return;
   }
-  const svg = drawing(svgText);
+  const svg = variants[0];
   if (!svg) { board.replaceChildren(el("div", "error", el("strong", null, "This diagram could not be drawn. "), el("pre", null, text))); return; }
+  sequenceShown = !!seq;
+  mode.hidden = !bothViews(d) || in3d || want3d;
+  mode.setAttribute("aria-pressed", String(sequenceShown));
+  canvas.classList.toggle("sequence", sequenceShown);
   board.replaceChildren(svg);
+  board.scrollTo(0, 0);
   current = { boxes, svg, els: new Map() };
-  decorate(svg, boxes);
+  if (seq) decorateSequence(svg, seq);
+  else decorate(svg, boxes);
+  fold = null;
+  if (variants.length > 1) {
+    const lr = variants[/^flowchart LR/.test(text) ? 0 : 1];
+    if (/^flowchart (LR|TD|TB)/.test(text)) foldChain(lr);
+  }
   // A link can name a box on this level: select it, as a click on a plain box would.
-  if (linkRid) { const b = boxes.get(linkRid); linkRid = null; if (b) { selected = b.target ?? `box:${b.box}`; selectedRid = b.rid; } }
+  if (linkRid) { const b = boxes.get(visibleBox(linkRid)); linkRid = null; if (b) { selected = b.target ?? `box:${b.box}`; selectedRid = b.rid; } }
   if (selectedRid) current.els.get(selectedRid)?.classList.add("is-selected");
   syncHash();
-  if (!keepZoom) fit(); else applyZoom();
+  syncLegend();
+  fit(keepZoom);
   applyTourFocus();
   drawPanel();
   logEvent({ kind: "view", stack: JSON.parse(JSON.stringify(stack)) });
   after3d();
   if (!readySent) { readySent = true; tell("ready", { title: SITE.meta.title, root: SITE.meta.root, tours: SITE.tours.length, ask: ASK, location: whereNow(lastHash) }); lastLink = lastHash; }
+}
+
+// Paint over the lifeline even in the space between two words.
+function backMessages(svg: SVGSVGElement) {
+  const messages = svg.querySelector("g.messages");
+  if (!messages) return;
+  svg.append(messages);
+  for (const text of messages.querySelectorAll<SVGTextElement>("text.messageText")) {
+    const r = text.getBBox();
+    const paper = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    for (const [key, value] of Object.entries({ x: r.x - 3, y: r.y - 1, width: r.width + 6, height: r.height + 2, fill: "var(--paper)" }))
+      paper.setAttribute(key, String(value));
+    text.before(paper);
+  }
+}
+
+function decorateSequence(svg: SVGSVGElement, seq: NonNullable<Diagram["sequence"]>) {
+  backMessages(svg);
+  function bind(g: SVGGElement, rid: string, id: string) {
+    const target = "node:" + id;
+    current.boxes.set(rid, { rid, box: id, target, title: titleOf(target), expandable: false, expanded: false });
+    current.els.set(rid, g);
+    g.dataset.rid = rid;
+    g.classList.add("node");
+    g.setAttribute("role", "button");
+    g.setAttribute("tabindex", "0");
+    g.setAttribute("aria-label", g.querySelector("text")!.textContent!);
+  }
+  for (const g of svg.querySelectorAll<SVGGElement>("g.actor-top")) {
+    const id = g.dataset.id!;
+    if (seq.actors.includes(id)) bind(g, id, id);
+  }
+  const messages = svg.querySelectorAll<SVGGElement>("g.message");
+  for (const link of seq.links) {
+    const g = messages[link.index];
+    if (g?.querySelector("text")?.textContent?.trim() !== link.label) continue;
+    bind(g, "message:" + link.target, link.target);
+    const r = g.getBBox(), hit = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    for (const [k,v] of Object.entries({ x: r.x, y: r.y - 5, width: r.width, height: Math.max(40, r.height + 6), fill: "transparent" }))
+      hit.setAttribute(k, String(v));
+    g.prepend(hit);
+  }
+  board.append(el("p", "sequence-key", "Solid arrows are requests. Dashed arrows are replies." +
+    (current.boxes.size ? " Underlined names open details." : "")));
 }
 
 /** What Mermaid 13 draws a flowchart with. A drawing is cut down to these. */
@@ -564,6 +671,7 @@ function openBadge(g: SVGGraphicsElement, b: Box, size = 1): SVGElement {
 }
 
 function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
+  svg.dataset.decorated = "1";
   chromeMetal(svg);
   svg.querySelectorAll("g.node").forEach((g) => {
     const rid = ridOf(g);
@@ -596,6 +704,12 @@ function decorate(svg: SVGSVGElement, boxes: Map<string, Box>) {
 function applyZoom() {
   // A card sits beside where its box was: once the diagram moves or scales under it, it could be over the box.
   if (!peek.hidden) hidePeek();
+  if (sequenceShown && current.svg) {
+    const v = current.svg.viewBox.baseVal;
+    current.svg.style.width = v.width * zoom.s + "px";
+    current.svg.style.height = v.height * zoom.s + "px";
+    return;
+  }
   if (current.svg) current.svg.style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
 }
 /** The page around the map shows the tour itself (docs: Add to your site, `card`): then no card is drawn over the diagram. */
@@ -607,18 +721,121 @@ function cardOver(r: DOMRect): { left: number; top: number; right: number; botto
   const c = tourCard.getBoundingClientRect();
   return { left: c.left - r.left, top: c.top - r.top, right: c.right - r.left, bottom: c.bottom - r.top };
 }
-function fit() {
-  const svg = current.svg;
-  if (!svg) return;
-  const w = Number(svg.getAttribute("width")) || svg.viewBox.baseVal.width || svg.getBBox().width;
-  const h = Number(svg.getAttribute("height")) || svg.viewBox.baseVal.height || svg.getBBox().height;
+// Keep Mermaid's shapes, arrowheads and spacing. Only the joins between rows need a new route.
+let fold: ((scale: number) => { svg: SVGSVGElement; z: typeof zoom } | undefined) | null;
+function foldChain(lr: SVGSVGElement) {
+  if (lr.querySelector(".cluster, .edge-pattern-dotted, .edge-pattern-dashed")) return;
+  const nodes = [...lr.querySelectorAll<SVGGElement>("g.node")];
+  const edges = [...lr.querySelectorAll<SVGGElement>("g.flowchart-link")];
+  if (nodes.length < 3 || edges.length !== nodes.length - 1 || nodes.some(g => !g.transform.baseVal.numberOfItems)) return;
+  const x = (g: SVGGElement) => g.transform.baseVal.getItem(0).matrix.e;
+  nodes.sort((a,b) => x(a) - x(b));
+  const byPair = new Map(edges.map(g => [g.dataset.ast, g]));
+  const joins = nodes.slice(1).map((n,i) => byPair.get(`e:${nodes[i].dataset.id}>${n.dataset.id}`));
+  if (joins.some(g => !g || g.querySelectorAll(".marker").length !== 1)) return;
+  const paths = joins.map(g => g!.querySelector<SVGPathElement>("path:not(.marker)")!);
+  if (paths.some(p => !p)) return;
+  const starts = paths.map(p => p.getPointAtLength(0));
+  const ends = paths.map(p => p.getPointAtLength(p.getTotalLength()));
+  if (starts.some((p,i) => p.y !== ends[i].y || p.x >= ends[i].x)) return;
+  const { width, height } = lr.viewBox.baseVal;
+  const left = [0, ...ends.map(p => p.x)], right = [...starts.map(p => p.x), width];
+  const labelWidth = Math.max(0, ...[...lr.querySelectorAll(".edgeLabel rect")].map(r => Number(r.getAttribute("width"))));
+  const gap = labelWidth ? height + 36 : 36;
+  const stride = height + gap;
+  // One pass per possible row length, stopping once the width alone rules out an improvement.
+  fold = scale => {
+    let columns = 0, w = 0, h = 0;
+    for (let count = 2; count < nodes.length; count++) {
+      if (fitSize(right[count - 1] + 64, 1).s <= scale) break;
+      let longest = labelWidth;
+      for (let i = 0; i < nodes.length; i += count)
+        longest = Math.max(longest, right[Math.min(i + count, nodes.length) - 1] - left[i]);
+      const size = fitSize(longest + 64, Math.ceil(nodes.length / count) * stride - gap);
+      if (size.s > scale) {
+        columns = count;
+        w = longest + 64;
+        h = Math.ceil(nodes.length / count) * stride - gap;
+        scale = size.s;
+      }
+    }
+    if (!columns) return;
+    const svg = lr.cloneNode(true) as SVGSVGElement;
+    svg.removeAttribute("data-decorated");
+    svg.querySelectorAll(".drill-badge").forEach(g => g.remove());
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.setAttribute("width", String(w));
+    svg.setAttribute("height", String(h));
+    const shift = (i: number) => {
+      const row = Math.floor(i / columns);
+      return { x: 32 - left[row * columns], y: row * stride };
+    };
+    const move = (g: Element, dx: number, dy: number) =>
+      g.setAttribute("transform", `translate(${dx},${dy}) ${g.getAttribute("transform") ?? ""}`);
+    const copies = new Map([...svg.querySelectorAll<SVGGElement>("g.node, g.edge")].map(g => [g.dataset.ast, g]));
+    const labels = new Map([...svg.querySelectorAll<SVGGElement>("g.edgeLabel")].map(g => [g.dataset.id, g]));
+    nodes.forEach((node,i) => {
+      const a = shift(i), b = shift(i+1);
+      move(copies.get(node.dataset.ast)!, a.x, a.y);
+      if (!joins[i]) return;
+      const edge = copies.get(joins[i]!.dataset.ast)!;
+      const label = labels.get(edge.dataset.id);
+      if (a.y === b.y) {
+        move(edge, a.x, a.y);
+        if (label) move(label, a.x, a.y);
+      } else {
+        const start = starts[i], end = ends[i], mid = a.y + height + gap / 2;
+        edge.querySelector("path:not(.marker)")!.setAttribute("d",
+          `M${start.x+a.x},${start.y+a.y} H${w-8} V${mid} H8 V${end.y+b.y} H${end.x+b.x}`);
+        move(edge.querySelector(".marker")!, b.x, b.y);
+        if (label) move(label, w/2 - (start.x+end.x)/2, mid-start.y);
+      }
+    });
+    return { svg, z: placement(svg) };
+  };
+}
+
+// Use the same margins, legend and tour card for the comparison and the final placement.
+function fit(keepZoom = false) {
+  if (!current.svg) return;
+  if (sequenceShown) {
+    if (!keepZoom) zoom = { s: 1, x: 0, y: 0 };
+    const card = cardOver(canvas.getBoundingClientRect());
+    board.style.paddingTop = card ? card.bottom + 10 + "px" : "";
+    applyZoom();
+    return;
+  }
+  board.style.paddingTop = "";
+  let best = variants.map(svg => ({ svg, z: placement(svg) })).sort((a,b) => b.z.s - a.z.s)[0];
+  if (!best) return;
+  if (fold && !in3d && !want3d && best.z.s * 14 < 12) {
+    const candidate = fold(best.z.s);
+    if (candidate) best = candidate;
+  }
+  if (best.svg !== current.svg) {
+    board.replaceChildren(best.svg);
+    current.svg = best.svg;
+    current.els.clear();
+    if (!best.svg.dataset.decorated) decorate(best.svg, current.boxes);
+    else for (const g of best.svg.querySelectorAll<SVGGElement>("g.node, g.cluster")) if (g.dataset.rid) current.els.set(g.dataset.rid!, g);
+    best.svg.querySelectorAll(".is-selected").forEach(g => g.classList.remove("is-selected"));
+    if (selectedRid) current.els.get(selectedRid)?.classList.add("is-selected");
+    applyTourFocus();
+  }
+  if (!keepZoom) zoom = best.z;
+  applyZoom();
+}
+function placement(svg: SVGSVGElement) {
+  const { width: w, height: h } = svg.viewBox.baseVal;
   svg.style.width = `${w}px`;
   svg.style.height = `${h}px`;
   svg.style.maxWidth = "none";
+  return fitSize(w, h);
+}
+function fitSize(w: number, h: number) {
   const r = canvas.getBoundingClientRect();
   const pad = r.width < 600 ? 14 : 40;
-  // The legend sits along the bottom; on a narrow screen it is not shown.
-  const legendH = (document.getElementById("legend") as HTMLElement).offsetParent ? 40 : 0;
+  const legendH = legend.offsetHeight && !keyToggle.offsetHeight ? legend.offsetHeight + 12 : 0;
   type Area = { x: number; y: number; w: number; h: number };
   // A narrow or low area (beside or above the card in a small frame) keeps the narrow margin.
   const padIn = (a: Area) => Math.min(pad, a.w < 600 || a.h < 240 ? (EMBED ? 8 : 14) : pad);
@@ -628,7 +845,7 @@ function fit() {
     return { s, x: a.x + (a.w - w * s) / 2, y: a.y + Math.max(p / 2, (a.h - h * s) / 2) };
   };
   const whole = fitArea({ x: 0, y: 0, w: r.width, h: r.height - legendH });
-  zoom = whole;
+  let result = whole;
   // While the tour card sits open over the canvas, fit the diagram into the area the card leaves (beside it or under
   // it, whichever shows the diagram bigger) whenever the whole-canvas fit would reach under the card and that area
   // is big enough to read in. showStep fits again once the card holds the stop's text, so its height is known.
@@ -643,10 +860,10 @@ function fit() {
         { x: 0, y: 0, w: r.width, h: card.top - gap }, // the card is a strip along the bottom of a small embedded map
       ].filter((a) => a.w - padIn(a) * 2 >= 240 && a.h - padIn(a) * 2 >= 50);
       const best = areas.map(fitArea).sort((a, b) => b.s - a.s)[0];
-      if (best) zoom = best;
+      if (best) result = best;
     }
   }
-  applyZoom();
+  return result;
 }
 function zoomAt(f: number, cx?: number, cy?: number) {
   const r = canvas.getBoundingClientRect();
@@ -656,6 +873,7 @@ function zoomAt(f: number, cx?: number, cy?: number) {
   applyZoom();
 }
 canvas.addEventListener("wheel", (e) => {
+  if (sequenceShown || (e.target as Element).closest(".legend, .space-key")) return;
   e.preventDefault();
   const r = canvas.getBoundingClientRect();
   if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 2 && !e.shiftKey) zoomAt(Math.exp(-e.deltaY * 0.0022), e.clientX - r.left, e.clientY - r.top);
@@ -668,7 +886,7 @@ const touches = new Map<number, { x: number; y: number }>();
 let pinch: { d: number; s: number; x: number; y: number; cx: number; cy: number } | null = null;
 const spread = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; };
 canvas.addEventListener("pointerdown", (e) => {
-  if ((e.target as Element).closest(".tour-card, .legend, .peek, .rec-bar")) return;
+  if (sequenceShown || (e.target as Element).closest(".tour-card, .legend, .space-key, .key-toggle, .peek, .rec-bar")) return;
   // A press is the start of a click or a drag, not a rest: a card about to show would land mid-pan.
   cancelPeekWait();
   if (e.pointerType === "touch") {
@@ -702,8 +920,14 @@ window.addEventListener("pointermove", (e) => {
 window.addEventListener("pointerup", () => { setTimeout(() => { drag = null; canvas.classList.remove("is-panning"); }, 0); });
 (document.getElementById("zoom-in") as HTMLElement).addEventListener("click", () => zoomAt(1.25));
 (document.getElementById("zoom-out") as HTMLElement).addEventListener("click", () => zoomAt(0.8));
-(document.getElementById("zoom-fit") as HTMLElement).addEventListener("click", fit);
-window.addEventListener("resize", () => fit());
+(document.getElementById("zoom-fit") as HTMLElement).addEventListener("click", () => fit());
+let compactSequence = canvas.clientWidth < 600;
+window.addEventListener("resize", () => {
+  const compact = canvas.clientWidth < 600;
+  if (sequenceShown && compact !== compactSequence) draw(true);
+  else if (!in3d) fit();
+  compactSequence = compact;
+});
 
 // ───────────── clicks on boxes ─────────────
 /** The box or expanded block an element belongs to (walks up to the element decorate() tagged). */
@@ -732,8 +956,8 @@ function clickBox(b: Box | null) {
   // box stays marked and named in the address.
   selected = b.target ?? `box:${b.box}`;
   if (panel.hidden) setPanel(true);
-  drawPanel();
   markSelected(b.rid);
+  drawPanel();
   logEvent({ kind: "select", key: selected });
 }
 board.addEventListener("keydown", (e) => {
@@ -846,10 +1070,10 @@ async function showPeek(b: Box, g: Element) {
   if (hasDiagram(key)) {
     try {
       let svg = peekCache.get(key);
-      if (!svg) { svg = await render(assemble(key, new Set(), { mini: true }).text); peekCache.set(key, svg); }
+      if (!svg) { svg = await render(SITE.diagrams[key].sequence?.source ?? assemble(key, new Set(), { mini: true }).text); peekCache.set(key, svg); }
       if (peekFor !== b.rid) return;
       const s = drawing(svg);
-      if (s) { mini.replaceChildren(s); chromeMetal(s); }
+      if (s) { mini.replaceChildren(s); backMessages(s); chromeMetal(s); }
       if (s) { s.removeAttribute("width"); s.removeAttribute("height"); s.style.maxWidth = "100%"; s.style.maxHeight = "220px"; }
       if (s) markOpenable(s, key);
       placePeek(g);
@@ -970,7 +1194,13 @@ function drawPanel() {
   const hide = button("⟩", "btn icon small panel-hide", () => setPanel(false), "Hide the details panel (\\)");
   eyebrow.dataset.testid = "fraktul-map-panel-eyebrow"; kind.dataset.testid = "fraktul-map-panel-chip"; hide.dataset.testid = "fraktul-map-panel-hide";
   parts.push(el("div", "panel-top", eyebrow, ["node", "file", "fn"].includes(k) ? repoChip(repoOf(key)) : null, kind, hide), askButton(key));
-  if (k === "box") parts.push(el("h2", null, key.slice(4)), el("p", "muted", "A plain box: nothing is linked to it yet. Add a node with this id, or a %% @link line, to make it a block."));
+  const box = k === "box" && selectedRid ? current.boxes.get(selectedRid) : undefined;
+  if (box?.exit) {
+    const destination = box.exit;
+    parts.push(el("h2", null, titleOf(destination)), el("p", "muted", trailTo(destination.slice(5)).map(titleOf).join(" › ")),
+      testId(button(`Leave this level for ${titleOf(destination)}`, "btn primary", () => { if (tour) endTour(); reveal(destination); }), "leave"));
+  } else if (box?.flow) parts.push(el("h2", null, box.flow));
+  else if (k === "box") parts.push(el("h2", null, key.slice(4)), el("p", "muted", "A plain box: nothing is linked to it yet. Add a node with this id, or a %% @link line, to make it a block."));
   if (k === "node") parts.push(...nodePanel(SITE.nodes[key.slice(5)], isView));
   if (k === "file") parts.push(...filePanel(SITE.files[key]));
   if (k === "fn") parts.push(...fnPanel(SITE.fns[key]));
@@ -1006,11 +1236,12 @@ function intro(): HTMLElement {
   const box = el("details", "intro",
     el("summary", null, el("h3", null, "How to explore")),
     el("ul", null,
+      sequenceShown ? el("li", null, "Read from the top down. Open an underlined participant or request to see its details.") :
       el("li", null, el("strong", null, touchy ? "Tap" : "Click"), " a box with the ", el("i", "sw sw-drill"), " badge to open it. Keep going down to files, functions and their source."),
-      touchy ? null : el("li", null, el("strong", null, "Hover"), " a box to peek inside before you open it."),
+      touchy || sequenceShown ? null : el("li", null, el("strong", null, "Hover"), " a box to peek inside before you open it."),
       touchy ? el("li", null, el("strong", null, "↑ Up"), " or the breadcrumbs take you back up.") : el("li", null, el("strong", null, "↑ Up"), " (top left), the breadcrumbs, ", el("kbd", null, "Esc"), " or ", el("kbd", null, "Backspace"), " take you back up."),
       el("li", null, el("strong", null, "Tours"), " (top right) follow one piece of data through the system, with branches."),
-      touchy ? el("li", null, "Drag to pan, pinch to zoom.") : el("li", null, "Drag to pan, scroll to zoom, ", el("kbd", null, "/"), " to search. ", el("kbd", null, "\\"), " hides this panel.")),
+      sequenceShown ? null : touchy ? el("li", null, "Drag to pan, pinch to zoom.") : el("li", null, "Drag to pan, scroll to zoom, ", el("kbd", null, "/"), " to search. ", el("kbd", null, "\\"), " hides this panel.")),
     meta()) as HTMLDetailsElement;
   box.dataset.testid = "fraktul-map-intro";
   box.open = pref("fraktul-intro", "1") === "1";
@@ -1558,11 +1789,18 @@ function player(nar: Narration, caption: HTMLElement): HTMLElement {
   playerBits = { btn, fill, time, caption, nar };
   return el("div", "player", btn, bar, time, sp);
 }
+/** Old links and cues can point inside a block that is now a handoff. Keep the handoff in focus. */
+function visibleBox(ref: string) {
+  const rid = ref.replace("/", "__");
+  if (current.boxes.has(rid)) return rid;
+  const outer = rid.slice(0, rid.lastIndexOf("__"));
+  return rid.includes("__") && current.boxes.get(outer)?.exit ? outer : rid;
+}
 function setFocus(list: string[]) {
   current.svg?.querySelectorAll(".is-focus").forEach((x) => x.classList.remove("is-focus"));
-  for (const f of list) current.els.get(f.replace("/", "__"))?.classList.add("is-focus");
+  for (const f of list) current.els.get(visibleBox(f))?.classList.add("is-focus");
   if (in3d) {
-    const rids = list.map((f) => f.replace("/", "__"));
+    const rids = list.map(visibleBox);
     F3D.focus(rids);
     // Fly the camera only when what the narration points at changes (timeupdate calls this several times a second).
     const key = `${view().key}|${rids.join(",")}`;
@@ -1616,7 +1854,7 @@ function applyTourFocus() {
   if (in3d) { F3D.focus([]); F3D.stopOrbit(); flownTo = ""; }
   if (!tour || view().key !== `node:${tour.step.view}`) {
     if (!tour) {
-      const boxes = asked && view().key === asked.key ? asked.boxes.filter((b) => current.els.has(b.replace("/", "__"))) : [];
+      const boxes = asked && view().key === asked.key ? asked.boxes.filter((b) => current.els.has(visibleBox(b))) : [];
       if (boxes.length) { svg.classList.add("is-asked"); setFocus(boxes); }
       return;
     }
@@ -1794,7 +2032,7 @@ toursDlg.addEventListener("close", () => toursBtn.setAttribute("aria-expanded", 
 toursDlg.addEventListener("click", (e) => { if (e.target === toursDlg) toursDlg.close(); });
 
 // ───────────── search ─────────────
-type Hit = { key: string; label: string; sub: string; score: number };
+type Hit = { sequence?: boolean; key: string; label: string; sub: string; score: number };
 let hits: Hit[] = [], hitIndex = 0;
 /** "traceId" and "trace_id" read as "trace id", so a query in words finds a name in code. */
 const spaced = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_]+/g, " ").toLowerCase();
@@ -1837,6 +2075,12 @@ function find(qs: string): Hit[] {
   const out: Hit[] = [];
   const f = (name: string) => nameFit(name, q, words);
   for (const n of Object.values(SITE.nodes)) {
+    const sequence = SITE.diagrams["node:" + n.id]?.sequence;
+    if (sequence) {
+      const match = sequence.source.replaceAll("#35;", "#").split("\n").slice(1).map(line => line.replace(/^(?:participant \w+ as |participant |.*?>>\w+: )/, ""))
+        .find(label => hasAll(label, words));
+      if (match) out.push({ key: "node:" + n.id, label: match, sub: n.title + " · Sequence", score: 2 * f(match), sequence: true });
+    }
     if (!hasAll(`${n.title} ${spaced(n.id)} ${n.id} ${n.summary ?? ""}`, words)) continue;
     const t = f(n.title), i = f(n.id);
     out.push({ key: `node:${n.id}`, label: n.title, sub: [n.status, manyRepos && repoTitle(n.repo)].filter(Boolean).join(" · "), score: 1 + (t ? 6 * t : i ? 3 * i : 0.5) });
@@ -1880,6 +2124,10 @@ function drawHits() {
 function pick(h: Hit) {
   search.value = ""; hits = []; drawHits(); search.blur();
   // A block or a note: wherever it is drawn. Code opens under the block on screen, so the breadcrumbs keep the way.
+  if (h.sequence) {
+    preferSequence = true;
+    if (in3d) set3d(false);
+  }
   if (kindOf(h.key) === "tour") { startTour(h.key.slice(5)); return; }
   if (kindOf(h.key) === "node" || kindOf(h.key) === "note") reveal(h.key); else openKey(h.key);
 }
@@ -1893,7 +2141,7 @@ search.addEventListener("keydown", (e) => {
 search.addEventListener("blur", () => setTimeout(() => { hits = []; drawHits(); }, 120));
 
 // ───────────── 3D: the same level as a place to fly through (map3d.ts, docs/3d-view.md) ─────────────
-type Family = "puzzle" | "database" | "server" | "screen" | "terminal" | "gear" | "neural" | "document" | "person" | "cloud" | "diamond" | "package" | "folder" | "disk" | "queue" | "tablet" | "terrain" | "plain";
+type Family = "puzzle" | "database" | "server" | "screen" | "terminal" | "gear" | "neural" | "document" | "person" | "cloud" | "diamond" | "package" | "folder" | "disk" | "queue" | "tablet" | "terrain" | "plain" | "terminator" | "io" | "manual" | "subprocess";
 const F3D = (window as any).Fraktul3D;
 const space = document.getElementById("space") as HTMLElement;
 const btn3d = document.getElementById("view-3d") as HTMLButtonElement;
@@ -1930,7 +2178,7 @@ const WORD_SHAPE: [RegExp, Family][] = [
 /** The kinds that name a level of the ladder (content/docs/05-levels.md). These decide the shape on their own. */
 const LEVEL_SHAPE: Record<string, Family> = { district: "terrain", system: "terrain", service: "server", feature: "puzzle" };
 /** The other kinds that say what a block is. Data stays data, but its title may say which store: a disk, a queue. */
-const KIND_SHAPE: Record<string, Family> = { data: "database", person: "person", repo: "folder", doc: "document", step: "gear" };
+const KIND_SHAPE: Record<string, Family> = { data: "database", person: "person", repo: "folder", doc: "document", step: "gear", manual: "manual", decision: "diamond", input: "io", output: "io", start: "terminator", end: "terminator" };
 const STORES: Family[] = ["database", "disk", "queue"];
 /** The first family the words of a title name, if any. */
 function wordFamily(text: string): Family | null {
@@ -1949,12 +2197,25 @@ function kindFamily(kind: string | undefined, text: string): Family | null {
 }
 const CLASS_SHAPE: Record<string, Family> = { human: "person", data: "database", ext: "cloud", model: "neural", code: "package", file: "document", fn: "gear", fnx: "gear", district: "terrain" };
 const SHAPE_TONE: Partial<Record<Family, string>> = { person: "human", database: "data", disk: "data", queue: "data", cloud: "ext", document: "file", gear: "fn", terrain: "district", neural: "model", tablet: "plain", server: "code", puzzle: "code", screen: "code", terminal: "code", package: "code", folder: "file" };
-/** The Mermaid shape a box was written with ("[(", "{", "([", "[[" …), from the parsed diagram. */
-function mermaidShape(b: Box): string {
-  const [outer, inner] = b.rid.includes("__") ? b.rid.split("__") : [null, b.rid];
-  const d = SITE.diagrams[outer ? `node:${outer}` : view().key] as any;
-  for (const l of d?.lines ?? []) for (const t of l.tok ?? []) if (t.id === inner && t.shape) return t.shape;
-  return "";
+/** Name the actual brackets, including shapes on a separate declaration after the first reference. */
+function shapeName(shape: string, named?: string) {
+  const key = named ?? (shape.startsWith("@{") && shape.match(/\bshape:\s*["']?([\w-]+)/)?.[1]);
+  if (key) {
+    const aliases: Record<string, string> = {
+      doc: "document", "h-cyl": "queue", "horizontal-cylinder": "queue", "trap-t": "manual", manual: "manual",
+      "lean-r": "io", "lean-l": "io", "in-out": "io", "out-in": "io", stadium: "terminator", terminal: "terminator",
+      "fr-rect": "subprocess", subproc: "subprocess", diam: "diamond", decision: "diamond", cyl: "database",
+      db: "database", "bow-rect": "stored data", "stored-data": "stored data", rect: "step", hex: "hexagon",
+    };
+    return Object.hasOwn(aliases, key) ? aliases[key] : key;
+  }
+  if (shape.startsWith("[\\") && shape.endsWith("/]")) return "manual";
+  if (shape.startsWith("[/") && shape.endsWith("\\]")) return "trapezoid";
+  for (const [open, name] of [["([", "terminator"], ["[/", "io"], ["[\\", "io"], ["[[", "subprocess"], ["[(", "database"],
+    ["{{", "hexagon"], ["{", "diamond"], ["(((", "double circle"], ["((", "circle"], ["(", "rounded box"], [">", "flag"]]) {
+    if (shape.startsWith(open)) return name;
+  }
+  return "step";
 }
 /** Lines of code behind a box: a file's lines, a function's span, or the files a block is anchored to. */
 function linesOf(target: string | null): number | null {
@@ -1979,18 +2240,28 @@ function blockFamily(target: string, box: string): Family | null {
 }
 // The flat diagram's shape for each family, as Mermaid brackets: the same idea 3D draws in full. The rest stay boxes.
 const FLAT_SHAPE: Partial<Record<Family, [string, string]>> = {
-  server: ["{{", "}}"], puzzle: ["(", ")"], database: ["[(", ")]"], disk: ["[(", ")]"], queue: ["[/", "/]"], person: ["([", "])"], gear: ["[[", "]]"],
+  server: ["{{", "}}"], puzzle: ["(", ")"], io: ["[/", "/]"], terminator: ["([", "])"],
+  manual: ["[\\", "/]"], diamond: ["{", "}"], subprocess: ["[[", "]]"],
+};
+const NAMED_SHAPE: Partial<Record<Family, string>> = {
+  document: "doc", queue: "h-cyl", database: "bow-rect", disk: "bow-rect", person: "person",
 };
 /** How the flat diagram draws a block that was written as a plain box: its brackets, its colour class, its level. */
-function drawnAs(target: string, box: string): { wrap?: [string, string]; tone?: string; level?: string } | null {
+function drawnAs(target: string, box: string): { wrap?: [string, string]; named?: string; tone?: string; level?: string } | null {
   const f = blockFamily(target, box);
   if (!f) return null;
   // A system keeps its own heavy box (the district class, added by assemble). The level is named only for a block
   // drawn as one: an outside service is a plain "outside" box, so the legend must not show a hexagon for it.
-  return { wrap: FLAT_SHAPE[f], tone: f === "terrain" ? undefined : SHAPE_TONE[f], level: f === "server" ? "service" : f === "puzzle" ? "feature" : undefined };
+  const named = NAMED_SHAPE[f];
+  const wrap = f === "gear" && hasDiagram(target) ? FLAT_SHAPE.subprocess : FLAT_SHAPE[f];
+  return { wrap, named, tone: f === "terrain" ? undefined : SHAPE_TONE[f], level: f === "server" ? "service" : f === "puzzle" ? "feature" : undefined };
 }
 function shapeOf(b: Box, cls: string | undefined, title: string): Family {
   const n = b.target ? nodeOf(b.target) : undefined;
+  if (b.shape && ["terminator", "manual", "io", "diamond", "subprocess", "document", "queue", "person"].includes(b.shape)) return b.shape as Family;
+  if (b.shape === "database") return "database";
+  if (b.shape === "stored data") return n?.kind === "data" && kindFamily(n.kind, n.title) === "disk" ? "disk" : "database";
+  if (b.exit) return "io";
   if (b.target?.startsWith("adr:")) return "tablet";
   if (b.target?.startsWith("fn:")) return "gear";
   if (b.target?.startsWith("file:")) return "document";
@@ -2000,10 +2271,6 @@ function shapeOf(b: Box, cls: string | undefined, title: string): Family {
   const text = `${title} ${b.box.replace(/_/g, " ")}`;
   const stated = kindFamily(n?.kind, text);
   if (stated) return stated;
-  const shape = mermaidShape(b);
-  if (shape.startsWith("[(")) return /disk|storage|bucket|volume|drive/i.test(title) ? "disk" : "database";
-  if (shape.startsWith("{")) return "diamond";
-  if (shape.startsWith("[[")) return "gear";
   const w = wordFamily(text);
   if (w) return w;
   if (cls && CLASS_SHAPE[cls]) return CLASS_SHAPE[cls];
@@ -2027,6 +2294,11 @@ const SHAPE_KEY: [Family, string, string][] = [
   ["folder", "Repo", "M3 6h6l2 2h10v11H3z"],
   ["person", "Person", "M12 4a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM6 21v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3"],
   ["cloud", "Outside service", "M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 9.5a4.2 4.2 0 0 1 0 8.5z"],
+  ["plain", "Step", "M3 6h18v12H3z"],
+  ["io", "Input or output", "M7 6h15l-5 12H2z"],
+  ["manual", "Manual step", "M2 6h20l-4 12H6z"],
+  ["subprocess", "Step with its own level", "M2 6h20v12H2zM6 6v12M18 6v12"],
+  ["terminator", "Start or end", "M8 6h8a6 6 0 0 1 0 12H8a6 6 0 0 1 0-12"],
   ["diamond", "Decision", "M12 3l9 9-9 9-9-9z"],
   ["tablet", "Decision record", "M6 21V9a6 6 0 0 1 12 0v12zM9 12h6M9 16h6"],
 ];
@@ -2044,6 +2316,7 @@ function drawKey(items: { family: Family }[]) {
     row.dataset.shape = f;
     return row;
   });
+  if (current.svg?.querySelector("g.node.is-planned")) rows.push(el("li", null, plannedSwitch.parentElement));
   spaceKey.replaceChildren(...rows);
   spaceKey.hidden = !rows.length;
 }
@@ -2064,14 +2337,14 @@ function scene3d() {
     if (g.classList.contains("cluster")) { groups.push({ rid, title: b.title, ...p }); continue; }
     // A colour fraktul gave the flat box says nothing more than the block's kind; 3D reads the box as if it had none.
     const cls = b.autoTone ? undefined : CATS.find((c) => g.classList.contains(c));
-    const title = b.target ? b.title : (g.getAttribute("aria-label") || b.box).trim().replace(/\s+/g, " ");
+    const title = b.target ? b.title : b.flow ?? (g.getAttribute("aria-label") || b.box).trim().replace(/\s+/g, " ");
     const family = shapeOf(b, cls, title);
     const st = b.target ? statusOf(b.target) : undefined;
     const lines = linesOf(b.target);
     const drill = openable(b.target) && b.target !== view().key;
     const sub = [st && st !== "built" ? st : "", lines ? `${lines.toLocaleString()} lines` : "", drill ? (touchy ? "tap to enter" : "click to enter") : ""].filter(Boolean).join(" · ");
     const tone = cls ?? SHAPE_TONE[family] ?? (b.target ? "code" : "plain");
-    items.push({ rid, title, sub, family, status: st, tone, ...p, size: lines ? Math.max(0.08, Math.min(1, Math.log10(lines + 1) / 4)) : null, hash: fnv(b.target ?? rid), drill });
+    items.push({ rid, title, sub, family, status: st === "planned" && !plannedSwitch.checked ? undefined : st, tone, ...p, size: lines ? Math.max(0.08, Math.min(1, Math.log10(lines + 1) / 4)) : null, hash: fnv(b.target ?? rid), drill });
   }
   svg.querySelectorAll(".flowchart-link > path:not(.marker)").forEach((path) => {
     const pe = path as SVGPathElement, len = pe.getTotalLength();
@@ -2084,17 +2357,86 @@ function scene3d() {
   });
   return { key: view().key, items, groups, edges };
 }
-/**
- * The legend lists only what the diagram on screen uses: an entry for a colour or shape that is nowhere in sight says
- * nothing. Services and features are code-coloured too, so "code" is listed for the other code boxes only.
- */
+const legend = document.getElementById("legend") as HTMLElement;
+const keyToggle = document.getElementById("key-toggle") as HTMLButtonElement;
+keyToggle.addEventListener("click", () => {
+  keyToggle.setAttribute("aria-expanded", String(canvas.classList.toggle("key-open")));
+});
+const plannedSwitch = document.getElementById("show-planned") as HTMLInputElement;
+plannedSwitch.checked = pref("fraktul-planned", "1") !== "0";
+function showPlanned() {
+  canvas.classList.toggle("solid-plans", !plannedSwitch.checked);
+}
+showPlanned();
+plannedSwitch.addEventListener("change", () => {
+  savePref("fraktul-planned", plannedSwitch.checked ? "1" : "0");
+  showPlanned();
+  if (in3d) { after3d(); plannedSwitch.focus(); }
+});
+
+// A long label flattens a slant or a rounded end when shrunk to 18 pixels. Use the key's fixed proportions.
 function syncLegend() {
-  const legend = document.getElementById("legend") as HTMLElement;
-  for (const row of legend.children as HTMLCollectionOf<HTMLElement>) row.hidden = !row.dataset.on!.split(" ").some((c) => current.svg?.querySelector(`g.node.${c}${c === "code" ? ":not(.is-service):not(.is-feature)" : ""}`));
+  if (sequenceShown) return;
+  const setting = plannedSwitch.parentElement!;
+  setting.hidden = !current.svg?.querySelector("g.node.is-planned");
+  if (!in3d) legend.prepend(setting);
+  for (const row of [...legend.children] as HTMLElement[]) if (row.dataset.shape) row.remove();
+  const tones = new Set<string>();
+  const labels: Record<string, string> = { io: "input or output", terminator: "start or end", manual: "manual step", diamond: "decision",
+    subprocess: "step with its own level", queue: "queue or stream" };
+  const seen = new Set<string>();
+  for (const [rid, g] of current.els) {
+    if (g.matches(".cluster")) continue;
+    if (g.matches(".drill")) tones.add("drill");
+    if (g.matches(".is-feature, .is-service")) {
+      tones.add(g.matches(".is-feature") ? "is-feature" : "is-service");
+      continue;
+    }
+    const box = current.boxes.get(rid)!;
+    const shape = box.shape ?? "step";
+    // A coloured rectangle needs just its colour key. A named shape already says what it is.
+    const tone = [...CATS, "part"].find(c => g.classList.contains(c));
+    const step = box.target && nodeOf(box.target)?.kind === "step";
+    if (tone && !step && tone !== "district" && (shape === "step" || tone === "model" || tone === "ext")) {
+      tones.add(tone);
+      if (shape === "step") continue;
+    }
+    if (seen.has(shape)) continue;
+    seen.add(shape);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "sw-shape");
+    svg.setAttribute("preserveAspectRatio", "none");
+    const icon = SHAPE_KEY.find(([id]) => id === (shape === "step" ? "plain" : shape));
+    if (icon && ["io", "manual", "diamond", "subprocess", "terminator", "step"].includes(shape)) {
+      svg.setAttribute("viewBox", "0 4 24 16");
+      if (shape === "diamond") svg.setAttribute("viewBox", "0 1 24 22");
+      const path = document.createElementNS(svg.namespaceURI!, "path");
+      path.setAttribute("d", icon[2]);
+      svg.append(path);
+    } else {
+      const r = (g as SVGGraphicsElement).getBBox();
+      svg.setAttribute("viewBox", [r.x, r.y, r.width, r.height].join(" "));
+      for (const part of g.querySelectorAll(SHAPE)) svg.append(part.cloneNode(true));
+    }
+    const row = el("span", null, svg, Object.hasOwn(labels, shape) ? labels[shape] : shape);
+    if (shape === "stored data") row.replaceChildren(svg, el("span", "stored-label", "stored ", el("span", null, "data")));
+    row.dataset.shape = shape;
+    legend.append(row);
+  }
+  for (const row of [...legend.children] as HTMLElement[]) {
+    if (row.dataset.on) row.hidden = !row.dataset.on.split(" ").some(c => tones.has(c));
+  }
+  if (tones.has("data")) {
+    const data = el("span", null, el("i", "sw sw-data"), "data");
+    data.dataset.shape = "data";
+    legend.append(data);
+  }
 }
 function after3d() {
-  syncLegend();
   if (want3d) { want3d = false; set3d(true); return; }
+  if (in3d && sequenceShown) { only.hidden = false; space.hidden = true; F3D.hide(); return; }
+  if (in3d && !only.hidden) { only.hidden = true; startSpace(); return; }
   if (in3d && F3D.shown) { const sc = scene3d(); drawKey(sc.items); F3D.build(sc, { entry: entry3d }); entry3d = false; if (tour || asked) applyTourFocus(); }
 }
 async function set3d(on: boolean) {
@@ -2108,7 +2450,22 @@ async function set3d(on: boolean) {
   space.hidden = !on;
   hidePeek();
   syncHash();
-  if (!on) { F3D.hide(); return; }
+  const d = SITE.diagrams[view().key];
+  mode.hidden = on || !bothViews(d);
+  only.hidden = true;
+  if (!on) {
+    F3D.hide();
+    if (bothViews(d) && preferSequence) { linkRid = selectedRid; await draw(); }
+    else { syncLegend(); fit(); }
+    return;
+  }
+  if (sequenceShown && !d.lines.length) { after3d(); return; }
+  if (sequenceShown) { linkRid = selectedRid; await draw(); }
+  else if (fold) fit();
+  await startSpace();
+}
+async function startSpace() {
+  space.hidden = false;
   try {
     await F3D.show(space, {
       avoid: () => (spaceKey.offsetParent ? spaceKey.getBoundingClientRect() : null),
@@ -2394,6 +2751,8 @@ function fromHash() {
   const key = decode(slug).includes(":") ? decode(slug) : slug ? `node:${slug.replace(/-/g, "_")}` : "";
   const rid = box ? decode(box) : null;
   const to3d = params.get("view") === "3d";
+  const requested = params.get("diagram");
+  if (requested === "sequence" || requested === "flow") preferSequence = requested === "sequence";
   // A link that opens in 3D also says which camera; without one, the reader's own last choice stands.
   if (to3d) F3D.setBird(params.get("cam") === "bird");
   // A link to a stop on a tour: the tour takes the reader to its own level.
@@ -2410,7 +2769,8 @@ function fromHash() {
     return;
   }
   const known = !!key && hasDiagram(key) && (kindOf(key) !== "node" || !!SITE.nodes[key.slice(5)]);
-  if (known && view()?.key !== key) {
+  const sequence = preferSequence && (!rid || SITE.diagrams[key]?.sequence?.actors.includes(rid));
+  if (known && (view()?.key !== key || (!to3d && bothViews(SITE.diagrams[key]) && sequence !== sequenceShown))) {
     want3d = to3d && !in3d;
     if (in3d && !to3d) set3d(false);
     const path = stackTo(key);
@@ -2423,7 +2783,7 @@ function fromHash() {
   // A link to something without a level of its own (a block drawn only as a box, a file with no functions): its box.
   if (key && !known && !hasDiagram(key)) { want3d = to3d && !in3d; if (reveal(key)) return; }
   if (!stack.length) { want3d = to3d; goTo(SITE.meta.root); return; }
-  if (known && rid !== selectedRid) { const b = rid ? current.boxes.get(rid) : null; if (b) { selected = b.target ?? `box:${b.box}`; drawPanel(); markSelected(b.rid); } else if (!rid && selected) { selected = null; drawPanel(); markSelected(); } }
+  if (known && rid !== selectedRid) { const b = rid ? current.boxes.get(visibleBox(rid)) : null; if (b) { selected = b.target ?? `box:${b.box}`; markSelected(b.rid); drawPanel(); } else if (!rid && selected) { selected = null; drawPanel(); markSelected(); } }
   if (to3d !== in3d) set3d(to3d);
 }
 window.addEventListener("hashchange", fromHash);

@@ -1,0 +1,36 @@
+version: 1
+root: burger
+repos: {}
+nodes:
+  burger:
+    title: Make a cheeseburger
+    inputs: Ingredients
+    outputs: Cheeseburger
+    sequence: |
+      sequenceDiagram
+        %% @edge cook
+        participant cook as Cook
+        participant light as Grill
+        participant put as Grate
+        %% @inside light
+        cook->>light: Cold grill
+        light-->>cook: Hot grill
+        cook->>put: Add patty
+        put-->>cook: Cooking
+    diagram: |
+      flowchart TD
+        light -->|Hot grill| put --> take["Take the burger off the grill"]
+        take --> assemble["Assemble"] --> off["Turn the grill off"]
+  light:
+    title: Turn the grill on
+    kind: step
+    inputs: Cold grill
+    diagram: |
+      flowchart TD
+        wheel["Wheel the grill out from underneath the patio"] --> hood["Open the hood"]
+        hood --> doors["Open the doors underneath"] --> gas["Turn the propane tank on"]
+        gas --> close["Close the doors"] --> burners["Turn the burners on to light"]
+        burners --> lid["Close the grill lid"]
+  put:
+    title: Put the burger on the grill
+    kind: step

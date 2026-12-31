@@ -37,19 +37,19 @@ nodes:
       tour, listen to and record walkthroughs on.
     diagram: |
       flowchart LR
-        author(["You write model.yaml"]):::human
+        author["You write model.yaml"]:::human
         model_file["Model file"]
         check["Check"]
         build["Build the map"]
         page["The map page"]
         voice["Voice tours"]
         publish["Publish"]
-        reader(["Someone explores"]):::human
+        reader["Someone explores"]:::human
         author --> model_file
-        model_file --> check
-        model_file --> build --> page --> reader
-        model_file -- "say: narration" --> voice --> page
-        page --> publish
+        model_file -->|Model and anchors| check
+        model_file -->|Model| build -->|Site data| page --> reader
+        model_file -- "say: narration" --> voice -->|Narration| page
+        page -->|Static page| publish
         reader -. "records a walkthrough" .-> page
 
   model_file:
@@ -95,12 +95,12 @@ nodes:
     kind: component
     status: built
     summary: >-
-      Plain Mermaid with three small conventions: a box whose id is a block opens it, block/inner reaches inside it,
+      Plain Mermaid with three small conventions: a child block opens in its parent, block/inner reaches inside it,
       %% @link opens code, and %% @expand draws a block's diagram inside a bigger one.
     diagram: |
       flowchart LR
         parse["Parse the flowchart"]:::code
-        door["A box named like a block is a door"]
+        door["A child block opens here"]
         inner["block/inner lands inside an open block"]
         link["%% @link opens a file, function or ADR"]
         expand["%% @expand draws a block in place"]
@@ -116,6 +116,7 @@ nodes:
 
   check:
     title: Check
+    outputs: Check report
     kind: feature
     status: built
     summary: >-
@@ -132,7 +133,7 @@ nodes:
         depth["Depth and tour counts (expect)"]:::code
         traces["Calls the traces show that nobody drew"]:::code
         verdict{"Pass or fail"}
-        ci(["CI runs it on every push"]):::ext
+        ci["CI runs it on every push"]:::ext
         load --> refs --> verdict
         load --> boxes --> verdict
         load --> tours_ok --> verdict
@@ -194,7 +195,7 @@ nodes:
       with branches and a voice; a 3D fly-through; and a recorder for your own walkthroughs.
     diagram: |
       flowchart LR
-        reader(["Someone explores"]):::human
+        reader["Someone explores"]:::human
         board["The diagram"]:::code
         peek["Hover to peek"]:::code
         crumbs["Up and breadcrumbs"]:::code
@@ -264,7 +265,7 @@ nodes:
         static[("build: a static folder")]:::data
         artifact[("artifact: one HTML file")]:::data
         public["FRAKTUL_PUBLIC=1 hides source"]:::code
-        host(["Any static host, CI deploys"]):::ext
+        host["Any static host, CI deploys"]:::ext
         cli --> dev
         cli --> static --> host
         static --> ai
@@ -359,7 +360,7 @@ tours:
         view: model_file
         focus: [status]
         title: Status and kind
-        text: Built, prototype, planned, proposed or external; and what sort of thing it is.
+        text: Kind sets the shape. Dashed outlines mean planned. Turn them off in the legend.
         say: >-
           [[status]] Each block says how real it is. Built means it is running. Prototype means it works but is not
           finished. Planned and proposed are drawn dashed, so nobody mistakes a plan for a system. External marks things
@@ -369,7 +370,7 @@ tours:
         view: model_file
         focus: [diagram]
         title: A block can hold a diagram
-        text: Plain Mermaid. Boxes named like blocks become doors.
+        text: Plain Mermaid. Child blocks open here. Other blocks mark where work comes from or goes next.
         say: >-
           [[diagram]] A block can carry a diagram, written in ordinary Mermaid, the diagram language many tools already
           read. fraktul adds no new syntax. It just notices when a box has the same id as another block, and turns that box
@@ -423,7 +424,7 @@ tours:
       - id: diagrams-that-chain-2
         view: chaining
         focus: [door]
-        title: A box named like a block is a door
+        title: A child block opens here
         text: It gets a badge, a hover preview, and opens on click.
         say: >-
           [[door]] When a box has the same id as a block, it becomes a door. It gets a small badge, hovering shows a

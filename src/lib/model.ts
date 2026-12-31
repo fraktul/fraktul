@@ -26,8 +26,8 @@ export type Status = "built" | "prototype" | "planned" | "external" | "proposed"
  * across services), then files and functions, which fraktul reads from the code. `district` is an older word for
  * system; the rest say what kind of thing a box stands for.
  */
-export type Kind = "system" | "district" | "service" | "feature" | "component" | "module" | "data" | "person" | "repo" | "doc" | "step";
-export const KINDS: Kind[] = ["system", "district", "service", "feature", "component", "module", "data", "person", "repo", "doc", "step"];
+export type Kind = "system" | "district" | "service" | "feature" | "component" | "module" | "data" | "person" | "repo" | "doc" | "step" | "start" | "end" | "input" | "output" | "decision" | "manual";
+export const KINDS: Kind[] = ["system", "district", "service", "feature", "component", "module", "data", "person", "repo", "doc", "step", "start", "end", "input", "output", "decision", "manual"];
 
 export type Anchors = {
   repo?: string;
@@ -52,6 +52,9 @@ export type ModelNode = {
   summary?: string;
   detail?: string;
   diagram?: string;
+  sequence?: string;
+  inputs?: string | string[];
+  outputs?: string | string[];
   live?: string[];
   /** The name (or names) this block goes by in traces: OpenTelemetry's `service.name`. See src/lib/traces.ts. */
   service?: string | string[];

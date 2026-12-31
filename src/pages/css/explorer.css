@@ -436,7 +436,8 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 /* The key to the 3D shapes: top left, one row for each shape in the level. It steps aside for a tour's card, which
    opens in the same corner, and on a narrow or short view, where the level needs the room. */
 .space-key { position: absolute; z-index: 3; left: 12px; top: 10px; display: grid; gap: 5px; margin: 0; list-style: none; padding: 8px 12px 8px 10px; font: 500 12px/1.2 var(--body); color: var(--ink-2);
-  background: color-mix(in srgb, var(--sheet) 88%, transparent); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: none; }
+  background: color-mix(in srgb, var(--sheet) 88%, transparent); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.space-key { pointer-events: none; }
 .space-key[hidden] { display: none; }
 .space-key li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .space-key svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -569,3 +570,41 @@ pre.code:not(.numbered) { padding: 10px 12px; }
 
 /* Embedded (?embed): the host page sets the theme and style, so their controls are not shown. */
 :root[data-embed] .theme-btn, :root[data-embed] .style-pick { display: none; }
+
+.legend, .space-key { max-height: 35%; overflow: auto; box-sizing: border-box; }
+.legend [data-shape] svg > * { stroke: currentColor !important; stroke-width: 1.3px !important; vector-effect: non-scaling-stroke; fill: none !important; }
+.legend span { white-space: nowrap; }
+.legend .stored-label { display: inline; }
+.planned-setting:not([hidden]) { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; cursor: pointer; pointer-events: auto; }
+.planned-setting input { accent-color: var(--accent); margin: 0; }
+.solid-plans .planned > :not(text), .solid-plans .planned { stroke-dasharray: none !important; }
+.key-toggle { display: none; position: absolute; right: 12px; bottom: 12px; z-index: 16; }
+.canvas.is-3d:has(> .tour-card:not([hidden])) .key-toggle { display: inline-flex; }
+.canvas.is-3d.key-open .space-key:not([hidden]) { display: grid; top: auto; left: auto; bottom: 60px; right: 12px; pointer-events: auto; z-index: 16; }
+@media (max-width: 860px), (max-height: 520px) {
+  .canvas .key-toggle { display: inline-flex; }
+  .canvas .legend { display: none; }
+  .canvas.key-open:not(.is-3d) .legend { display: flex; bottom: 60px; z-index: 16; }
+  .canvas.is-3d .key-toggle { bottom: auto; top: 10px; left: 12px; right: auto; }
+}
+@media (max-height: 540px) {
+  :root[data-embed] .canvas:has(> .tour-card:not([hidden])) .key-toggle { top: 10px; bottom: auto; left: 12px; right: auto; }
+}
+
+.diagram-mode { display: inline-flex; flex: none; gap: 8px; padding-inline: 9px; }
+.diagram-mode[aria-pressed=false] span:first-child, .diagram-mode[aria-pressed=true] span:last-child {
+  color: var(--accent); text-decoration: underline 2px; text-underline-offset: 4px;
+}
+.sequence-only { padding: 24px; text-align: center; cursor: default; }
+.canvas.sequence { touch-action: auto; cursor: auto; }
+.canvas.sequence .board { overflow: auto; padding: 12px 8px; }
+.canvas.sequence .legend, .canvas.sequence .key-toggle { display: none; }
+.canvas.sequence .board > svg { display: block; position: static; margin: 0 auto; }
+.mermaid-sequence {
+  --mermaid-actorBkg: var(--sheet); --mermaid-actorBorder: var(--ink-2);
+  --mermaid-actorTextColor: var(--ink); --mermaid-actorLineColor: var(--ink-2);
+  --mermaid-signalTextColor: var(--ink); --mermaid-signalColor: var(--ink);
+}
+.mermaid-sequence [role=button] text { fill: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.mermaid-sequence [role=button]:focus-visible { outline: 2px solid var(--accent); }
+.sequence-key { margin: 8px auto; text-align: center; color: var(--ink-2); font-size: 13px; }

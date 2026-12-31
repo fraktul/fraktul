@@ -19,7 +19,7 @@ const FEATURES: Feature[] = [
   {
     id: "dive", eyebrow: "The fraktul", title: "Click from the whole system down to a line of code",
     body: ["Every level is a diagram. A box with a badge is a door: click it and you are inside, looking at the next diagram down. Blocks open into components, components into files, files into functions, and a function shows its source with every call as a link.", "You draw the diagrams in plain Mermaid: every system, how they interact, and as many levels down as you want to document. Linking to the code is optional. Point a block at its repositories and files, and its boxes open into those files, their functions and the source, read from the code on every build."],
-    points: ["Breadcrumbs and one key take you back up", "Search jumps to any block, file or function", "Works with a mouse, a keyboard or a phone"],
+    points: ["A step shows only its own work. Named inputs and outputs mark where it starts and ends.", "Search jumps to any block, file or function", "Works with a mouse, a keyboard or a phone"],
     shots: ["top", "inside"], doc: ["Core concepts", "/docs/concepts"],
   },
   {
@@ -58,7 +58,7 @@ const FEATURES: Feature[] = [
   },
   {
     id: "3d", eyebrow: "A bonus", title: "Walk through it in 3D",
-    body: ["Press 3 and the level on screen becomes a place: the same boxes and arrows, standing where the diagram drew them. You start on the ground in front of it with everything in view, or switch to a bird's eye. Shape follows what a thing is, height follows lines of code, and planned blocks are holograms.", "Most people will use the flat, 2D view. The 3D view is a bonus, and it is there because walking through a system is fun."],
+    body: ["Press 3 and the level on screen becomes a place: the same boxes and arrows, with folded chains straightened out. You start on the ground in front of it with everything in view, or switch to a bird's eye. Shape follows what a thing is, height follows lines of code, and dashed outlines mean planned. The legend names the shapes and lets you switch the dashes off in both views.", "Most people will use the flat, 2D view. The 3D view is a bonus, and it is there because walking through a system is fun."],
     points: ["Drag to look, WASD to move, click a block to fly in", "Tours fly the camera from stop to stop", "three.js ships with fraktul and loads only when 3D is switched on"],
     shots: ["3d", "3d-bird"], doc: ["3D view", "/docs/3d-view"],
   },
@@ -151,7 +151,7 @@ export const SITE_PAGES: Record<string, Page> = {
     sections: [
       {
         id: "top", eyebrow: "30,000 feet", title: "Nine boxes explain twenty services",
-        body: ["The top level is what you would tell someone who has never seen the code: a shopper, a storefront, and the six things the shop does. Browsing, the cart, checkout, paying, delivery, and what happens after the order.", "Each box opens. A feature shows the services that make it happen; a service shows what it does and what it talks to."],
+        body: ["The top level is what you would tell someone who has never seen the code: a shopper, a storefront, and the six things the shop does. Browsing, the cart, checkout, paying, delivery, and what happens after the order.", "Open a feature to see its services. Select a handoff to see where to go next."],
         shots: ["shop"],
       },
       {

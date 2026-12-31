@@ -104,7 +104,8 @@ Against the traces: 1 call not drawn, 1 service not in the fraktul
 `unseen` and `unknown` don't fail, because a short capture misses rare calls. They are still worth a look: an arrow
 nobody has seen in a week of traces may be a call that was removed.
 
-An arrow counts as drawn when any diagram in the model has it, in that direction, between the two blocks.
+A flow arrow or sequence request between the two blocks counts as a call in that direction.
+A reply ends the request and adds no call.
 
 ## In the fraktul
 
